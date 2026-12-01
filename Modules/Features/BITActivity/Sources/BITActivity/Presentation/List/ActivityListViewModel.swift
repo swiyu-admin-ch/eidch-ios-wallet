@@ -1,11 +1,12 @@
+import BITCore
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import SwiftUI
 
 @MainActor
 @Observable
-class ActivityListViewModel {
+class ActivityListViewModel: ViewModel {
 
   // MARK: Lifecycle
 
@@ -18,7 +19,7 @@ class ActivityListViewModel {
   enum State {
     case loading
     case result([ActivityCellViewModel])
-    case error(Error)
+    case error(AppErrorEvent)
   }
 
   private(set) var state = State.loading
@@ -30,7 +31,8 @@ class ActivityListViewModel {
         let activities = try getCredentialActivitiesUseCase(for: credentialId).map(ActivityCellViewModel.init)
         state = .result(activities)
       } catch {
-        state = .error(error)
+        let errorEvent = log(error)
+        state = .error(errorEvent)
       }
     }
   }

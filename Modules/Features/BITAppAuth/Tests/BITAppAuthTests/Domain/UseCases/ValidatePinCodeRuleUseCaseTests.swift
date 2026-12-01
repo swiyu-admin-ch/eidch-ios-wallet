@@ -1,61 +1,39 @@
-import BITCore
-import Foundation
-import Spyable
-import XCTest
+import FactoryTesting
+import Testing
 @testable import BITAppAuth
 
-// swiftlint:disable all
-final class ValidatePinCodeRuleUseCaseTests: XCTestCase {
+@Suite(.container)
+struct ValidatePinCodeRuleUseCaseTests {
 
   // MARK: Internal
 
-  override func setUp() {
-    super.setUp()
-
-    useCase = ValidatePinCodeRuleUseCase()
+  @Test(arguments: [
+    "12345678",
+    "123456789123456789123456789123456789123456789123456789123456789123456789123456789123456789",
+    String(repeating: "1", count: 2048),
+    " " + String(repeating: "1", count: 2048) + " ",
+  ])
+  func validPinCode_doesNotThrow(pinCode: String) {
+    #expect(throws: Never.self) { try useCase(pinCode) }
   }
 
-  func testHappyPath() throws {
-    let pinCode = "12345678"
-    XCTAssertNoThrow(try useCase(pinCode))
+  @Test(arguments: ["", "         "])
+  func emptyPinCode_throwsEmpty(pinCode: String) {
+    #expect(throws: PinCodeError.empty) { try useCase(pinCode) }
   }
 
-  func testEmptyPinCode() throws {
-    let pinCode = ""
-    XCTAssertThrowsError(try useCase(pinCode)) { error in
-      XCTAssertEqual(error as! PinCodeError, .empty)
-    }
+  @Test(arguments: ["1234", " 12345 "])
+  func shortPinCode_throwsTooShort(pinCode: String) {
+    #expect(throws: PinCodeError.tooShort) { try useCase(pinCode) }
   }
 
-  func testEmptyPinCodeWithSpaces() throws {
-    let pinCode = "         "
-    XCTAssertThrowsError(try useCase(pinCode)) { error in
-      XCTAssertEqual(error as! PinCodeError, .empty)
-    }
-  }
-
-  func testValidRawSizePinCodeWithTrimmableSpaces() throws {
-    let pinCode = " 12345 "
-    XCTAssertThrowsError(try useCase(pinCode)) { error in
-      XCTAssertEqual(error as! PinCodeError, .tooShort)
-    }
-  }
-
-  func testShortPinCode() throws {
-    let pinCode = "1234"
-    XCTAssertThrowsError(try useCase(pinCode)) { error in
-      XCTAssertEqual(error as! PinCodeError, .tooShort)
-    }
-  }
-
-  func testVeryLongPinCode() throws {
-    let pinCode = "123456789123456789123456789123456789123456789123456789123456789123456789123456789123456789"
-    XCTAssertNoThrow(try useCase(pinCode))
+  @Test
+  func longPinCode_throwsTooLong() {
+    let pinCode = String(repeating: "1", count: 2049)
+    #expect(throws: PinCodeError.tooLong) { try useCase(pinCode) }
   }
 
   // MARK: Private
 
-  private var useCase: ValidatePinCodeRuleUseCaseProtocol!
+  private let useCase = ValidatePinCodeRuleUseCase()
 }
-
-// swiftlint:enable all

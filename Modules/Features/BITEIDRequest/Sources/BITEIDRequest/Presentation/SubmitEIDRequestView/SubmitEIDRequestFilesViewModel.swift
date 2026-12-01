@@ -1,13 +1,14 @@
+import BITCore
 import BITEIDRequestShared
 import BITNetworking
 import BITTheming
-import Factory
+import FactoryKit
 import Foundation
 
 
 @MainActor
 @Observable
-final class SubmitEIDRequestFilesViewModel: @unchecked Sendable {
+final class SubmitEIDRequestFilesViewModel: ViewModel, @unchecked Sendable {
 
   // MARK: Internal
 
@@ -46,7 +47,7 @@ final class SubmitEIDRequestFilesViewModel: @unchecked Sendable {
 
   func submit() async {
     guard let caseId = context.caseId else {
-      return destination = .error(.retry(EidRequestError.missingContextInformations, { [weak self] _ in
+      return destination = .error(.retry(log(SubmitEIDRequestFilesViewModelError.missingContextInformations), { [weak self] _ in
         self?.retryAction()
       }))
     }
@@ -61,7 +62,7 @@ final class SubmitEIDRequestFilesViewModel: @unchecked Sendable {
         await submitEidRequest(renamedFiles)
       }
     } catch {
-      destination = .error(.retry(error, { [weak self] _ in
+      destination = .error(.retry(log(error), { [weak self] _ in
         self?.retryAction()
       }))
     }
@@ -80,7 +81,7 @@ final class SubmitEIDRequestFilesViewModel: @unchecked Sendable {
 
   func submitEidRequest(_ files: [EIDRequestCaseFile]) async {
     guard let caseId = context.caseId, let authJwt = context.autoVerificationResponse?.jwt else {
-      return destination = .error(.retry(EidRequestError.missingContextInformations, { [weak self] _ in
+      return destination = .error(.retry(log(SubmitEIDRequestFilesViewModelError.missingContextInformations), { [weak self] _ in
         self?.retryAction()
       }))
     }
@@ -92,7 +93,7 @@ final class SubmitEIDRequestFilesViewModel: @unchecked Sendable {
       Container.shared.eidRequestContext.reset()
       destination = .success(caseId: caseId)
     } catch {
-      destination = .error(.retry(error, { [weak self] _ in
+      destination = .error(.retry(log(error), { [weak self] _ in
         Task {
           await self?.submitEidRequest(files)
         }
@@ -119,7 +120,7 @@ final class SubmitEIDRequestFilesViewModel: @unchecked Sendable {
 
   private func sendFiles(_ files: [EIDRequestCaseFile]) async {
     guard let caseId = context.caseId, let authJwt = context.autoVerificationResponse?.jwt else {
-      return destination = .error(.retry(EidRequestError.missingContextInformations, { [weak self] _ in
+      return destination = .error(.retry(log(SubmitEIDRequestFilesViewModelError.missingContextInformations), { [weak self] _ in
         self?.retryAction()
       }))
     }
@@ -215,4 +216,9 @@ struct FileUploadInfo {
   let file: EIDRequestCaseFile
   var state: FileUploadState
 
+}
+
+
+enum SubmitEIDRequestFilesViewModelError: Error {
+  case missingContextInformations
 }

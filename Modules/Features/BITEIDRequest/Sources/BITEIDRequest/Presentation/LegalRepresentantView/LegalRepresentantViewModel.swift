@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import SwiftUI
 
 @MainActor
@@ -11,7 +11,7 @@ class LegalRepresentantViewModel {
 
   func action(_ value: Bool) {
     context.hasLegalRepresentant = value
-    destination = .documentSelection
+    destination = .scanDocumentInformation(isBackEnabled: true)
   }
 
   // MARK: Private

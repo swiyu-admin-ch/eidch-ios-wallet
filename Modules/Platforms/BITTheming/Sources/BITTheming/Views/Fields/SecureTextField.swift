@@ -120,6 +120,7 @@ public struct SecureTextField: UIViewRepresentable {
   // MARK: Private
 
   @Environment(\.secureTextFieldAccessibilityIdentifier) private var accessibilityIdentifier: String?
+  @Environment(\.secureTextFieldContentType) private var textContentType: UITextContentType?
 
   private var prompt: String?
   private var onSubmit: () -> Void
@@ -139,6 +140,7 @@ public struct SecureTextField: UIViewRepresentable {
     textField.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     textField.keyboardType = .asciiCapable
     textField.returnKeyType = .done
+    textField.textContentType = textContentType
 
     if
       let currentStyle = textField.defaultTextAttributes[.paragraphStyle, default: NSParagraphStyle()] as? NSParagraphStyle,
@@ -169,10 +171,15 @@ extension View {
   public func secureTextFieldAccessibilityIdentifier(_ identifier: String? = nil) -> some View {
     environment(\.secureTextFieldAccessibilityIdentifier, identifier)
   }
+
+  public func secureTextFieldContentType(_ textContentType: UITextContentType? = nil) -> some View {
+    environment(\.secureTextFieldContentType, textContentType)
+  }
 }
 
 extension EnvironmentValues {
   @Entry var secureTextFieldAccessibilityIdentifier: String?
+  @Entry var secureTextFieldContentType: UITextContentType?
 }
 
 // MARK: - TextField Toggle Button State

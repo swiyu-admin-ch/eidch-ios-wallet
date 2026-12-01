@@ -16,15 +16,15 @@ public struct VerificationQueryPublicStatementJWT: TrustStatementJWT, Equatable 
   public let jwtId: String
   public let purposeName: String?
   public let purposeDescription: String?
-  public let request: VerificationRequestObject
+  public let request: Request
   public let issuedAt: Date?
   public let expiredAt: Date?
 }
 
-// MARK: VerificationQueryPublicStatementJWT.VerificationRequestObject
+// MARK: VerificationQueryPublicStatementJWT.Request
 
 extension VerificationQueryPublicStatementJWT {
-  public struct VerificationRequestObject: Codable, Equatable, Sendable {
+  public struct Request: Codable, Equatable, Sendable {
 
     // MARK: Lifecycle
 
@@ -64,7 +64,7 @@ extension VerificationQueryPublicStatementJWT: Codable {
     jwtId = try container.decode(String.self, forKey: .jwtId)
     purposeName = try container.decode(String.self, forKey: .purposeName)
     purposeDescription = try container.decode(String.self, forKey: .purposeDescription)
-    request = try container.decode(VerificationRequestObject.self, forKey: .request)
+    request = try container.decode(Request.self, forKey: .request)
     issuedAt = try container.decode(Date.self, forKey: .issuedAt)
     expiredAt = try container.decode(Date.self, forKey: .expiredAt)
   }

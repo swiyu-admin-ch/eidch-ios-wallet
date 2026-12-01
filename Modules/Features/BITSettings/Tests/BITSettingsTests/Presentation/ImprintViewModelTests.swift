@@ -1,61 +1,126 @@
-import XCTest
+// swiftlint:disable implicitly_unwrapped_optional
+import FactoryKit
+import Testing
+@testable import BITAnalytics
 @testable import BITAppInfo
 @testable import BITSettings
 @testable import BITTestingCore
 
-final class ImprintViewModelTests: XCTestCase {
+@MainActor
+@Suite(.container)
+struct ImprintViewModelTests {
+
+  // MARK: Lifecycle
+
+  init() {
+    registerMocks()
+    createSuccessState()
+    viewModel = ImprintViewModel()
+  }
 
   // MARK: Internal
 
-  override func setUp() {
-    super.setUp()
-    getAppVersionUseCase = GetAppVersionUseCaseProtocolSpy()
-    getBuildNumberUseCase = GetBuildNumberUseCaseProtocolSpy()
+  @Test
+  func onAppear_success() {
+    viewModel.onAppear()
+
+    #expect(viewModel.appVersion == version)
+    #expect(viewModel.buildNumber == String(buildNumber))
+
+    #expect(!analytics.logErrorEventCalled)
   }
 
-  @MainActor
-  func test_init() {
-    let version = "0.0.0"
-    let buildNumber = 1234
-    getAppVersionUseCase.callAsFunctionReturnValue = Version(version)
-    getBuildNumberUseCase.callAsFunctionReturnValue = buildNumber
-
-    viewModel = ImprintViewModel(getAppVersionUseCase: getAppVersionUseCase, getBuildNumberUseCase: getBuildNumberUseCase)
-
-    XCTAssertEqual(viewModel.appVersion, version)
-    XCTAssertEqual(viewModel.buildNumber, "\(buildNumber)")
-  }
-
-  @MainActor
-  func test_appVersionFailure() {
-    let buildNumber = 1234
+  @Test
+  func onAppear_appVersionThrows_logsError() {
     getAppVersionUseCase.callAsFunctionThrowableError = TestingError.error
-    getBuildNumberUseCase.callAsFunctionReturnValue = buildNumber
 
-    viewModel = ImprintViewModel(getAppVersionUseCase: getAppVersionUseCase, getBuildNumberUseCase: getBuildNumberUseCase)
+    viewModel.onAppear()
 
-    XCTAssertEqual(viewModel.appVersion, "0.0.0")
-    XCTAssertEqual(viewModel.buildNumber, "\(buildNumber)")
+    #expect(viewModel.appVersion == "0.0.0")
+    #expect(viewModel.buildNumber == String(buildNumber))
+
+    #expect(analytics.logErrorEventCallsCount == 1)
+
+    assertAnalyticsEvent {
+      if case .couldNotGetVersion = $0 { true } else { false }
+    }
   }
 
-  @MainActor
-  func test_buildNumberFailure() {
-    let version = "1234"
-    getAppVersionUseCase.callAsFunctionReturnValue = Version(version)
+  @Test
+  func onAppear_buildNumberThrows_logsError() {
     getBuildNumberUseCase.callAsFunctionThrowableError = TestingError.error
 
-    viewModel = ImprintViewModel(getAppVersionUseCase: getAppVersionUseCase, getBuildNumberUseCase: getBuildNumberUseCase)
+    viewModel.onAppear()
 
-    XCTAssertEqual(viewModel.appVersion, version)
-    XCTAssertEqual(viewModel.buildNumber, "0")
+    #expect(viewModel.appVersion == version)
+    #expect(viewModel.buildNumber == "0")
+
+    #expect(analytics.logErrorEventCallsCount == 1)
+
+    assertAnalyticsEvent {
+      if case .couldNotGetBuildNumber = $0 { true } else { false }
+    }
+  }
+
+  @Test
+  func onAppear_bothThrow_logsBothErrors() {
+    getAppVersionUseCase.callAsFunctionThrowableError = TestingError.error
+    getBuildNumberUseCase.callAsFunctionThrowableError = TestingError.error
+
+    viewModel.onAppear()
+
+    #expect(viewModel.appVersion == "0.0.0")
+    #expect(viewModel.buildNumber == "0")
+
+    #expect(analytics.logErrorEventCallsCount == 2)
+
+    assertAnalyticsEvent {
+      if case .couldNotGetVersion = $0 { true } else { false }
+    }
+    assertAnalyticsEvent(index: 1) {
+      if case .couldNotGetBuildNumber = $0 { true } else { false }
+    }
   }
 
   // MARK: Private
 
-  // swiftlint:disable all
+  private let version = "1.2.3"
+  private let buildNumber = 1234
+
   private var getAppVersionUseCase: GetAppVersionUseCaseProtocolSpy!
   private var getBuildNumberUseCase: GetBuildNumberUseCaseProtocolSpy!
+  private var analytics: AnalyticsProtocolSpy!
 
   private var viewModel: ImprintViewModel!
-  // swiftlint:enable all
+
+  private mutating func registerMocks() {
+    let getAppVersionUseCase = GetAppVersionUseCaseProtocolSpy()
+    let getBuildNumberUseCase = GetBuildNumberUseCaseProtocolSpy()
+    let analytics = AnalyticsProtocolSpy()
+
+    self.getAppVersionUseCase = getAppVersionUseCase
+    self.getBuildNumberUseCase = getBuildNumberUseCase
+    self.analytics = analytics
+
+    Container.shared.getAppVersionUseCase.register { getAppVersionUseCase }
+    Container.shared.getBuildNumberUseCase.register { getBuildNumberUseCase }
+    Container.shared.analytics.register { analytics }
+  }
+
+  private func createSuccessState() {
+    getAppVersionUseCase.callAsFunctionReturnValue = Version(version)
+    getBuildNumberUseCase.callAsFunctionReturnValue = buildNumber
+  }
+
+  private func assertAnalyticsEvent(index: Int = 0, matches predicate: (ImprintViewModel.AnalyticsErrorEvent) -> Bool) {
+    guard
+      let event = analytics.logErrorEventReceivedInvocations[index] as? ImprintViewModel.AnalyticsErrorEvent
+    else {
+      Issue.record("No analytics event")
+      return
+    }
+
+    #expect(predicate(event))
+    #expect(event.error() as? TestingError == .error)
+  }
 }

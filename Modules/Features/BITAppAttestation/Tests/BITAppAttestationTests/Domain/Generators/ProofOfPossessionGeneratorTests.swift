@@ -1,5 +1,6 @@
-import Factory
-import XCTest
+import FactoryKit
+import Foundation
+import Testing
 @testable import BITAppAttestation
 @testable import BITCrypto
 @testable import BITJsonCanonicalizer
@@ -8,89 +9,85 @@ import XCTest
 @testable import BITTestingCore
 @testable import BITVault
 
-// swiftlint: disable implicitly_unwrapped_optional force_unwrapping force_try
+@Suite(.container)
+struct ProofOfPossessionGeneratorTests {
 
-final class ProofOfPossessionGeneratorTests: XCTestCase {
+  // MARK: Lifecycle
+
+  init() throws {
+    let jwsEncoder = JWSEncoderMock<ClientAttestationProofOfPossessionJWT>()
+    let jsonCanonicalizer = JsonCanonicalizerProtocolSpy()
+    let appAttestationKeyRepository = AppAttestationKeyRepositoryProtocolSpy()
+
+    jwsEncoder.encodeReturnValue = mockClientAttestationProofOfPossession
+    jsonCanonicalizer.canonicalizeDataReturnValue = try JSONEncoder().encode(mockBody)
+    appAttestationKeyRepository.getForReturnValue = mockSecKey
+
+    self.jwsEncoder = jwsEncoder
+    self.jsonCanonicalizer = jsonCanonicalizer
+    self.appAttestationKeyRepository = appAttestationKeyRepository
+
+    Container.shared.jwsEncoder.register { jwsEncoder }
+    Container.shared.jsonCanonicalizer.register { jsonCanonicalizer }
+    Container.shared.appAttestationKeyRepository.register { appAttestationKeyRepository }
+
+    generator = ProofOfPossessionGenerator()
+  }
 
   // MARK: Internal
 
-  override func setUp() {
-    registerMocks()
-    generator = ProofOfPossessionGenerator()
-    createSuccessState()
-  }
-
-  func testGenerate_assertParameters_success() async throws {
-    let pop = try await generator(
+  @Test
+  func generate_assertParameters_success() throws {
+    let pop = try generator(
       for: mockBody,
       audience: mockAudience,
-      challengeEndpoint: mockChallengeEndpoint,
+      challenge: mockChallenge,
       clientAttestation: mockClientAttestation)
 
-    XCTAssertEqual(pop, mockClientAttestationProofOfPossession)
-    XCTAssertEqual(pop.payload.nonce, mockChallenge.challenge)
-    XCTAssertEqual(pop.payload.audience, mockAudience)
-    XCTAssertEqual(pop.payload.issuer, mockClientAttestation.payload.subject)
+    #expect(pop == mockClientAttestationProofOfPossession)
+    #expect(pop.payload.nonce == mockChallenge)
+    #expect(pop.payload.audience == mockAudience)
+    #expect(pop.payload.issuer == mockClientAttestation.payload.subject)
 
-    XCTAssertEqual(urlSession.dataFromReceivedUrl, mockChallengeEndpoint)
-    XCTAssertEqual(appAttestationKeyRepository.getForReceivedType, .client)
-    XCTAssertEqual(jsonCanonicalizer.canonicalizeDataReceivedData, try JSONEncoder().encode(mockBody))
+    #expect(appAttestationKeyRepository.getForReceivedType == .client)
+    #expect(try jsonCanonicalizer.canonicalizeDataReceivedData == JSONEncoder().encode(mockBody))
   }
 
-  func testGenerate_assertCount_success() async throws {
-    _ = try await generator(
+  @Test
+  func generate_assertCount_success() throws {
+    _ = try generator(
       for: mockBody,
       audience: mockAudience,
-      challengeEndpoint: mockChallengeEndpoint,
+      challenge: mockChallenge,
       clientAttestation: mockClientAttestation)
 
-    XCTAssertEqual(urlSession.dataFromCallsCount, 1)
-    XCTAssertEqual(appAttestationKeyRepository.getForCallsCount, 1)
-    XCTAssertEqual(jsonCanonicalizer.canonicalizeDataCallsCount, 1)
+    #expect(appAttestationKeyRepository.getForCallsCount == 1)
+    #expect(jsonCanonicalizer.canonicalizeDataCallsCount == 1)
   }
 
-  func testGenerate_fetchChallengeFails_throwsError() async throws {
-    urlSession.dataFromThrowableError = TestingError.error
-
-    do {
-      _ = try await generator(
-        for: mockBody,
-        audience: mockAudience,
-        challengeEndpoint: mockChallengeEndpoint,
-        clientAttestation: mockClientAttestation)
-      XCTFail("Expected error")
-    } catch {
-      XCTAssertEqual(error as? TestingError, .error)
-    }
-  }
-
-  func testGenerate_getAttestationKeyFails_throwsError() async throws {
+  @Test
+  func generate_getAttestationKeyFails_throwsError() throws {
     appAttestationKeyRepository.getForThrowableError = TestingError.error
 
-    do {
-      _ = try await generator(
+    #expect(throws: TestingError.error) {
+      _ = try generator(
         for: mockBody,
         audience: mockAudience,
-        challengeEndpoint: mockChallengeEndpoint,
+        challenge: mockChallenge,
         clientAttestation: mockClientAttestation)
-      XCTFail("Expected error")
-    } catch {
-      XCTAssertEqual(error as? TestingError, .error)
     }
   }
 
-  func testGenerate_jsonCanonicalizerFails_throwsError() async throws {
+  @Test
+  func generate_jsonCanonicalizerFails_throwsError() throws {
     jsonCanonicalizer.canonicalizeDataThrowableError = TestingError.error
 
-    do {
-      _ = try await generator(
+    #expect(throws: TestingError.error) {
+      _ = try generator(
         for: mockBody,
         audience: mockAudience,
-        challengeEndpoint: mockChallengeEndpoint,
+        challenge: mockChallenge,
         clientAttestation: mockClientAttestation)
-      XCTFail("Expected error")
-    } catch {
-      XCTAssertEqual(error as? TestingError, .error)
     }
   }
 
@@ -100,39 +97,11 @@ final class ProofOfPossessionGeneratorTests: XCTestCase {
   private let mockAudience = "did:tdw:example.com"
   private let mockClientAttestationProofOfPossession = ClientAttestationProofOfPossession.Mock.sample
   private let mockClientAttestation = ClientAttestationJWT.Mock.sample
-  private let mockChallenge = AttestationChallenge.Response.Mock.sample
-  private let mockChallengeData = AttestationChallenge.Response.Mock.sampleData
+  private let mockChallenge = AttestationChallenge.Response.Mock.sample.challenge
   private let mockSecKey = VaultKeyPair.Mock.ES256
-  private let mockChallengeEndpoint = URL(string: "https://mock_challenge_url")!
 
-  private var generator: ProofOfPossessionGenerator!
-  private var jwsEncoder: JWSEncoderMock<ClientAttestationProofOfPossessionJWT>!
-  private var jsonCanonicalizer: JsonCanonicalizerProtocolSpy!
-  private var appAttestationKeyRepository: AppAttestationKeyRepositoryProtocolSpy!
-  private var urlSession: URLSessionProtocolSpy!
-
-  private func createSuccessState() {
-    jwsEncoder.encodeReturnValue = mockClientAttestationProofOfPossession
-    jsonCanonicalizer.canonicalizeDataReturnValue = try! JSONEncoder().encode(mockBody)
-    appAttestationKeyRepository.getForReturnValue = mockSecKey
-    urlSession.dataFromReturnValue = (mockChallengeData, URLResponse())
-  }
-
-  private func registerMocks() {
-    let jwsEncoder = JWSEncoderMock<ClientAttestationProofOfPossessionJWT>()
-    let jsonCanonicalizer = JsonCanonicalizerProtocolSpy()
-    let urlSession = URLSessionProtocolSpy()
-    let appAttestationKeyRepository = AppAttestationKeyRepositoryProtocolSpy()
-    self.jwsEncoder = jwsEncoder
-    self.jsonCanonicalizer = jsonCanonicalizer
-    self.urlSession = urlSession
-    self.appAttestationKeyRepository = appAttestationKeyRepository
-
-    Container.shared.jwsEncoder.register { jwsEncoder }
-    Container.shared.jsonCanonicalizer.register { jsonCanonicalizer }
-    Container.shared.appAttestationKeyRepository.register { appAttestationKeyRepository }
-    NetworkContainer.shared.urlSession.register { urlSession }
-  }
+  private let generator: ProofOfPossessionGenerator
+  private let jwsEncoder: JWSEncoderMock<ClientAttestationProofOfPossessionJWT>
+  private let jsonCanonicalizer: JsonCanonicalizerProtocolSpy
+  private let appAttestationKeyRepository: AppAttestationKeyRepositoryProtocolSpy
 }
-
-// swiftlint: enable implicitly_unwrapped_optional force_unwrapping force_try

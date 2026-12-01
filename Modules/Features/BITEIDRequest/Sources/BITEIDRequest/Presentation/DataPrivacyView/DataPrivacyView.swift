@@ -12,7 +12,7 @@ struct DataPrivacyView: View {
       contents: [
         .title(L10n.tkEidRequestDataPrivacyTitle, identifier: "primaryText"),
         .body(L10n.tkEidRequestDataPrivacyBody, identifier: "secondaryText"),
-        .captionButton(L10n.tkEidRequestDataPrivacyLinkText, { _ in
+        .captionButton(L10n.tkEidRequestDataPrivacyLinkText, {
           openLink(L10n.tkEidRequestDataPrivacyLinkValue)
         }),
       ],

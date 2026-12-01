@@ -1,37 +1,39 @@
+import BITSwiyuShared
 import BITSwiyuSharedKMP
-import Factory
+import FactoryKit
+import NavigatorUI
 
 @MainActor
 extension Container {
 
-  var presentationRequestReviewViewModel: ParameterFactory<PresentationRequestContext, PresentationRequestReviewViewModel> {
-    self { @MainActor in
+  var presentationRequestReviewViewModel: ParameterFactory<AuthorizationRequestContext, PresentationRequestReviewViewModel> {
+    self {
       PresentationRequestReviewViewModel(context: $0)
     }
   }
 
-  var compatibleCredentialViewModel: ParameterFactory<PresentationRequestContext, CompatibleCredentialViewModel> {
-    self { @MainActor in CompatibleCredentialViewModel(context: $0) }
+  var compatibleCredentialViewModel: ParameterFactory<AuthorizationRequestContext, CompatibleCredentialViewModel> {
+    self { CompatibleCredentialViewModel(context: $0) }
   }
 
-  var unregisteredRequestViewModel: ParameterFactory<PresentationRequestContext, UnregisteredRequestViewModel> {
-    self { @MainActor in UnregisteredRequestViewModel(context: $0) }
+  var unregisteredRequestViewModel: ParameterFactory<AuthorizationRequestContext, UnregisteredRequestViewModel> {
+    self { UnregisteredRequestViewModel(context: $0) }
   }
 
-  var presentationRequestResultStateViewModel: ParameterFactory<(state: PresentationRequestResultState, context: PresentationRequestContext), PresentationRequestResultStateViewModel> {
-    self { @MainActor in PresentationRequestResultStateViewModel(state: $0, context: $1) }
+  var presentationResultViewModel: ParameterFactory<(state: PresentationResult, context: AuthorizationRequestContext), PresentationResultViewModel> {
+    self { PresentationResultViewModel(state: $0, context: $1) }
   }
 
   var declinePresentationUseCase: Factory<DeclinePresentationUseCaseProtocol> {
-    self { @MainActor in DeclinePresentationUseCase() }
+    self { DeclinePresentationUseCase() }
   }
 
   var submitPresentationUseCase: Factory<SubmitPresentationUseCaseProtocol> {
-    self { @MainActor in SubmitPresentationUseCase() }
+    self { SubmitPresentationUseCase() }
   }
 
-  var noCompatibleCredentialViewModel: ParameterFactory<PresentationRequestContext, NoCompatibleCredentialViewModel> {
-    self { @MainActor in
+  var noCompatibleCredentialViewModel: ParameterFactory<AuthorizationRequestContext, NoCompatibleCredentialViewModel> {
+    self {
       NoCompatibleCredentialViewModel(context: $0)
     }
   }
@@ -43,36 +45,40 @@ extension Container {
 
   // MARK: Public
 
+  public var presentationExternalViewProvider: Factory<(any NavigationViewProviding<PresentationExternalDestinations>)?> {
+    self { nil }
+  }
+
   public var getCompatibleCredentialsUseCase: Factory<GetCompatibleCredentialsUseCaseProtocol> {
-    self { @MainActor in GetCompatibleCredentialsUseCase() }
+    self { GetCompatibleCredentialsUseCase() }
   }
 
   public var dcqlCredentialMatcher: Factory<DcqlCredentialMatcherProtocol> {
-    self { @MainActor in DcqlCredentialMatcher() }
+    self { DcqlCredentialMatcher() }
   }
 
   public var authorizationResponseBodyGenerator: Factory<AuthorizationResponseBodyGeneratorProtocol> {
-    self { @MainActor in AuthorizationResponseBodyGenerator() }
+    self { AuthorizationResponseBodyGenerator() }
   }
 
   public var proximityPresentationRepository: Factory<ProximityPresentationRepositoryProtocol> {
-    self { @MainActor in ProximityPresentationRepository() }.cached
+    self { ProximityPresentationRepository() }.cached
   }
 
   // MARK: Internal
 
   var proximityPresentationController: Factory<ProximityPresentationControllerProtocol> {
-    self { @MainActor in
-      HeidiProximity().initialize()
+    self {
+      KMP.Proximity().initialize()
       return ProximityPresentationController()
     }
   }
 
   var loadingMessageDelay: Factory<Double> {
-    self { @MainActor in 5 }
+    self { 5 }
   }
 
   var declinePresentationRequestDelay: Factory<UInt64> {
-    self { @MainActor in 1_000_000_000 }
+    self { 1_000_000_000 }
   }
 }

@@ -1,6 +1,7 @@
 import XCTest
 @testable import BITAnalytics
-@testable import BITTestingCore
+
+// MARK: - AnalyticsTests
 
 class AnalyticsTests: XCTestCase {
 
@@ -34,10 +35,10 @@ class AnalyticsTests: XCTestCase {
     analytics.register(provider)
     await analytics.applyUserPrivacyPolicy(true)
 
-    analytics.log(AnalyticsEvent.HelloWorld(parameter1: "Poke"))
+    analytics.log(event: AnalyticsEvent.HelloWorld(parameter1: "Poke"))
     XCTAssertEqual(provider.logCounter, 1)
 
-    analytics.log(AnalyticsEvent.HelloWorld(parameter1: "Poke"))
+    analytics.log(event: AnalyticsEvent.HelloWorld(parameter1: "Poke"))
     XCTAssertEqual(provider.logCounter, 2)
   }
 
@@ -47,11 +48,11 @@ class AnalyticsTests: XCTestCase {
     let analytics = initAnalytics([mockProvider, otherMockProvider])
     await analytics.applyUserPrivacyPolicy(true)
 
-    analytics.log(AnalyticsEvent.HelloWorld(parameter1: "Poke"))
+    analytics.log(event: AnalyticsEvent.HelloWorld(parameter1: "Poke"))
     XCTAssertEqual(mockProvider.logCounter, 1)
     XCTAssertEqual(otherMockProvider.logCounter, 1)
 
-    analytics.log(AnalyticsEvent.HelloWorld(parameter1: "Poke"))
+    analytics.log(event: AnalyticsEvent.HelloWorld(parameter1: "Poke"))
     XCTAssertEqual(mockProvider.logCounter, 2)
     XCTAssertEqual(otherMockProvider.logCounter, 2)
   }
@@ -62,7 +63,7 @@ class AnalyticsTests: XCTestCase {
     analytics.register(provider)
     await analytics.applyUserPrivacyPolicy(true)
 
-    analytics.log(TestingError.error)
+    analytics.log(error: TestingError.error)
     XCTAssertEqual(provider.logCounter, 1)
   }
 
@@ -74,7 +75,7 @@ class AnalyticsTests: XCTestCase {
     await analytics.applyUserPrivacyPolicy(true)
     await analytics.applyUserPrivacyPolicy(false)
 
-    analytics.log(AnalyticsEvent.HelloWorld(parameter1: "Poke"))
+    analytics.log(event: AnalyticsEvent.HelloWorld(parameter1: "Poke"))
 
     XCTAssertEqual(provider.logCounter, 0)
   }
@@ -114,4 +115,10 @@ class AnalyticsTests: XCTestCase {
     return analytics
   }
 
+}
+
+// MARK: - TestingError
+
+private enum TestingError: Error {
+  case error
 }

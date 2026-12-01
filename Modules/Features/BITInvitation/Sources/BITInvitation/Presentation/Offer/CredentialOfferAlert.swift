@@ -4,7 +4,6 @@ import BITL10n
 
 enum CredentialOfferAlert: Equatable {
   case nonCompliantActor
-  case unknownIssuer
 
   // MARK: Internal
 
@@ -12,8 +11,6 @@ enum CredentialOfferAlert: Equatable {
     switch self {
     case .nonCompliantActor:
       L10n.tkReceiveCredentialOfferNonCompliantActorWarningPrimary
-    case .unknownIssuer:
-      L10n.tkReceiveCredentialOfferConfirmIssuancePrimary
     }
   }
 
@@ -21,8 +18,6 @@ enum CredentialOfferAlert: Equatable {
     switch self {
     case .nonCompliantActor:
       L10n.tkReceiveCredentialOfferNonCompliantActorWarningSecondary
-    case .unknownIssuer:
-      L10n.tkReceiveCredentialOfferConfirmIssuanceSecondary
     }
   }
 }

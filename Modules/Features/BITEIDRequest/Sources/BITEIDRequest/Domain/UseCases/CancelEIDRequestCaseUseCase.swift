@@ -1,10 +1,10 @@
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - CancelRequestCaseUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol CancelRequestCaseUseCaseProtocol: Sendable {
   func callAsFunction(for caseId: String) async throws
 }

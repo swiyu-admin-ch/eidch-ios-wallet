@@ -1,6 +1,6 @@
 import BITCore
 import BITNavigation
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 import SwiftUI
@@ -8,7 +8,7 @@ import UIKit
 
 // MARK: - BiometricChangeRoutes
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 @MainActor
 public protocol BiometricChangeRoutes {
   var delegate: BiometricChangeDelegate? { get }

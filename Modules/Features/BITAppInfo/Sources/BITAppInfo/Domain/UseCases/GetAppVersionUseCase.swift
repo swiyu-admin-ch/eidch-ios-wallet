@@ -1,10 +1,10 @@
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - GetAppVersionUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol GetAppVersionUseCaseProtocol: Sendable {
   func callAsFunction() throws -> Version
 }
@@ -14,7 +14,7 @@ public protocol GetAppVersionUseCaseProtocol: Sendable {
 struct GetAppVersionUseCase: GetAppVersionUseCaseProtocol {
 
   func callAsFunction() throws -> Version {
-    try Version(repository.getVersion())
+    try repository.getVersion()
   }
 
   @Injected(\.appVersionRepository) private var repository: AppVersionRepositoryProtocol

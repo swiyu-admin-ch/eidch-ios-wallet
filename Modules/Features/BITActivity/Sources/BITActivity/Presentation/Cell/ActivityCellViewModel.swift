@@ -1,6 +1,5 @@
 import BITCore
 import BITL10n
-import Factory
 import SwiftUI
 
 public struct ActivityCellViewModel: Identifiable, Equatable {
@@ -49,18 +48,7 @@ public struct ActivityCellViewModel: Identifiable, Equatable {
   }
 
   var timeStamp: String {
-    let date = createdAt.formatted(
-      .dateTime
-        .locale(currentLocale)
-        .year(.defaultDigits)
-        .month(.twoDigits)
-        .day(.twoDigits))
-    let time = createdAt.formatted(
-      .dateTime
-        .locale(currentLocale)
-        .hour(.twoDigits(amPM: .abbreviated))
-        .minute(.twoDigits))
-    return "\(date) | \(time)"
+    createdAt.formatted(.numericDateAndTime)
   }
 
   var accessibleTimeStamp: String {
@@ -71,8 +59,4 @@ public struct ActivityCellViewModel: Identifiable, Equatable {
 
   private let createdAt: Date
   private let actorDisplay: ActivityActorDisplay?
-
-  private var currentLocale: Locale {
-    Locale(identifier: Container.shared.preferredUserLocales().first ?? UserLocale.defaultLocaleIdentifier)
-  }
 }

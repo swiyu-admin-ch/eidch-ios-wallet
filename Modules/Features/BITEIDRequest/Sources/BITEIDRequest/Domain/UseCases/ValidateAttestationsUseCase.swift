@@ -1,11 +1,11 @@
 import BITAppAttestation
 import BITLocalAuthentication
-import Factory
+import FactoryKit
 import Spyable
 
 // MARK: - ValidateAttestationsUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol ValidateAttestationsUseCaseProtocol: Sendable {
   func execute(clientAttestation: ClientAttestation, keyAttestation: KeyAttestation) async throws
 }

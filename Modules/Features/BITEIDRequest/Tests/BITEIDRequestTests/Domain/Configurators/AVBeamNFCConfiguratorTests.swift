@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Testing
 @testable import BITAVWrapper
 @testable import BITEIDRequest
@@ -24,7 +24,7 @@ struct AVBeamNFCConfiguratorTests {
     eIDRequestCaseRepository.getFileForRequestCaseIdNameCategoryClosure = { _, _, _ in
       switch eIDRequestCaseRepository.getFileForRequestCaseIdNameCategoryCallsCount {
       case 1:
-        #expect(eIDRequestCaseRepository.getFileForRequestCaseIdNameCategoryReceivedArguments?.name == "result.json")
+        #expect(eIDRequestCaseRepository.getFileForRequestCaseIdNameCategoryReceivedArguments?.name == EIDRequestCaseFile.resultJsonFileName)
       case 2:
         #expect(eIDRequestCaseRepository.getFileForRequestCaseIdNameCategoryReceivedArguments?.name == "result.xml")
       case 3:
@@ -44,6 +44,7 @@ struct AVBeamNFCConfiguratorTests {
 
     #expect(result.authToken == mockAuthenticationToken)
     #expect(result.processId == mockCaseId)
+    #expect(result.saveDebugInfo)
     #expect(eIDRequestCaseRepository.getFileForRequestCaseIdNameCategoryCallsCount == 3)
   }
 

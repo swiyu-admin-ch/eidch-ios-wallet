@@ -1,12 +1,12 @@
 import BITLocalAuthentication
 import BITVault
-import Factory
+import FactoryKit
 import Security
 import Spyable
 
 // MARK: - AppAttestationKeyRepositoryProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol AppAttestationKeyRepositoryProtocol: Sendable {
   func get(for type: AttestationType) throws -> VaultKeyPair
   func create(for type: AttestationType, with context: LAContextProtocol) throws -> VaultKeyPair

@@ -1,5 +1,5 @@
 import BITVault
-import Factory
+import FactoryKit
 import Foundation
 
 struct LoginRepository: LoginRepositoryProtocol {
@@ -18,7 +18,7 @@ struct LoginRepository: LoginRepositoryProtocol {
     return number
   }
 
-  func getAttempts(kind: AuthMethod) throws -> Int {
+  func getAttempts(kind: AuthMethod) -> Int {
     secretManager.integer(forKey: kind.attemptKey) ?? 0
   }
 

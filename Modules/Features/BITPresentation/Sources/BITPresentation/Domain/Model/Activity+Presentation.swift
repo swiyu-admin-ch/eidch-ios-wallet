@@ -5,13 +5,12 @@ import BITOpenID
 import Foundation
 
 extension Activity {
-  init(context: PresentationRequestContext, credential: CompatibleCredential, type: ActivityType) {
+  init(context: AuthorizationRequestContext, credential: CompatibleCredential, type: ActivityType) {
     self.init(
       type: type,
-      actorTrust: context.trustInformation.actorTrust,
-      vcSchemaTrust: context.trustInformation.vcSchemaTrust,
+      isCheckApp: context.isCheckApp,
       actorCompliance: context.actorCompliance.actorComplianceStatus,
-      nonComplianceData: context.requestObjectJWS.rawJWS,
+      nonComplianceData: context.authorizationRequestJWS.rawJWS,
       nonComplianceReasonDisplays: context.actorCompliance.nonComplianceReasonDisplays,
       claims: credential.uniqueClaimPaths.map(ActivityClaim.init),
       actorDisplays: context.verifierDisplays.map(ActivityActorDisplay.init),

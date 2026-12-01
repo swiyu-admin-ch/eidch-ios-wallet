@@ -1,15 +1,15 @@
-import BITAnalytics
+import BITCore
 import BITCredential
 import BITJWT
 import BITOpenID
 import BITPresentation
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - StartProximityEngagementUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol StartProximityEngagementUseCaseProtocol: Sendable {
   func callAsFunction(qrCode: String?) -> AsyncThrowingStream<ProximityEngagementEvent, Error>
 }
@@ -24,7 +24,7 @@ extension StartProximityEngagementUseCaseProtocol {
 
 public enum ProximityEngagementEvent: Equatable, Sendable {
   case qrCode(String)
-  case request(PresentationRequestContext)
+  case request(AuthorizationRequestContext)
 }
 
 // MARK: - StartProximityEngagementUseCase
@@ -59,50 +59,46 @@ struct StartProximityEngagementUseCase: StartProximityEngagementUseCaseProtocol 
   @Injected(\.proximityPresentationRepository) private var repository: ProximityPresentationRepositoryProtocol
   @Injected(\.getCompatibleCredentialsUseCase) private var getCompatibleCredentialsUseCase: GetCompatibleCredentialsUseCaseProtocol
   @Injected(\.jwsDecoder) private var jwsDecoder: JWSDecoderProtocol
-  @Injected(\.requestObjectValidator) private var requestObjectValidator: RequestObjectValidatorProtocol
-  @Injected(\.analytics) private var analytics: AnalyticsProtocol
+  @Injected(\.authorizationRequestValidator) private var authorizationRequestValidator: AuthorizationRequestValidatorProtocol
 
-  private func makeContext(from parJwt: String, withOrigin: String?) async throws -> PresentationRequestContext {
-    let requestObject = try await validatedRequestObject(from: parJwt)
+  private func makeContext(from parJwt: String, withOrigin: String?) async throws -> AuthorizationRequestContext {
+    let authorizationRequest = try await validatedAuthorizationRequest(from: parJwt)
 
-    try validateOrigin(withOrigin, in: requestObject)
+    try validateOrigin(withOrigin, in: authorizationRequest)
 
-    let compatibleCredentials = try await getCompatibleCredentialsUseCase(using: requestObject.payload)
+    let compatibleCredentials = try await getCompatibleCredentialsUseCase(using: authorizationRequest.payload)
 
     // At this point, we trust the check app
-    let context = PresentationRequestContext(
-      requestObjectJWS: requestObject,
+    let context = AuthorizationRequestContext(
+      authorizationRequestJWS: authorizationRequest,
       compatibleCredentials: compatibleCredentials,
       transport: .proximity,
       origin: withOrigin)
-    context.trustInformation = TrustInformation(identity: .trustedCheckApp, vcSchema: .trusted)
     context.actorCompliance = .compliant
     return context
   }
 
-  private func validateOrigin(_ origin: String?, in requestObject: RequestObjectJWS) throws {
+  private func validateOrigin(_ origin: String?, in authorizationRequest: AuthorizationRequestJWS) throws {
     guard
       let origin,
-      let expectedOrigins = requestObject.payload.expectedOrigins,
+      let expectedOrigins = authorizationRequest.payload.expectedOrigins,
       expectedOrigins.contains(origin)
     else {
-      analytics.log(StartProximityEngagementUseCaseError.invalidRequest(
-        "Proximity request origin mismatch: received \(origin ?? "nil"), expected \(requestObject.payload.expectedOrigins ?? [])"))
       repository.decline()
-      throw StartProximityEngagementUseCaseError.invalidRequest(PresentationErrorRequestBody.Code.invalidRequest.rawValue)
+      throw StartProximityEngagementUseCaseError.invalidRequest(AuthorizationResponseErrorBody.Code.invalidRequest.rawValue)
     }
   }
 
-  private func validatedRequestObject(from parJwt: String) async throws -> RequestObjectJWS {
+  private func validatedAuthorizationRequest(from parJwt: String) async throws -> AuthorizationRequestJWS {
     do {
-      let requestObject = try decode(parJwt)
+      let authorizationRequest = try decode(parJwt)
       do {
-        try await requestObjectValidator.validate(requestObject, transport: .proximity)
+        try await authorizationRequestValidator.validate(authorizationRequest, transport: .proximity)
       } catch {
-        throw PresentationRequestError(validationError: error, responseURL: nil, state: requestObject.payload.state)
+        throw AuthorizationRequestError(validationError: error, responseURL: nil, state: authorizationRequest.payload.state)
       }
-      return requestObject
-    } catch let error as PresentationRequestError {
+      return authorizationRequest
+    } catch let error as AuthorizationRequestError {
       switch error {
       case .invalidRequestUrl:
         throw StartProximityEngagementUseCaseError.invalidRequest("invalid requestUrl")
@@ -118,7 +114,7 @@ struct StartProximityEngagementUseCase: StartProximityEngagementUseCaseProtocol 
       case .unknownRegistry:
         repository.decline()
         throw StartProximityEngagementUseCaseError.unknownRegistry
-      case .presentationRequestNotFound:
+      case .notFound:
         throw StartProximityEngagementUseCaseError.notFound
       case .noInternetConnection:
         throw StartProximityEngagementUseCaseError.noInternetConnection
@@ -128,11 +124,11 @@ struct StartProximityEngagementUseCase: StartProximityEngagementUseCaseProtocol 
     }
   }
 
-  private func decode(_ parJwt: String) throws -> RequestObjectJWS {
+  private func decode(_ parJwt: String) throws -> AuthorizationRequestJWS {
     do {
-      return try jwsDecoder.decode(RequestObjectJWT.self, from: Data(parJwt.utf8))
+      return try jwsDecoder.decode(AuthorizationRequestJWT.self, from: Data(parJwt.utf8))
     } catch {
-      throw PresentationRequestError.invalid(responseURL: nil, state: nil, responseError: .invalidRequest)
+      throw AuthorizationRequestError.invalid(responseURL: nil, state: nil, responseError: .invalidRequest)
     }
   }
 
@@ -140,19 +136,55 @@ struct StartProximityEngagementUseCase: StartProximityEngagementUseCaseProtocol 
     switch update {
     case .qrCode(let qrCode):
       .qrCode(qrCode)
-    case .request(let requestObject, let origin):
-      try .request(await makeContext(from: requestObject, withOrigin: origin))
+    case .request(let authorizationRequest, let origin):
+      try .request(await makeContext(from: authorizationRequest, withOrigin: origin))
     }
   }
 }
 
 // MARK: - StartProximityEngagementUseCaseError
 
-enum StartProximityEngagementUseCaseError: Error, Equatable {
+enum StartProximityEngagementUseCaseError: AppError {
   case invalidRequest(String)
   case transactionDataNotSupported(String)
+  case noInternetConnection
   case unknownRegistry
   case expired
   case notFound
-  case noInternetConnection
+
+  // MARK: Internal
+
+  var code: String {
+    switch self {
+    case .invalidRequest: "EN000"
+    case .transactionDataNotSupported: "EN001"
+    case .noInternetConnection: "EN200"
+    case .unknownRegistry: "EN400"
+    case .expired: "EN401"
+    case .notFound: "EN402"
+    }
+  }
+
+  var failureReason: String? {
+    switch self {
+    case .invalidRequest: "Authorization request from proximity is invalid"
+    case .transactionDataNotSupported: "Transaction data is currently not supported in proximity authorization request"
+    case .noInternetConnection: "No internet connection when fetching proximity authorization request"
+    case .unknownRegistry: "Proximity authorization request signed by a DID from an unknown registry"
+    case .expired: "Proximity authorization request is expired"
+    case .notFound: "Proximity authorization request was not found by verifier"
+    }
+  }
+
+  static func == (lhs: StartProximityEngagementUseCaseError, rhs: StartProximityEngagementUseCaseError) -> Bool {
+    switch (lhs, rhs) {
+    case (.invalidRequest, .invalidRequest): true
+    case (.transactionDataNotSupported, .transactionDataNotSupported): true
+    case (.noInternetConnection, .noInternetConnection): true
+    case (.unknownRegistry, .unknownRegistry): true
+    case (.expired, .expired): true
+    case (.notFound, .notFound): true
+    default: false
+    }
+  }
 }

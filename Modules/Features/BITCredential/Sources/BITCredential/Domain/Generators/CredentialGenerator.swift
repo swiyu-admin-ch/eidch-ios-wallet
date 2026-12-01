@@ -3,17 +3,18 @@ import BITCredentialShared
 import BITOca
 import BITOpenID
 import BITVault
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - CredentialGeneratorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol CredentialGeneratorProtocol: Sendable {
   func generate(
     for credentialsWithKeyBinding: [CredentialWithKeyBinding],
     rawOcaBundle: RawOcaBundle?,
+    rawVcSchema: VcSchema?,
     metadataWrapper: CredentialIssuerMetadataWrapper,
     authentication: CredentialAuthentication) async throws
     -> VerifiableCredential
@@ -21,6 +22,7 @@ protocol CredentialGeneratorProtocol: Sendable {
     _ deferredCredentialContext: DeferredCredentialContext,
     keyBindings: [KeyBinding],
     rawOcaBundle: RawOcaBundle?,
+    rawVcSchema: VcSchema?,
     metadataWrapper: CredentialIssuerMetadataWrapper,
     authentication: CredentialAuthentication) async throws
     -> DeferredCredential
@@ -35,12 +37,14 @@ struct CredentialGenerator: CredentialGeneratorProtocol {
   func generate(
     for credentialsWithKeyBinding: [CredentialWithKeyBinding],
     rawOcaBundle: RawOcaBundle?,
+    rawVcSchema: VcSchema?,
     metadataWrapper: CredentialIssuerMetadataWrapper,
     authentication: CredentialAuthentication) async throws
     -> VerifiableCredential
   {
-    let (context, ocaBundle) = await generateContext(
+    let (context, ocaBundle) = try await generateContext(
       rawOcaBundle: rawOcaBundle,
+      rawVcSchema: rawVcSchema,
       metadataWrapper: metadataWrapper,
       authentication: authentication)
 
@@ -54,12 +58,14 @@ struct CredentialGenerator: CredentialGeneratorProtocol {
     _ deferredCredentialContext: DeferredCredentialContext,
     keyBindings: [KeyBinding],
     rawOcaBundle: RawOcaBundle?,
+    rawVcSchema: VcSchema?,
     metadataWrapper: CredentialIssuerMetadataWrapper,
     authentication: CredentialAuthentication) async throws
     -> DeferredCredential
   {
-    let (context, ocaBundle) = await generateContext(
+    let (context, ocaBundle) = try await generateContext(
       rawOcaBundle: rawOcaBundle,
+      rawVcSchema: rawVcSchema,
       metadataWrapper: metadataWrapper,
       authentication: authentication)
 
@@ -83,19 +89,21 @@ struct CredentialGenerator: CredentialGeneratorProtocol {
   @Injected(\.ocaBundler) private var ocaBundler
   @Injected(\.ocaCredentialGenerator) private var ocaCredentialGenerator
   @Injected(\.metadataCredentialGenerator) private var metadataCredentialGenerator
-  @Injected(\.trustInformationService) private var trustInformationService
 
   private func generateContext(
     rawOcaBundle: RawOcaBundle?,
+    rawVcSchema: VcSchema?,
     metadataWrapper: CredentialIssuerMetadataWrapper,
-    authentication: CredentialAuthentication) async
+    authentication: CredentialAuthentication) async throws
     -> (CredentialGeneratorContext, OcaBundle?)
   {
     let id = UUID()
-    let issuerNames = await getIssuerNames(from: metadataWrapper)
-    let issuerDisplays = createIssuerDisplays(from: metadataWrapper.credentialIssuerMetadata.display, issuerNames: issuerNames)
+    let issuerDisplays = try createIssuerDisplays(from: metadataWrapper.credentialIssuerMetadata)
     let ocaBundle = rawOcaBundle.flatMap { try? ocaBundler.createOcaBundle($0) }
-    let rawCredentialData = RawCredentialData(rawOIDMetadata: metadataWrapper.rawData, rawOcaBundle: rawOcaBundle)
+    let rawCredentialData = RawCredentialData(
+      rawOIDMetadata: metadataWrapper.rawData,
+      rawOcaBundle: rawOcaBundle,
+      rawVcSchema: rawVcSchema)
     let batchData = createBatchData(batchSize: metadataWrapper.credentialIssuerMetadata.batchCredentialIssuance?.batchSize)
 
     return (
@@ -118,29 +126,12 @@ struct CredentialGenerator: CredentialGeneratorProtocol {
     return BatchData(batchSize: batchSize)
   }
 
-  private func getIssuerNames(from metadataWrapper: CredentialIssuerMetadataWrapper) async -> [String: String]? {
-    if let trustStatement = metadataWrapper.credentialIssuerMetadata.identityTrustStatement {
-      return trustStatement.payload.entityNames.getAllDisplays()
+  private func createIssuerDisplays(from issuerMetadata: CredentialIssuerMetadata) throws -> [CredentialIssuerDisplay] {
+    guard let trustStatement = issuerMetadata.identityTrustStatement else {
+      throw GovernanceError.unverifiedActor
     }
-
-    return await trustInformationService.getEntityNames(for: metadataWrapper.metadataJws.header.keyIdentifier)
-  }
-
-  private func createIssuerDisplays(
-    from displays: [CredentialIssuerMetadata.Display]?,
-    issuerNames: [String: String]?)
-    -> [CredentialIssuerDisplay]
-  {
-    guard let issuerNames else {
-      return displays?.map { display in
-        CredentialIssuerDisplay(
-          locale: display.locale,
-          name: display.name,
-          image: display.logo?.url?.dataURLData)
-      } ?? []
-    }
-
-    let metadataDisplays = displays ?? []
+    let issuerNames = trustStatement.payload.entityNames.getAllDisplays()
+    let metadataDisplays = issuerMetadata.display ?? []
     return issuerNames.keys
       .sorted()
       .map { locale in

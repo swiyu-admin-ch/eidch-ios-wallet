@@ -1,14 +1,21 @@
 import BITAVWrapper
+import BITCore
 import BITEntities
 import Foundation
 
 
-enum EIDRequestCaseFileError: Error {
-  case cannotParseEntity
+enum EIDRequestCaseFileError: String, AppError {
+  case cannotParseEntity = "RF300"
+
+  var failureReason: String? {
+    switch self {
+    case .cannotParseEntity: "Cannot parse e-ID request case file entity"
+    }
+  }
 }
 
 
-public struct EIDRequestCaseFile: Decodable, Identifiable, Equatable, Hashable, @unchecked Sendable {
+public struct EIDRequestCaseFile: Decodable, Identifiable, Equatable, Hashable, Sendable {
 
   // MARK: Lifecycle
 
@@ -49,6 +56,8 @@ public struct EIDRequestCaseFile: Decodable, Identifiable, Equatable, Hashable, 
     case other
   }
 
+  public static let resultJsonFileName = "result.json"
+
   public let id: UUID
 
   public let fileName: String
@@ -88,7 +97,3 @@ extension EIDRequestCaseFileEntity {
   }
 
 }
-
-// MARK: - AVBeamFileType + Decodable
-
-extension AVBeamFileType: Decodable {}

@@ -5,5 +5,5 @@ import Foundation
 
 public enum ProximityEngagementUpdate: Sendable {
   case qrCode(String)
-  case request(requestObject: String, origin: String?)
+  case request(authorizationRequest: String, origin: String?)
 }

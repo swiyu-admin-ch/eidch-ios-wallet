@@ -1,13 +1,13 @@
 import BITCore
 import BITNavigation
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 import UIKit
 
 // MARK: - LoginRoutes
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 @MainActor
 public protocol LoginRoutes {
   func login(animated: Bool)

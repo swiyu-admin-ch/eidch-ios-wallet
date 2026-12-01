@@ -1,7 +1,5 @@
-import BITEIDRequestShared
 import BITL10n
 import BITTheming
-import Factory
 import SwiftUI
 
 struct ScanDocumentSecondPageView: View {
@@ -16,10 +14,10 @@ struct ScanDocumentSecondPageView: View {
 
   var body: some View {
     InformationView2(
-      lottie: lottie,
+      lottie: Lotties.scanDocBack,
       contents: [
-        .title(context.identityType == .passport ? L10n.tkEidRequestScanDocumentSecondPagePassportPrimary : L10n.tkEidRequestScanDocumentSecondPageIdCardPrimary),
-        .body(context.identityType == .passport ? L10n.tkEidRequestScanDocumentSecondPagePassportSecondary : L10n.tkEidRequestScanDocumentSecondPageIdCardSecondary),
+        .title(L10n.tkEidRequestScanDocumentSecondPageIdCardPrimary),
+        .body(L10n.tkEidRequestScanDocumentSecondPageIdCardSecondary),
       ],
       actions: [
         .primary(L10n.tkGlobalContinue) { navigator in
@@ -34,12 +32,4 @@ struct ScanDocumentSecondPageView: View {
 
   private var action: (Void) -> Void
 
-  @ObservationIgnored @Injected(\.eidRequestContext) private var context
-
-  private var lottie: LottieView {
-    guard case .passport = context.identityType else {
-      return Lotties.scanDocBack
-    }
-    return Lotties.scanDocPass2
-  }
 }

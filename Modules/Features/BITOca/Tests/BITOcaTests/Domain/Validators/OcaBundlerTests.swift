@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Spyable
 import XCTest
 @testable import BITOca
@@ -24,7 +24,7 @@ final class OcaBundlerTests: XCTestCase {
     let bundle = try bundler.createOcaBundle(ocaBundleDataMock)
 
     XCTAssertEqual(bundle.captureBases.count, 2)
-    XCTAssertEqual(bundle.overlays.count, 26)
+    XCTAssertEqual(bundle.overlays.count, 25)
   }
 
   func testCreateOcaBundle_valid_argumentsPassed() throws {

@@ -12,6 +12,7 @@ struct TokenResponseError: Codable {
     case invalidScope = "invalid_scope"
     case invalidDPoPProof = "invalid_dpop_proof"
     case useDPoPNonce = "use_dpop_nonce"
+    case invalidTransactionCode = "invalid_tx_code"
 
     // MARK: Lifecycle
 

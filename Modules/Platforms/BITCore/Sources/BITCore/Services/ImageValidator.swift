@@ -1,10 +1,10 @@
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - ImageValidatorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol ImageValidatorProtocol: Sendable {
   /// Validates that an image payload matches the expected image format based on the file magic numbers
   /// https://gist.github.com/leommoore/f9e57ba2aa4bf197ebc5
@@ -55,8 +55,16 @@ struct ImageValidator: ImageValidatorProtocol {
 
 // MARK: - ImageValidatorError
 
-enum ImageValidatorError: Error {
-  case mismatchingImageFormat
-  case invalidImageData
-  case unsupportedImageFormat
+enum ImageValidatorError: String, AppError {
+  case unsupportedImageFormat = "IV000"
+  case mismatchingImageFormat = "IV400"
+  case invalidImageData = "IV401"
+
+  var failureReason: String? {
+    switch self {
+    case .unsupportedImageFormat: "Image format is currently not supported"
+    case .mismatchingImageFormat: "Image format does not match the declared format in credential issuer metadata or OCA"
+    case .invalidImageData: "Image data is not base64 encoded"
+    }
+  }
 }

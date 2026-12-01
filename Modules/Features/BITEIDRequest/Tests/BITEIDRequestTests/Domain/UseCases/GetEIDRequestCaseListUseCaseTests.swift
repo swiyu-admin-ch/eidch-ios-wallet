@@ -1,72 +1,72 @@
-import Factory
-import XCTest
+import FactoryKit
+import FactoryTesting
+import Testing
 @testable import BITEIDRequest
 @testable import BITEIDRequestShared
 @testable import BITTestingCore
 
-final class GetEIDRequestCaseListUseCaseTests: XCTestCase {
+@Suite(.container)
+struct GetEIDRequestCaseListUseCaseTests {
 
-  // MARK: Internal
+  // MARK: Lifecycle
 
-  override func setUp() {
+  init() {
     let repository = EIDRequestCaseRepositoryProtocolSpy()
     self.repository = repository
 
     Container.shared.eIDRequestCaseRepository.register { repository }
   }
 
-  func testExecuteSucces() async throws {
-    Container.shared.requestCasePriorityOrder.register { [.autoVerification, .issuing, .closed, .readyForOnlineSession, .inTargetWalletPairing, .readyForFinalEntitlementCheck, .inQueue, .refused, .unknown, .expired, .cancelled, .agentReview] }
+  // MARK: Internal
+
+  @Test
+  func execute_success_sortsByPriorityAndPutsCasesWithoutStateLast() async throws {
+    Container.shared.requestCasePriorityOrder.register { [.autoVerification, .issuing, .closed, .readyForOnlineSession, .inTargetWalletPairing, .readyForFinalEntitlementCheck, .inQueue, .refused, .expired, .cancelled, .agentReview] }
     repository.getAllReturnValue = mockEIDRequestCases
-    useCase = GetEIDRequestCaseListUseCase()
+    let useCase = GetEIDRequestCaseListUseCase()
 
     let sortedArray: [EIDRequestCase] = [
       .Mock.sampleAVReady,
       .Mock.sampleInQueue,
       .Mock.sampleInQueueNoOnlineSessionStart,
-      .Mock.sampleWithoutState,
       .Mock.sampleCancelled,
+      .Mock.sampleWithoutState,
     ]
 
     let requestCases = try await useCase()
 
-    XCTAssertEqual(requestCases, sortedArray)
+    #expect(requestCases == sortedArray)
   }
 
-  func testExecuteSucces_withoutPriorities() async throws {
+  @Test
+  func execute_withoutPriorities_returnsAllCases() async throws {
     Container.shared.requestCasePriorityOrder.register { [] }
     repository.getAllReturnValue = mockEIDRequestCases
-    useCase = GetEIDRequestCaseListUseCase()
+    let useCase = GetEIDRequestCaseListUseCase()
 
     let requestCases = try await useCase()
 
-    XCTAssertEqual(requestCases.count, mockEIDRequestCases.count)
+    #expect(requestCases.count == mockEIDRequestCases.count)
   }
 
-  func testExecuteWithRepositoryError() async throws {
+  @Test
+  func execute_repositoryFails_throws() async {
     repository.getAllThrowableError = TestingError.error
-    useCase = GetEIDRequestCaseListUseCase()
+    let useCase = GetEIDRequestCaseListUseCase()
 
-    do {
-      _ = try await useCase()
-      XCTFail("An error was expected")
-    } catch {
-      XCTAssertTrue(repository.getAllCalled)
+    await #expect(throws: TestingError.error) {
+      try await useCase()
     }
   }
 
   // MARK: Private
 
-  // swiftlint:disable all
-  private var useCase: GetEIDRequestCaseListUseCase!
-  private var mockEIDRequestCases: [EIDRequestCase] = [
+  private let repository: EIDRequestCaseRepositoryProtocolSpy
+  private let mockEIDRequestCases: [EIDRequestCase] = [
     .Mock.sampleAVReady,
     .Mock.sampleInQueue,
     .Mock.sampleInQueueNoOnlineSessionStart,
     .Mock.sampleWithoutState,
     .Mock.sampleCancelled,
   ]
-  private var repository: EIDRequestCaseRepositoryProtocolSpy!
-  // swiftlint:enable all
-
 }

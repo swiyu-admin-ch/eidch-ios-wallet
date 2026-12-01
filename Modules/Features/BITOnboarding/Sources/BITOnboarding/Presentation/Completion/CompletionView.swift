@@ -1,10 +1,11 @@
 import BITL10n
 import BITTheming
+import NavigatorUI
 import SwiftUI
 
 struct CompletionView: View {
 
-  let router: OnboardingInternalRoutes
+  // MARK: Internal
 
   var body: some View {
     InformationView(
@@ -19,9 +20,13 @@ struct CompletionView: View {
         DefaultInformationFooterView(
           primaryButtonLabel: L10n.tkGlobalContinue,
           primaryButtonAction: {
-            router.context.onboardingDelegate?.didCompleteOnboarding()
+            navigator.send(OnboardingEvent.finished)
           })
       })
       .navigationBarBackButtonHidden()
   }
+
+  // MARK: Private
+
+  @Environment(\.navigator) private var navigator: Navigator
 }

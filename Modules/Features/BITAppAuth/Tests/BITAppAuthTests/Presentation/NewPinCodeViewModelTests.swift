@@ -1,111 +1,106 @@
-import BITL10n
-import Factory
-import XCTest
+// swiftlint:disable implicitly_unwrapped_optional
+import FactoryKit
+import Foundation
+import Testing
 @testable import BITAppAuth
+@testable import BITCore
+@testable import BITL10n
 @testable import BITTestingCore
 
-final class NewPinCodeViewModelTests: XCTestCase {
+@MainActor
+@Suite(.container)
+struct NewPinCodeViewModelTests {
+
+  // MARK: Lifecycle
+
+  init() {
+    registerMocks()
+    viewModel = NewPinCodeViewModel(router: router)
+  }
 
   // MARK: Internal
 
-  override func tearDown() {
-    super.tearDown()
-    Container.shared.reset()
+  @Test
+  func initialState() {
+    #expect(viewModel.pinCode.isEmpty)
+    #expect(viewModel.toast == nil)
+    #expect(viewModel.errorMessage == nil)
+    #expect(router.context.uniquePassphrase != nil)
+    #expect(router.context.newPinCodeDelegate != nil)
+    #expect(router.context.newPinCode == nil)
+    #expect(viewModel.isSubmitEnabled == false)
   }
 
-  @MainActor
-  func testInitialState() {
-    let (_, viewModel, _) = makeSUT()
-
-    XCTAssertTrue(viewModel.pinCode.isEmpty)
-    XCTAssertNil(viewModel.toast)
-    XCTAssertEqual(viewModel.inputFieldMessage, L10n.tkOnboardingCharactersSubtitle)
-    XCTAssertEqual(viewModel.inputFieldState, .normal)
-    XCTAssertNotNil(viewModel.router.context.uniquePassphrase)
-    XCTAssertNotNil(viewModel.router.context.newPinCodeDelegate)
-    XCTAssertNil(viewModel.router.context.newPinCode)
-    XCTAssertFalse(viewModel.isSubmitEnabled)
-  }
-
-  @MainActor
-  func testPinCode_success() {
-    let (router, viewModel, validatePinCodeRuleUseCase) = makeSUT()
+  @Test
+  mutating func submit_validPin_navigatesToConfirmWithPin() {
+    viewModel.pinCode = pinCode
 
     viewModel.submit()
 
-    XCTAssertTrue(viewModel.pinCode.isEmpty)
-    XCTAssertEqual(viewModel.inputFieldMessage, L10n.tkOnboardingCharactersSubtitle)
-    XCTAssertEqual(viewModel.inputFieldState, .normal)
-
-    XCTAssertTrue(router.confirmNewPinCodeCalled)
-    XCTAssertEqual(router.context.newPinCode, viewModel.pinCode)
-    XCTAssertTrue(validatePinCodeRuleUseCase.callAsFunctionCalled)
+    #expect(viewModel.pinCode == pinCode)
+    #expect(router.context.uniquePassphrase == uniquePassphrase)
+    #expect(router.confirmNewPinCodeCalled)
+    #expect(router.context.newPinCode == pinCode)
   }
 
-  @MainActor
-  func testPinCode_error() {
-    let (router, viewModel, validatePinCodeRuleUseCase) = makeSUT()
-    validatePinCodeRuleUseCase.callAsFunctionThrowableError = PinCodeError.tooShort
+  @Test
+  mutating func submit_invalidPin_doesNothing() {
+    viewModel.submit()
+
+    #expect(viewModel.pinCode.isEmpty)
+    #expect(router.context.uniquePassphrase == uniquePassphrase)
+    #expect(!router.confirmNewPinCodeCalled)
+    #expect(router.context.newPinCode == nil)
+  }
+
+  @Test(arguments: ["", "12345", " 12345", " 12345 ", "123 4"])
+  mutating func isSubmitEnabled_invalidPin_returnsFalse(pinCode: String) {
+    viewModel.pinCode = pinCode
+
+    #expect(!viewModel.isSubmitEnabled)
+  }
+
+  @Test(arguments: ["123456", " 123456", " 123456 ", "123 45"])
+  mutating func isSubmitEnabled_validPin_returnsTrue(pinCode: String) {
+    viewModel.pinCode = pinCode
+
+    #expect(viewModel.isSubmitEnabled)
+  }
+
+  @Test
+  mutating func submit_tooLongPin_showsError() {
+    viewModel.pinCode = String(repeating: "1", count: 2049)
 
     viewModel.submit()
 
-    XCTAssertTrue(viewModel.pinCode.isEmpty)
-    XCTAssertNotNil(viewModel.inputFieldMessage)
-    XCTAssertEqual(viewModel.inputFieldState, .error)
-
-    XCTAssertNil(viewModel.router.context.newPinCode)
-    XCTAssertFalse(router.confirmNewPinCodeCalled)
-    XCTAssertTrue(validatePinCodeRuleUseCase.callAsFunctionCalled)
+    #expect(viewModel.errorMessage == L10n.globalPasswordInputErrorTooLong(2048))
+    #expect(!router.confirmNewPinCodeCalled)
+    #expect(router.context.newPinCode == nil)
   }
 
-  @MainActor
-  func testPinCode_didRequestValidation() {
-    let (router, _, validatePinCodeRuleUseCase) = makeSUT()
-    validatePinCodeRuleUseCase.callAsFunctionThrowableError = PinCodeError.tooShort
-    let viewModel = Container.shared.newPinCodeViewModel(router)
+  @Test
+  func didFail_createsToast() {
+    viewModel.didFail(displayCode: displayCode)
 
-    viewModel.submit()
-
-    XCTAssertTrue(viewModel.pinCode.isEmpty)
-    XCTAssertNotNil(viewModel.inputFieldMessage)
-    XCTAssertEqual(viewModel.inputFieldState, .error)
-
-    XCTAssertNil(viewModel.router.context.newPinCode)
-    XCTAssertFalse(router.confirmNewPinCodeCalled)
-
-    viewModel.pinCode = "1234"
-
-    XCTAssertFalse(viewModel.pinCode.isEmpty)
-    XCTAssertNotNil(viewModel.inputFieldMessage)
-    XCTAssertEqual(viewModel.inputFieldState, .error)
-
-    XCTAssertNil(viewModel.router.context.newPinCode)
-    XCTAssertFalse(router.confirmNewPinCodeCalled)
-
-    validatePinCodeRuleUseCase.callAsFunctionThrowableError = nil
-
-    viewModel.pinCode = "12345"
-
-    XCTAssertFalse(viewModel.pinCode.isEmpty)
-    XCTAssertEqual(viewModel.inputFieldMessage, L10n.tkOnboardingCharactersSubtitle)
-    XCTAssertEqual(viewModel.inputFieldState, .normal)
-
-    XCTAssertFalse(router.confirmNewPinCodeCalled)
-    XCTAssertNil(router.context.newPinCode, viewModel.pinCode)
+    #expect(viewModel.toast?.message.contains(displayCode) == true)
   }
 
   // MARK: Private
 
-  @MainActor
-  private func makeSUT() -> (ChangePinRouterMock, NewPinCodeViewModel, ValidatePinCodeRuleUseCaseProtocolSpy) {
+  private let pinCode = "123456"
+  private let uniquePassphrase = Data("234567".utf8)
+  private let displayCode = "displayCode"
+
+  private var viewModel: NewPinCodeViewModel!
+  private var router: ChangePinRouterMock!
+
+  private mutating func registerMocks() {
     let router = ChangePinRouterMock()
-    router.context.uniquePassphrase = "123456".data(using: .utf8)
+    router.context.uniquePassphrase = uniquePassphrase
 
-    let validatePinCodeRuleUseCase = ValidatePinCodeRuleUseCaseProtocolSpy()
     Container.shared.pinCodeMinimumSize.register { 6 }
-    Container.shared.validatePinCodeRuleUseCase.register { @MainActor in validatePinCodeRuleUseCase }
+    Container.shared.pinCodeMaximumSize.register { 2048 }
 
-    let viewModel = NewPinCodeViewModel(router: router)
-    return (router, viewModel, validatePinCodeRuleUseCase)
+    self.router = router
   }
 }

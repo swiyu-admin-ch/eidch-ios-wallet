@@ -1,7 +1,7 @@
 import Foundation
 import Spyable
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol LockWalletRepositoryProtocol {
   func getLockedWalletTimeInterval() -> TimeInterval?
   func lockWallet() throws

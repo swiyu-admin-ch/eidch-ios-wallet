@@ -5,7 +5,7 @@ import UIKit
 
 // MARK: - AVBeamProtocolSpy
 
-/// AVBeamProtocol requires Sendable, but this mutable spy is used from actor-confined tests only.
+/// AVBeamProtocol requires Sendable, but this mutable spy is used from @MainActor tests only.
 public final class AVBeamProtocolSpy: AVBeamProtocol, @unchecked Sendable {
 
   // MARK: Lifecycle
@@ -25,11 +25,11 @@ public final class AVBeamProtocolSpy: AVBeamProtocol, @unchecked Sendable {
 
   // MARK: - Delegates
 
-  public weak var messageDelegate: AVBeamMessageDelegate?
-  public weak var scanDocumentDelegate: AVBeamScanDocumentDelegate?
-  public weak var recordDocumentDelegate: AVBeamRecordDocumentDelegate?
-  public weak var captureFaceDelegate: AVBeamCaptureFaceDelegate?
-  public weak var nfcDelegate: AVBeamNfcDelegate?
+  @MainActor public weak var messageDelegate: AVBeamMessageDelegate?
+  @MainActor public weak var scanDocumentDelegate: AVBeamScanDocumentDelegate?
+  @MainActor public weak var recordDocumentDelegate: AVBeamRecordDocumentDelegate?
+  @MainActor public weak var captureFaceDelegate: AVBeamCaptureFaceDelegate?
+  @MainActor public weak var nfcDelegate: AVBeamNfcDelegate?
 
   // MARK: - Method Call Tracking Properties
 
@@ -65,6 +65,7 @@ public final class AVBeamProtocolSpy: AVBeamProtocol, @unchecked Sendable {
   public var startScanDocumentConfigReceivedConfig: AVBeamScanDocumentConfig?
   public var startScanDocumentConfigReceivedInvocations = [AVBeamScanDocumentConfig]()
   public var startScanDocumentConfigThrowableError: Error?
+  public var startScanDocumentConfigClosure: ((AVBeamScanDocumentConfig) -> Void)?
 
   public var stopScanDocumentCalled = false
   public var stopScanDocumentCallsCount = 0
@@ -115,7 +116,7 @@ public final class AVBeamProtocolSpy: AVBeamProtocol, @unchecked Sendable {
     state = .initialized
 
     // Simulate async notification
-    DispatchQueue.main.async { [weak self] in
+    Task { @MainActor [weak self] in
       self?.messageDelegate?.didReceiveNotification(notification: .initialized)
     }
   }
@@ -126,6 +127,7 @@ public final class AVBeamProtocolSpy: AVBeamProtocol, @unchecked Sendable {
     state = .notInitialized
   }
 
+  @MainActor
   public func getGLView(width: Int, height: Int) -> UIView {
     getGLViewCalled = true
     getGLViewCallsCount += 1
@@ -166,6 +168,7 @@ public final class AVBeamProtocolSpy: AVBeamProtocol, @unchecked Sendable {
     startScanDocumentConfigCallsCount += 1
     startScanDocumentConfigReceivedConfig = config
     startScanDocumentConfigReceivedInvocations.append(config)
+    startScanDocumentConfigClosure?(config)
 
     if let error = startScanDocumentConfigThrowableError {
       throw error
@@ -177,7 +180,7 @@ public final class AVBeamProtocolSpy: AVBeamProtocol, @unchecked Sendable {
     stopScanDocumentCallsCount += 1
 
     // Simulate stopping notification
-    DispatchQueue.main.async { [weak self] in
+    Task { @MainActor [weak self] in
       self?.messageDelegate?.didReceiveNotification(notification: .idRecognitionStopped)
     }
   }
@@ -198,7 +201,7 @@ public final class AVBeamProtocolSpy: AVBeamProtocol, @unchecked Sendable {
     stopRecordDocumentCallsCount += 1
 
     // Simulate stopping notification
-    DispatchQueue.main.async { [weak self] in
+    Task { @MainActor [weak self] in
       self?.recordDocumentDelegate?.didCompleteRecordDocument(packageResult: AVBeamPackageResult(AVBeamPackageData(extractedData: [:])))
     }
   }
@@ -246,6 +249,7 @@ public final class AVBeamProtocolSpy: AVBeamProtocol, @unchecked Sendable {
    * Resets all call tracking properties to their initial state.
    * Useful for setting up clean state between tests.
    */
+  @MainActor
   public func reset() {
     // Initialize method
     initializeUsingCalled = false

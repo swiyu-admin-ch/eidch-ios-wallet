@@ -1,5 +1,5 @@
 import AnyCodable
-import BITSwiyuSharedKMP
+import BITSwiyuShared
 import Foundation
 
 /// `query` is a Kotlin Multiplatform class that cannot be annotated here. It is decoded once in
@@ -24,7 +24,7 @@ public struct DcqlQuery: Codable, Equatable, @unchecked Sendable {
 
   // MARK: Public
 
-  public let query: Heidi_dcqlDcqlQuery
+  public let query: KMP.DcqlQuery
 
   public func encode(to encoder: Encoder) throws {
     let container = encoder.singleValueContainer()

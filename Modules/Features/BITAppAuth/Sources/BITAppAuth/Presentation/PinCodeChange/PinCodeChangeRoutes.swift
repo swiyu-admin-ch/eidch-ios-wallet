@@ -1,6 +1,6 @@
 import BITCore
 import BITNavigation
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 import SwiftUI
@@ -8,7 +8,7 @@ import UIKit
 
 // MARK: - ChangePinCodeRoutes
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 @MainActor
 public protocol ChangePinCodeRoutes {
   func changePinCode()
@@ -54,7 +54,7 @@ extension ChangePinCodeInternalRoutes where Self: RouterProtocol {
   }
 
   public func confirmNewPinCode() {
-    let viewController = UIHostingController(rootView: ConfirmPinCodeView(self))
+    let viewController = UIHostingController(rootView: ConfirmNewPinCodeView(self))
     open(viewController, as: NavigationPushOpeningStyle())
   }
 

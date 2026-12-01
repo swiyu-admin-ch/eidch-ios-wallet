@@ -1,11 +1,11 @@
 import BITLocalAuthentication
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - HasDevicePinUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol HasDevicePinUseCaseProtocol {
   func callAsFunction() -> Bool
 }

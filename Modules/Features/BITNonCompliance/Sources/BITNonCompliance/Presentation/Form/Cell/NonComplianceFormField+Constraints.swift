@@ -1,10 +1,11 @@
 import BITL10n
-import Factory
+import FactoryKit
 
 extension NonComplianceFormField {
   var maximumLength: Int? {
     switch self {
     case .description: Container.shared.descriptionFormFieldMaximumLength()
+    case .reference: Container.shared.referenceFormFieldMaximumLength()
     case .email: nil
     }
   }
@@ -12,7 +13,8 @@ extension NonComplianceFormField {
   var minimumLength: Int? {
     switch self {
     case .description: Container.shared.descriptionFormFieldMinimumLength()
-    case .email: nil
+    case .email,
+         .reference: nil
     }
   }
 }

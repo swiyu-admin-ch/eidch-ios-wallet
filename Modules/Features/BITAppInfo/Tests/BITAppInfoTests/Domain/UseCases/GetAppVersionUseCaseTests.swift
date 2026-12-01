@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import FactoryTesting
 import Foundation
 import Spyable
@@ -29,7 +29,7 @@ struct GetAppVersionUseCaseTests {
   @Test
   func getVersion_happyPath() throws {
     let expectedVersion = Version.Mock.sample
-    repository.getVersionReturnValue = expectedVersion.rawValue
+    repository.getVersionReturnValue = expectedVersion
 
     let version = try useCase()
 
@@ -44,7 +44,7 @@ struct GetAppVersionUseCaseTests {
 
   @Test
   func getVersion_failurePath() {
-    repository.getVersionThrowableError = AppVersionError.notFound
+    repository.getVersionThrowableError = AppVersionError.versionNotFound
     #expect(throws: Error.self, performing: useCase.callAsFunction)
     #expect(repository.getVersionCalled == true)
   }

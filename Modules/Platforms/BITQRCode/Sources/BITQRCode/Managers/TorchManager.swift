@@ -1,21 +1,34 @@
 import AVFoundation
+import BITCore
 import Foundation
 
 // MARK: - TorchError
 
-public enum TorchError: Error, LocalizedError {
+public enum TorchError: AppError {
   case torchUnavailable
   case configurationFailed(Error)
-  case unknown
 
-  public var errorDescription: String? {
+  // MARK: Public
+
+  public var code: String {
     switch self {
-    case .torchUnavailable:
-      "Torch is not available on this device."
-    case .configurationFailed(let underlyingError):
-      "Failed to configure the torch: \(underlyingError.localizedDescription)"
-    case .unknown:
-      "An unknown error occurred."
+    case .torchUnavailable: "TO000"
+    case .configurationFailed: "TO001"
+    }
+  }
+
+  public var failureReason: String? {
+    switch self {
+    case .torchUnavailable: "Torch is not available on this device."
+    case .configurationFailed(let error): "Failed to configure the torch, reason: \(error.localizedDescription)"
+    }
+  }
+
+  public static func == (lhs: TorchError, rhs: TorchError) -> Bool {
+    switch (lhs, rhs) {
+    case (.torchUnavailable, .torchUnavailable): true
+    case (.configurationFailed, .configurationFailed): true
+    default: false
     }
   }
 }

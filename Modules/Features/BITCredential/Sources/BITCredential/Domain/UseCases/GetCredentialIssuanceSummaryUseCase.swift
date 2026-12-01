@@ -1,17 +1,11 @@
 import BITCredentialShared
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
-// MARK: - GetCredentialIssuanceSummaryUseCaseError
-
-enum GetCredentialIssuanceSummaryUseCaseError: Error {
-  case unsupportedCredential
-}
-
 // MARK: - GetCredentialIssuanceSummaryUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol GetCredentialIssuanceSummaryUseCaseProtocol: Sendable {
   func callAsFunction(for credentialId: UUID) async throws -> CredentialIssuanceSummary
 }
@@ -21,11 +15,7 @@ protocol GetCredentialIssuanceSummaryUseCaseProtocol: Sendable {
 struct GetCredentialIssuanceSummaryUseCase: GetCredentialIssuanceSummaryUseCaseProtocol {
 
   func callAsFunction(for credentialId: UUID) async throws -> CredentialIssuanceSummary {
-    do {
-      return try await credentialRepository.getIssuanceSummary(id: credentialId)
-    } catch CredentialRepositoryError.unsupportedCredential {
-      throw GetCredentialIssuanceSummaryUseCaseError.unsupportedCredential
-    }
+    try await credentialRepository.getIssuanceSummary(id: credentialId)
   }
 
   // MARK: Private

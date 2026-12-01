@@ -1,15 +1,15 @@
 import BITActivity
 import BITNetworking
 import BITOpenID
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - DeclinePresentationUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol DeclinePresentationUseCaseProtocol: Sendable {
-  func callAsFunction(context: PresentationRequestContext) async throws -> PresentationResponse?
+  func callAsFunction(context: AuthorizationRequestContext) async throws -> PresentationResponse?
 }
 
 // MARK: - DeclinePresentationUseCase
@@ -18,18 +18,18 @@ struct DeclinePresentationUseCase: DeclinePresentationUseCaseProtocol {
 
   // MARK: Internal
 
-  func callAsFunction(context: PresentationRequestContext) async throws -> PresentationResponse? {
+  func callAsFunction(context: AuthorizationRequestContext) async throws -> PresentationResponse? {
     switch context.transport {
     case .proximity:
       proximityRepository.decline()
       recordActivity(context: context)
       return nil
     case .network:
-      guard let responseUri = context.requestObject.responseUri else {
+      guard let responseUri = context.authorizationRequest.responseUri else {
         return nil
       }
       do {
-        let presentationResponse = try await presentationRequestService.decline(url: responseUri, state: context.requestObject.state, with: .accessDenied)
+        let presentationResponse = try await authorizationRequestService.decline(url: responseUri, state: context.authorizationRequest.state, with: .accessDenied)
         recordActivity(context: context)
         return presentationResponse
       } catch {
@@ -44,7 +44,7 @@ struct DeclinePresentationUseCase: DeclinePresentationUseCaseProtocol {
 
   // MARK: Private
 
-  @Injected(\.presentationRequestService) private var presentationRequestService
+  @Injected(\.authorizationRequestService) private var authorizationRequestService
   @Injected(\.activityService) private var activityService
   @Injected(\.proximityPresentationRepository) private var proximityRepository
 
@@ -68,7 +68,7 @@ struct DeclinePresentationUseCase: DeclinePresentationUseCaseProtocol {
     }
   }
 
-  private func recordActivity(context: PresentationRequestContext) {
+  private func recordActivity(context: AuthorizationRequestContext) {
     guard let credential = context.selectedCredential else { return }
 
     let activity = Activity(context: context, credential: credential, type: .presentationDeclined)

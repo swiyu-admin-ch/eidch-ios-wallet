@@ -1,20 +1,20 @@
-import Factory
+import FactoryKit
 import NavigatorUI
 
 @MainActor
 extension Container {
 
   var homeViewModel: Factory<HomeViewModel> {
-    self { @MainActor in HomeViewModel() }
+    self { HomeViewModel() }
   }
 }
 
 extension Container {
   public var isBetaIdEnabled: Factory<Bool> {
-    self { true }
+    self { false }
   }
 
   public var homeExternalViewProvider: Factory<(any NavigationViewProviding<HomeExternalDestinations>)?> {
-    self { @MainActor in nil }
+    self { nil }
   }
 }

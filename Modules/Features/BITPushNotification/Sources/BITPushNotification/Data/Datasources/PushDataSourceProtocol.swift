@@ -3,7 +3,7 @@ import Spyable
 
 // MARK: - PushDataSourceProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol PushDataSourceProtocol: Sendable {
   func getPushToken() async -> String
   func getCurrentPushToken() async -> String?

@@ -1,5 +1,5 @@
 // swiftlint:disable implicitly_unwrapped_optional force_unwrapping
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITEIDRequest
 
@@ -8,7 +8,8 @@ class LegalRepresentantConsentViewModelTests: XCTestCase {
 
   // MARK: Internal
 
-  override func setUp() {
+  override func setUp() async throws {
+    try await super.setUp()
     viewModel = LegalRepresentantConsentViewModel(caseId: caseId)
   }
 

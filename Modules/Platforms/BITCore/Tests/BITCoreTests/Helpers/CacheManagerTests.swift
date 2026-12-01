@@ -1,9 +1,10 @@
-import Factory
+import FactoryKit
 import Foundation
 import Testing
 @testable import BITCore
 @testable import BITTestingCore
 
+@Suite(.serialized, .container)
 struct CacheManagerTests {
 
   // MARK: Lifecycle
@@ -53,6 +54,35 @@ struct CacheManagerTests {
 
     #expect(cachedValue == otherValue)
     #expect(await fetchSpy.callCount == 2)
+  }
+
+  @Test
+  func get_withValueTimeToLive_whenNotExpired_returnsCachedValueWithoutRefetching() async throws {
+    _ = try await cacheManager.get(for: key, timeToLive: { _ in 60 }) {
+      await fetchSpy.fetch(result: value)
+    }
+
+    let cachedValue = try await cacheManager.get(for: key, timeToLive: { _ in 60 }) {
+      await fetchSpy.fetch(result: otherValue)
+    }
+
+    #expect(cachedValue == value)
+    #expect(await fetchSpy.callCount == 1)
+  }
+
+  @Test
+  func get_withValueTimeToLive_whenProviderReturnsNil_fallbackToDefault() async throws {
+    _ = try await cacheManager.get(for: key, timeToLive: { _ in nil }) {
+      await fetchSpy.fetch(result: value)
+    }
+    Container.shared.currentDate.register { Self.referenceDate.addingTimeInterval(2) }
+
+    let cachedValue = try await cacheManager.get(for: key, timeToLive: { _ in nil }) {
+      await fetchSpy.fetch(result: otherValue)
+    }
+
+    #expect(cachedValue == value)
+    #expect(await fetchSpy.callCount == 1)
   }
 
   @Test

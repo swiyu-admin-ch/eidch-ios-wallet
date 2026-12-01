@@ -1,5 +1,6 @@
 import BITAppAuth
-import Factory
+import BITCore
+import FactoryKit
 import Foundation
 import NavigatorUI
 import Spyable
@@ -31,11 +32,11 @@ final class SetupViewModelTests: XCTestCase {
     self.avBeam = avBeam
     avBeam.state = .initialized
     let appId = appId
-    Container.shared.avBeam.register { @MainActor in avBeam }
-    Container.shared.avBeamAppID.register { @MainActor in appId }
+    Container.shared.avBeam.register { avBeam }
+    Container.shared.avBeamAppID.register { appId }
 
-    Container.shared.userSession.register { @MainActor in userSession }
-    Container.shared.validateDeviceSecurityRequirementsUseCase.register { @MainActor in validateDeviceSecurityRequirementsUseCase }
+    Container.shared.userSession.register { userSession }
+    Container.shared.validateDeviceSecurityRequirementsUseCase.register { validateDeviceSecurityRequirementsUseCase }
 
     success()
   }
@@ -52,11 +53,7 @@ final class SetupViewModelTests: XCTestCase {
 
     XCTAssertFalse(validateDeviceSecurityRequirementsUseCase.callAsFunctionCalled)
 
-    if case .setupSDKError = viewModel.destination {
-      XCTAssert(true)
-    } else {
-      XCTFail("Expected legalRepresentantConsentState case")
-    }
+    XCTAssertEqual(viewModel.destination, .error(.retry(AppErrorEvent(from: UserSessionError.notLoggedIn), { _ in })))
   }
 
   func testFetchAttestations_withContext_success() async {
@@ -74,26 +71,26 @@ final class SetupViewModelTests: XCTestCase {
   }
 
   func testFetchAttestations_clientAttestationFails_continuesFlow() async {
-    validateDeviceSecurityRequirementsUseCase.callAsFunctionThrowableError = SIDRepository.Error.invalidClientAttestation
+    validateDeviceSecurityRequirementsUseCase.callAsFunctionThrowableError = ValidateDeviceSecurityRequirementsUseCaseError.invalidClientAttestation
     let startTime = Date()
 
     await viewModel.fetchAttestations()
 
     let elapsedTime = Date().timeIntervalSince(startTime)
 
-    XCTAssertEqual(viewModel.destination, .error(.Setup.clientAttestation))
+    XCTAssertEqual(viewModel.destination, .error(.clientAttestation(AppErrorEvent(from: ValidateDeviceSecurityRequirementsUseCaseError.invalidClientAttestation))))
     XCTAssertGreaterThanOrEqual(elapsedTime, 2.0)
   }
 
   func testFetchAttestations_keyAttestationFails_continuesFlow() async {
-    validateDeviceSecurityRequirementsUseCase.callAsFunctionThrowableError = SIDRepository.Error.invalidKeyAttestation
+    validateDeviceSecurityRequirementsUseCase.callAsFunctionThrowableError = ValidateDeviceSecurityRequirementsUseCaseError.invalidKeyAttestation
     let startTime = Date()
 
     await viewModel.fetchAttestations()
 
     let elapsedTime = Date().timeIntervalSince(startTime)
 
-    XCTAssertEqual(viewModel.destination, .error(.Setup.keyAttestation))
+    XCTAssertEqual(viewModel.destination, .error(.keyAttestation(AppErrorEvent(from: ValidateDeviceSecurityRequirementsUseCaseError.invalidKeyAttestation))))
     XCTAssertGreaterThanOrEqual(elapsedTime, 2.0)
   }
 
@@ -106,10 +103,7 @@ final class SetupViewModelTests: XCTestCase {
 
     let elapsedTime = Date().timeIntervalSince(startTime)
 
-    guard case .error(let dataset) = viewModel.destination else {
-      return XCTFail("Expected attestation service error destination")
-    }
-    XCTAssertEqual(dataset, .Setup.attestationServiceError)
+    XCTAssertEqual(viewModel.destination, .error(.attestationService(AppErrorEvent(from: ValidateDeviceSecurityRequirementsUseCaseError.attestationTimeout))))
     XCTAssertGreaterThanOrEqual(elapsedTime, 2.0)
   }
 
@@ -122,10 +116,7 @@ final class SetupViewModelTests: XCTestCase {
 
     let elapsedTime = Date().timeIntervalSince(startTime)
 
-    guard case .error(let dataset) = viewModel.destination else {
-      return XCTFail("Expected attestation service error destination")
-    }
-    XCTAssertEqual(dataset, .Setup.attestationServiceError)
+    XCTAssertEqual(viewModel.destination, .error(.attestationService(AppErrorEvent(from: ValidateDeviceSecurityRequirementsUseCaseError.attestationServiceDeactivated))))
     XCTAssertGreaterThanOrEqual(elapsedTime, 2.0)
   }
 

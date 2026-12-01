@@ -1,10 +1,11 @@
 import Alamofire
+import BITCore
 import Foundation
 import Moya
 
 // MARK: - NetworkError
 
-public struct NetworkError: Error, LocalizedError {
+public struct NetworkError: AppError {
 
   // MARK: Lifecycle
 
@@ -63,6 +64,10 @@ public struct NetworkError: Error, LocalizedError {
 
   public let status: NetworkErrorStatus
   public let response: Response?
+
+  public var code: String {
+    status.code
+  }
 
   public var errorDescription: String? {
     status.localizedDescription

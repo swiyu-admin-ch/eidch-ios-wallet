@@ -1,14 +1,14 @@
 import BITCredential
 import BITCredentialShared
 import BITOpenID
-import Factory
+import FactoryKit
 import Spyable
 
 // MARK: - GetCompatibleCredentialsUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol GetCompatibleCredentialsUseCaseProtocol: Sendable {
-  func callAsFunction(using requestObject: RequestObject) async throws -> [CompatibleCredential]
+  func callAsFunction(using authorizationRequest: AuthorizationRequest) async throws -> [CompatibleCredential]
 }
 
 // MARK: - GetCompatibleCredentialsUseCase
@@ -17,7 +17,7 @@ struct GetCompatibleCredentialsUseCase: GetCompatibleCredentialsUseCaseProtocol 
 
   // MARK: Internal
 
-  func callAsFunction(using requestObject: RequestObject) async throws -> [CompatibleCredential] {
+  func callAsFunction(using authorizationRequest: AuthorizationRequest) async throws -> [CompatibleCredential] {
     let allAcceptedCredentials = try await credentialRepository.getAllAcceptedVerifiableCredentials()
     let credentials = filterStatus(of: allAcceptedCredentials)
     guard !credentials.isEmpty else {
@@ -25,7 +25,7 @@ struct GetCompatibleCredentialsUseCase: GetCompatibleCredentialsUseCaseProtocol 
     }
 
     let compatibleCredentials = try await dcqlCredentialMatcher
-      .match(credentials: credentials, with: requestObject.dcqlQuery)
+      .match(credentials: credentials, with: authorizationRequest.dcqlQuery)
       .sortedByDisplayOrder(using: \.credential)
 
     guard !compatibleCredentials.isEmpty else {

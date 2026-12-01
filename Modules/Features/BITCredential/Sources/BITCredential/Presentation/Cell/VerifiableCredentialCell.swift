@@ -2,7 +2,7 @@ import BITCredentialShared
 import BITL10n
 import BITOpenID
 import BITTheming
-import Factory
+import FactoryKit
 import SwiftUI
 
 // MARK: - VerifiableCredentialCell
@@ -45,20 +45,12 @@ public struct VerifiableCredentialCell: View {
     if let summary = viewModel.credentialDisplay?.summary {
       parts.append(summary)
     }
-    if viewModel.environment == .swiyuInt {
-      parts.append(L10n.tkCredentialStatusDemoAlt)
-    }
     parts.append(viewModel.statusText)
     return parts.joined(separator: ", ")
   }
 
   private var card: some View {
-    CredentialCard(
-      name: viewModel.credentialDisplay?.name,
-      summary: viewModel.credentialDisplay?.summary,
-      background: viewModel.credentialDisplay?.backgroundColor,
-      logoBase64: viewModel.credentialDisplay?.logoBase64,
-      environment: viewModel.environment)
+    CredentialCard(viewModel, showsStatusBadge: false)
       .controlSize(.mini)
   }
 
@@ -73,17 +65,10 @@ public struct VerifiableCredentialCell: View {
           .font(.custom.body)
       }
 
-      HStack(spacing: .x3) {
-        if viewModel.environment == .swiyuInt {
-          Badge(label: L10n.tkCredentialStatusDemo)
-            .badgeType(.filled(.info))
-        }
-
-        CredentialStatusBadge(label: viewModel.statusText, image: viewModel.statusImage)
-          .badgeType(viewModel.statusBadgeType)
-      }
-      .font(.custom.caption1)
-      .padding(.top, 2)
+      CredentialStatusBadge(label: viewModel.statusText, image: viewModel.statusImage)
+        .badgeType(viewModel.statusBadgeType)
+        .font(.custom.caption1)
+        .padding(.top, 2)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
   }
@@ -104,12 +89,14 @@ public struct VerifiableCredentialCell: View {
 
 #if DEBUG
 #Preview {
-  ZStack {
-    ThemingAssets.Background.secondary.swiftUIColor.ignoresSafeArea()
+  List {
     SectionView {
       VerifiableCredentialCell(VerifiableCredentialViewModel(credential: .Mock.sample))
       VerifiableCredentialCell(VerifiableCredentialViewModel(credential: .Mock.sample), disclosureIndicator: .navigation)
     }
+    .groupedRowBackground()
   }
+  .scrollContentBackground(.hidden)
+  .background(ThemingAssets.Background.secondary.swiftUIColor)
 }
 #endif

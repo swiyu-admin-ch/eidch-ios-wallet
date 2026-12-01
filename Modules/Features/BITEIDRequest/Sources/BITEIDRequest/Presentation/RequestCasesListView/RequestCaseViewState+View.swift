@@ -43,7 +43,7 @@ extension RequestCaseViewState {
     case .refused(let viewModel):
       RequestCaseNotificationView(
         title: viewModel.notificationTitle,
-        content: viewModel.notificationTitle,
+        content: viewModel.notificationContent,
         notificationType: .complete(
           label: viewModel.primaryActionLabel,
           action: viewModel.openFAQ,

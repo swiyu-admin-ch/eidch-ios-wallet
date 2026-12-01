@@ -31,9 +31,7 @@
   "popupMessages": {
     "messages": "messages"
   },
-  "saveAdditionalFiles": false,
-  "saveAuthResult": false,
-  "saveNfcResult": false,
+  "saveDebugInfo": false,
   "processId": "processId",
   "transactionId": "transactionId"
 }

@@ -4,7 +4,7 @@ import Spyable
 
 // MARK: - ValueTypeResolverProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol ValueTypeResolverProtocol: Sendable {
   func callAsFunction(_ value: Any?) -> ValueType?
 }

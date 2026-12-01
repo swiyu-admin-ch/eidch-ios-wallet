@@ -1,11 +1,11 @@
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 import SwiftUI
 
 // MARK: - WalletPairingPollingProtocol
 
-@MainActor @Spyable
+@MainActor @Spyable(behindPreprocessorFlag: "DEBUG")
 protocol WalletPairingPollingProtocol: AnyObject {
   var delegate: WalletPairingPollingDelegate? { get set }
   var isPolling: Bool { get }
@@ -18,7 +18,7 @@ protocol WalletPairingPollingProtocol: AnyObject {
 
 // MARK: - WalletPairingPollingDelegate
 
-@MainActor @Spyable
+@MainActor @Spyable(behindPreprocessorFlag: "DEBUG")
 protocol WalletPairingPollingDelegate: AnyObject {
   func pollingManager(_ manager: any WalletPairingPollingProtocol, didUpdateState state: WalletPairingPollingManager.State)
 }

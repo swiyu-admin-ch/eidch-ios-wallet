@@ -1,11 +1,11 @@
 import BITSdJWT
 import BITSwiyuSharedKMP
-import Factory
+import FactoryKit
 import Spyable
 
 // MARK: - SdJwtBatchCredentialConsistencyValidatorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol SdJwtBatchCredentialConsistencyValidatorProtocol: Sendable {
   func validate(_ credentials: [VcSdJWS]) throws
 }

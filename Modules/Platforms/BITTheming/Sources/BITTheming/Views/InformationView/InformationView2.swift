@@ -1,3 +1,4 @@
+import BITCore
 import BITL10n
 import NavigatorUI
 import SwiftUI
@@ -70,8 +71,12 @@ public struct InformationView2: View {
 
   private func rightContent() -> some View {
     VStack(alignment: .leading, spacing: .x3) {
-      ForEach(bodyContents.indices, id: \.self) { index in
-        bodyContents[index].body
+      // Workaround for Apple feedback FB20692404 (https://developer.apple.com/forums/thread/802729): on iOS 26+
+      // the async renderer can build `ForEach` rows off the main thread, where the Swift 6 isolation check of a
+      // nonisolated; the rows are built on the main actor before it. Keep it until Apple ships a fix.
+      let contentRows = bodyContents.map(ContentTypeView.init).enumerated()
+      ForEach(Array(contentRows), id: \.offset) { @Sendable row in
+        row.element
       }
     }
     .padding(.horizontal, .x6)
@@ -86,8 +91,10 @@ public struct InformationView2: View {
     } else {
       ButtonSheet {
         VStack(spacing: .x2) {
-          ForEach(actions.indices, id: \.self) { index in
-            actions[index].body
+          // Same FB20692404 workaround as in `rightContent()`.
+          let actionRows = actions.map(ActionTypeView.init).enumerated()
+          ForEach(Array(actionRows), id: \.offset) { @Sendable row in
+            row.element
           }
         }
       }
@@ -128,8 +135,9 @@ extension InformationView2 {
     case bodyBold(_ label: String, alt: String? = nil, identifier: String? = nil)
     case spacer(_ size: CGFloat = .x4)
     case caption(_ label: String, alt: String? = nil, identifier: String? = nil)
+    case captionErrorCode(_ error: AppErrorEvent)
     case captionErrorDescription(_ error: Error, alt: String? = nil, identifier: String? = nil)
-    case captionButton(_ label: String, alt: String? = nil, identifier: String? = nil, NavigatorAction)
+    case captionButton(_ label: String, alt: String? = nil, identifier: String? = nil, () -> Void)
     case hero(Hero)
     case anyView(AnyView)
 
@@ -174,15 +182,11 @@ extension InformationView2 {
   public enum ActionType {
     case primary(_ label: String, alt: String? = nil, hint: String? = nil, identifier: String? = nil, NavigatorAction)
     case secondary(_ label: String, alt: String? = nil, identifier: String? = nil, NavigatorAction)
-    case primaryAsync(_ label: String, alt: String? = nil, identifier: String? = nil, actionOptions: Set<AsyncActionOption> = Set(AsyncActionOption.allCases), AsyncNavigatorAction)
-    case secondaryAsync(_ label: String, alt: String? = nil, identifier: String? = nil, actionOptions: Set<AsyncActionOption> = Set(AsyncActionOption.allCases), AsyncNavigatorAction)
+    case primaryAsync(_ label: String, alt: String? = nil, identifier: String? = nil, isDisabled: Bool = false, actionOptions: Set<AsyncActionOption> = Set(AsyncActionOption.allCases), AsyncNavigatorAction)
+    case secondaryAsync(_ label: String, alt: String? = nil, identifier: String? = nil, isDisabled: Bool = false, actionOptions: Set<AsyncActionOption> = Set(AsyncActionOption.allCases), AsyncNavigatorAction)
     case anyView(AnyView)
 
     // MARK: Public
-
-    @MainActor public var body: some View {
-      ActionTypeView(self)
-    }
 
     public static func anyView(@ViewBuilder _ content: () -> some View) -> ActionType {
       .anyView(AnyView(content()))
@@ -245,6 +249,12 @@ struct ContentTypeView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityLabel(alt ?? label)
         .accessibility(identifier: identifier ?? alt ?? label)
+    case .captionErrorCode(let event):
+      Text(event.displayCode)
+        .font(.custom.footnote)
+        .foregroundStyle(ThemingAssets.Label.secondary.swiftUIColor)
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
     case .captionErrorDescription(let error, let alt, let identifier):
       let label = "\(String(describing: error))\n\(error.localizedDescription)"
       Text(label)
@@ -255,7 +265,7 @@ struct ContentTypeView: View {
         .accessibilityLabel(alt ?? label)
         .accessibility(identifier: identifier ?? alt ?? label)
     case .captionButton(let label, let alt, let identifier, let action):
-      ButtonLinkText(label, { action(navigator) })
+      ButtonLinkText(label, { action() })
         .font(.custom.footnote)
         .foregroundColor(ThemingAssets.Component.Link.label.swiftUIColor)
         .accessibilityLabel(alt ?? label)
@@ -311,10 +321,10 @@ struct ActionTypeView: View {
       button(label: label, alt: alt, hint: hint, identifier: identifier, action)
     case .secondary(let label, let alt, let identifier, let action):
       button(label: label, alt: alt, identifier: identifier, style: .secondary, action)
-    case .primaryAsync(let label, let alt, let identifier, let actionOptions, let action):
-      asyncButton(label: label, alt: alt, identifier: identifier, actionOptions: actionOptions, action)
-    case .secondaryAsync(let label, let alt, let identifier, let actionOptions, let action):
-      asyncButton(label: label, alt: alt, identifier: identifier, actionOptions: actionOptions, style: .secondary, action)
+    case .primaryAsync(let label, let alt, let identifier, let isDisabled, let actionOptions, let action):
+      asyncButton(label: label, alt: alt, identifier: identifier, isDisabled: isDisabled, actionOptions: actionOptions, action)
+    case .secondaryAsync(let label, let alt, let identifier, let isDisabled, let actionOptions, let action):
+      asyncButton(label: label, alt: alt, identifier: identifier, isDisabled: isDisabled, actionOptions: actionOptions, style: .secondary, action)
     case .anyView(let view):
       view
     }
@@ -347,13 +357,14 @@ struct ActionTypeView: View {
     }
   }
 
-  private func asyncButton(label: String, alt: String? = nil, identifier: String? = nil, actionOptions: Set<AsyncActionOption> = Set(AsyncActionOption.allCases), style: CustomButtonStyle = .primary, _ action: @escaping AsyncNavigatorAction) -> some View {
+  private func asyncButton(label: String, alt: String? = nil, identifier: String? = nil, isDisabled: Bool = false, actionOptions: Set<AsyncActionOption> = Set(AsyncActionOption.allCases), style: CustomButtonStyle = .primary, _ action: @escaping AsyncNavigatorAction) -> some View {
     AsyncButton(action: { await action(navigator) }, actionOptions: actionOptions) {
       AnyView(
         Text(label)
           .multilineTextAlignment(.leading)
           .frame(maxWidth: .infinity))
     }
+    .disabled(isDisabled)
     .buttonStyle(style)
     .controlSize(.large)
     .accessibilityLabel(alt ?? label)
@@ -390,6 +401,7 @@ extension [InformationView2.ContentType] {
         InformationView2.previewContentTitle,
         InformationView2.previewContentBody,
         .spacer(),
+        .captionErrorCode(AppErrorEvent.Mock.testError),
         .captionErrorDescription(CredentialErrorMock.expiredInvitation),
       ],
       actions: InformationView2.previewActions)

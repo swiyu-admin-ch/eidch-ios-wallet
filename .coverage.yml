@@ -1,0 +1,7 @@
+ignore_patterns:
+  - '^(?!.*/Modules/.*(ViewModel|UseCase|Repository|Generator|Service|Validator|Manager|Parser|Resolver)\.swift$).*$'
+  - '(^|/)Mocks/'
+  - '(^|/)Mock[A-Za-z0-9_]*\.swift$'
+  - '(^|/)Strings\.swift$'
+  - '(^|/)[A-Za-z0-9_]*Assets\.swift$'
+  - '(^|/)Plist\.swift$'

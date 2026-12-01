@@ -1,3 +1,4 @@
+import BITCore
 import BITL10n
 import BITTheming
 import SwiftUI
@@ -8,8 +9,8 @@ struct HomeErrorStateView: View {
 
   // MARK: Lifecycle
 
-  init(_ error: Error, onRetry: @escaping () async -> Void) {
-    self.error = error
+  init(_ errorEvent: AppErrorEvent, onRetry: @escaping () async -> Void) {
+    self.errorEvent = errorEvent
     self.onRetry = onRetry
   }
 
@@ -26,11 +27,11 @@ struct HomeErrorStateView: View {
 
   // MARK: Private
 
-  private let error: Error
+  private let errorEvent: AppErrorEvent
   private let onRetry: () async -> Void
 
   private var emptyStateView: some View {
-    EmptyStateView(.error(error: error)) { Text(L10n.tkHomeHomescreenEmptyStateButton) } action: { await onRetry() }
+    EmptyStateView(.errorEvent(errorEvent)) { Text(L10n.tkHomeHomescreenEmptyStateButton) } action: { await onRetry() }
       .padding(.horizontal, .x6)
   }
 }

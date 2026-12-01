@@ -1,5 +1,5 @@
 // swiftlint: disable implicitly_unwrapped_optional force_unwrapping
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITActivity
 @testable import BITNetworking
@@ -15,30 +15,30 @@ final class DeclinePresentationUseCaseTests: XCTestCase {
 
   override func setUp() {
     super.setUp()
-    let presentationRequestServiceSpy = PresentationRequestServiceProtocolSpy()
-    self.presentationRequestServiceSpy = presentationRequestServiceSpy
+    let authorizationRequestServiceSpy = AuthorizationRequestServiceProtocolSpy()
+    self.authorizationRequestServiceSpy = authorizationRequestServiceSpy
     let activityServiceSpy = ActivityServiceProtocolSpy()
     self.activityServiceSpy = activityServiceSpy
     let proximityRepository = ProximityPresentationRepositoryProtocolSpy()
     self.proximityRepository = proximityRepository
-    Container.shared.presentationRequestService.register { @MainActor in presentationRequestServiceSpy }
-    Container.shared.activityService.register { @MainActor in activityServiceSpy }
-    Container.shared.proximityPresentationRepository.register { @MainActor in proximityRepository }
+    Container.shared.authorizationRequestService.register { authorizationRequestServiceSpy }
+    Container.shared.activityService.register { activityServiceSpy }
+    Container.shared.proximityPresentationRepository.register { proximityRepository }
     useCase = DeclinePresentationUseCase()
   }
 
   @MainActor
   func testExecute_passesArguments() async throws {
     let redirect = PresentationResponse(redirectUri: URL(string: "https://verifier.ch"))
-    presentationRequestServiceSpy.declineUrlStateWithReturnValue = redirect
+    authorizationRequestServiceSpy.declineUrlStateWithReturnValue = redirect
 
     let response = try await useCase(context: contextMock)
 
     XCTAssertEqual(response, redirect)
-    XCTAssertEqual(presentationRequestServiceSpy.declineUrlStateWithCallsCount, 1)
-    XCTAssertEqual(presentationRequestServiceSpy.declineUrlStateWithReceivedArguments?.url, contextMock.requestObject.responseUri)
-    XCTAssertEqual(presentationRequestServiceSpy.declineUrlStateWithReceivedArguments?.error, .accessDenied)
-    XCTAssertEqual(presentationRequestServiceSpy.declineUrlStateWithReceivedArguments?.state, "1234")
+    XCTAssertEqual(authorizationRequestServiceSpy.declineUrlStateWithCallsCount, 1)
+    XCTAssertEqual(authorizationRequestServiceSpy.declineUrlStateWithReceivedArguments?.url, contextMock.authorizationRequest.responseUri)
+    XCTAssertEqual(authorizationRequestServiceSpy.declineUrlStateWithReceivedArguments?.error, .accessDenied)
+    XCTAssertEqual(authorizationRequestServiceSpy.declineUrlStateWithReceivedArguments?.state, "1234")
 
     XCTAssertEqual(activityServiceSpy.createCredentialIdCallsCount, 1)
     XCTAssertEqual(activityServiceSpy.createCredentialIdReceivedArguments?.activity.type, .presentationDeclined)
@@ -47,7 +47,7 @@ final class DeclinePresentationUseCaseTests: XCTestCase {
 
   @MainActor
   func testExecute_serviceThrows_throwsError() async throws {
-    presentationRequestServiceSpy.declineUrlStateWithThrowableError = TestingError.error
+    authorizationRequestServiceSpy.declineUrlStateWithThrowableError = TestingError.error
 
     do {
       _ = try await useCase(context: contextMock)
@@ -59,7 +59,7 @@ final class DeclinePresentationUseCaseTests: XCTestCase {
 
   @MainActor
   func testExecute_serviceThrowsNoConnection_DoesNotCreateActivity() async throws {
-    presentationRequestServiceSpy.declineUrlStateWithThrowableError = NetworkError(status: .noConnection)
+    authorizationRequestServiceSpy.declineUrlStateWithThrowableError = NetworkError(status: .noConnection)
 
     do {
       _ = try await useCase(context: contextMock)
@@ -71,7 +71,7 @@ final class DeclinePresentationUseCaseTests: XCTestCase {
 
   @MainActor
   func testExecute_serviceThrowsHttpNetworkError_CreatesActivity() async throws {
-    presentationRequestServiceSpy.declineUrlStateWithThrowableError = NetworkError(status: .badRequest)
+    authorizationRequestServiceSpy.declineUrlStateWithThrowableError = NetworkError(status: .badRequest)
 
     do {
       _ = try await useCase(context: contextMock)
@@ -85,7 +85,7 @@ final class DeclinePresentationUseCaseTests: XCTestCase {
 
   @MainActor
   func testExecute_serviceThrowsPresentationResponseValidationError_CreatesActivity() async throws {
-    presentationRequestServiceSpy.declineUrlStateWithThrowableError = PresentationResponseValidationError.invalidRedirectUri
+    authorizationRequestServiceSpy.declineUrlStateWithThrowableError = PresentationResponseValidationError.invalidRedirectUri
 
     do {
       _ = try await useCase(context: contextMock)
@@ -100,8 +100,8 @@ final class DeclinePresentationUseCaseTests: XCTestCase {
 
   @MainActor
   func testExecute_Proximity_UsesRepositoryOnly() async throws {
-    let proximityContext = PresentationRequestContext(
-      requestObjectJWS: contextMock.requestObjectJWS,
+    let proximityContext = AuthorizationRequestContext(
+      authorizationRequestJWS: contextMock.authorizationRequestJWS,
       compatibleCredentials: contextMock.compatibleCredentials,
       transport: .proximity)
     proximityContext.selectedCredential = contextMock.selectedCredential
@@ -110,7 +110,7 @@ final class DeclinePresentationUseCaseTests: XCTestCase {
 
     XCTAssertNil(response)
     XCTAssertTrue(proximityRepository.declineCalled)
-    XCTAssertFalse(presentationRequestServiceSpy.declineUrlStateWithCalled)
+    XCTAssertFalse(authorizationRequestServiceSpy.declineUrlStateWithCalled)
     XCTAssertEqual(activityServiceSpy.createCredentialIdCallsCount, 1)
     XCTAssertEqual(activityServiceSpy.createCredentialIdReceivedArguments?.activity.type, .presentationDeclined)
     XCTAssertEqual(activityServiceSpy.createCredentialIdReceivedArguments?.credentialId, contextMock.selectedCredential?.id)
@@ -118,9 +118,9 @@ final class DeclinePresentationUseCaseTests: XCTestCase {
 
   // MARK: Private
 
-  private let contextMock = PresentationRequestContext.Mock.vcSdJwtSample
+  private let contextMock = AuthorizationRequestContext.Mock.vcSdJwtSample
 
-  private var presentationRequestServiceSpy: PresentationRequestServiceProtocolSpy!
+  private var authorizationRequestServiceSpy: AuthorizationRequestServiceProtocolSpy!
   private var activityServiceSpy: ActivityServiceProtocolSpy!
   private var proximityRepository: ProximityPresentationRepositoryProtocolSpy!
 

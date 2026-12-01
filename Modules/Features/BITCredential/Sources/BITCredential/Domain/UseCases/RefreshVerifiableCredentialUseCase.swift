@@ -1,17 +1,18 @@
 import BITAnalytics
 import BITAnyCredentialFormat
+import BITCore
 import BITCredentialShared
 import BITJWT
 import BITOpenID
 import BITVault
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - RefreshVerifiableCredentialUseCaseProtocol
 
-@Spyable
-public protocol RefreshVerifiableCredentialUseCaseProtocol: Sendable {
+@Spyable(behindPreprocessorFlag: "DEBUG")
+protocol RefreshVerifiableCredentialUseCaseProtocol: Sendable {
   func callAsFunction(_ credential: VerifiableCredential) async throws -> VerifiableCredential
 }
 
@@ -24,9 +25,7 @@ struct RefreshVerifiableCredentialUseCase: RefreshVerifiableCredentialUseCasePro
   func callAsFunction(_ credential: VerifiableCredential) async throws -> VerifiableCredential {
     guard await canBeRefreshed(credential) else { return credential }
     do {
-      let metadataJws = try await openIDRepository.fetchMetadata(from: credential.issuerUrl)
-
-      try await actorIdentityValidator.validate(metadataJws)
+      let metadataJws = try await fetchMetadataUseCase(for: credential.issuerUrl)
 
       let metadataWrapper = try createMetadataWrapper(for: credential, metadataJws: metadataJws)
       guard !metadataWrapper.selectedCredential.credentialRefreshDisabled else {
@@ -60,7 +59,7 @@ struct RefreshVerifiableCredentialUseCase: RefreshVerifiableCredentialUseCasePro
   @Injected(\.keyBindingGenerator) private var keyBindingGenerator
   @Injected(\.keyManager) private var keyManager
   @Injected(\.mapCredentialsToKeyBindingsUseCase) private var mapCredentialsToKeyBindingsUseCase
-  @Injected(\.openIDRepository) private var openIDRepository
+  @Injected(\.fetchMetadataUseCase) private var fetchMetadataUseCase
   @Injected(\.actorIdentityValidator) private var actorIdentityValidator
   @Injected(\.protectedIssuanceValidator) private var protectedIssuanceValidator
   @Injected(\.refreshAnyVerifiableCredentialUseCase) private var refreshAnyVerifiableCredentialUseCase
@@ -127,14 +126,6 @@ struct RefreshVerifiableCredentialUseCase: RefreshVerifiableCredentialUseCasePro
     return try CredentialIssuerMetadataWrapper(credentialConfigurationId: selectedConfigurationId, metadataJws: metadataJws)
   }
 
-  private func resolveAlgorithm(from keyBinding: KeyBinding) throws -> VaultAlgorithm {
-    do {
-      return try VaultAlgorithm(fromSignatureAlgorithm: keyBinding.algorithm)
-    } catch {
-      throw RefreshVerifiableCredentialUseCaseError.invalidKeyBinding
-    }
-  }
-
   private func createAuthentication(from authorization: IssuanceAuthorization) throws
     -> CredentialAuthentication
   {
@@ -155,7 +146,7 @@ struct RefreshVerifiableCredentialUseCase: RefreshVerifiableCredentialUseCasePro
     -> VerifiableCredential
   {
     guard let firstCredentialWithKeyBinding = credentialsWithKeyBindings.first else {
-      throw RefreshVerifiableCredentialUseCaseError.invalidBatchCredentials
+      throw RefreshVerifiableCredentialUseCaseError.invalidCredentialBinding
     }
     try actorIdentityValidator.validate(
       issuerDid: firstCredentialWithKeyBinding.credential.issuer,
@@ -163,14 +154,15 @@ struct RefreshVerifiableCredentialUseCase: RefreshVerifiableCredentialUseCasePro
 
     let anyCredential = firstCredentialWithKeyBinding.credential
     guard await hasSameOrNewerProfileStatus(oldCredential: currentCredential, newCredential: anyCredential) else {
-      throw RefreshVerifiableCredentialUseCaseError.invalidSwissProfile
+      throw RefreshVerifiableCredentialUseCaseError.invalidSwissProfileStatus
     }
-    try await protectedIssuanceValidator.validate(anyCredential: anyCredential, metadataWrapper: metadataWrapper)
-    let rawOcaBundle = try await fetchVcMetadataUseCase.execute(anyCredential: anyCredential)
+    try await protectedIssuanceValidator(issuerDid: anyCredential.issuer, vcSchemaId: anyCredential.vcSchemaId, metadataWrapper: metadataWrapper)
+    let (rawVcSchema, rawOcaBundle) = try await fetchVcMetadataUseCase.execute(anyCredential: anyCredential)
 
     let generatedCredential = try await credentialGenerator.generate(
       for: credentialsWithKeyBindings,
       rawOcaBundle: rawOcaBundle,
+      rawVcSchema: rawVcSchema,
       metadataWrapper: metadataWrapper,
       authentication: authentication)
 
@@ -213,7 +205,7 @@ struct RefreshVerifiableCredentialUseCase: RefreshVerifiableCredentialUseCasePro
     -> [CredentialWithKeyBinding]
   {
     guard !holderBindings.isEmpty else {
-      throw RefreshVerifiableCredentialUseCaseError.invalidBatchCredentials
+      throw RefreshVerifiableCredentialUseCaseError.invalidCredentialBinding
     }
 
     return try mapCredentialsToKeyBindingsUseCase(
@@ -222,7 +214,7 @@ struct RefreshVerifiableCredentialUseCase: RefreshVerifiableCredentialUseCasePro
   }
 
   private func deleteKeyBinding(_ keyBinding: KeyBinding) {
-    guard let algorithm = try? resolveAlgorithm(from: keyBinding) else {
+    guard let algorithm = try? VaultAlgorithm(fromSignatureAlgorithm: keyBinding.algorithm) else {
       return
     }
 
@@ -234,7 +226,7 @@ struct RefreshVerifiableCredentialUseCase: RefreshVerifiableCredentialUseCasePro
       do {
         try credentialKeyRepository.delete(holderBinding.keyPair)
       } catch {
-        analytics.log(error)
+        analytics.log(errorEvent: AnalyticsErrorEvent.couldNotDeleteHolderBindings(error: error))
       }
     }
   }
@@ -244,17 +236,43 @@ struct RefreshVerifiableCredentialUseCase: RefreshVerifiableCredentialUseCasePro
       return nil
     }
 
-    let algorithm = try resolveAlgorithm(from: dpopBinding)
-    return try keyManager.getKeyPair(withIdentifier: dpopBinding.id.uuidString, algorithm: algorithm)
+    let algorithm = try VaultAlgorithm(fromSignatureAlgorithm: dpopBinding.algorithm)
+    return try keyManager.getKeyPair(
+      withIdentifier: dpopBinding.id.uuidString,
+      algorithm: algorithm,
+      options: dpopBinding.vaultOptions)
   }
 }
 
 // MARK: - RefreshVerifiableCredentialUseCaseError
 
-enum RefreshVerifiableCredentialUseCaseError: Error, Equatable {
-  case invalidSwissProfile
-  case invalidConfigurationId
-  case invalidKeyBinding
-  case invalidBatchCredentials
-  case deferredCredentialResponseNotSupported
+enum RefreshVerifiableCredentialUseCaseError: String, AppError {
+  case invalidCredentialBinding = "RV000"
+  case invalidConfigurationId = "RV001"
+  case deferredCredentialResponseNotSupported = "RV002"
+  case invalidSwissProfileStatus = "RV400"
+
+  var failureReason: String? {
+    switch self {
+    case .invalidCredentialBinding: "Credential could not be mapped to key binding"
+    case .invalidConfigurationId: "Credential does not have any configuration id saved"
+    case .deferredCredentialResponseNotSupported: "Received deferred credential during refresh"
+    case .invalidSwissProfileStatus: "Swiss profile status of new credential is invalid"
+    }
+  }
+}
+
+// MARK: - RefreshVerifiableCredentialUseCase.AnalyticsErrorEvent
+
+extension RefreshVerifiableCredentialUseCase {
+  enum AnalyticsErrorEvent: AnalyticsErrorEventProtocol {
+    func error() -> any Error {
+      switch self {
+      case .couldNotDeleteHolderBindings(let error):
+        error
+      }
+    }
+
+    case couldNotDeleteHolderBindings(error: Error)
+  }
 }

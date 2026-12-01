@@ -22,6 +22,7 @@ public struct CompatibleCredentialListView: View {
       Button(action: { didSelect(viewModel) }, label: {
         VerifiableCredentialCell(viewModel, disclosureIndicator: .navigation)
       })
+      .listRowInsets(EdgeInsets())
     }
   }
 

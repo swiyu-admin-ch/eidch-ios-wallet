@@ -1,10 +1,10 @@
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - DeleteAllActivitiesUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol DeleteAllActivitiesUseCaseProtocol {
   func callAsFunction() throws
 }

@@ -1,5 +1,5 @@
 import CryptoKit
-import Factory
+import FactoryKit
 import FactoryTesting
 import Foundation
 import Testing
@@ -7,7 +7,7 @@ import Testing
 @testable import BITJWT
 @testable import BITTestingCore
 
-@Suite(.container)
+@Suite(.serialized, .container)
 struct JWSSignatureValidatorTests {
 
   // MARK: Lifecycle

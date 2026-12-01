@@ -1,9 +1,11 @@
 import BITNetworking
 import BITOpenID
 import Foundation
+import Spyable
 
 // MARK: - InvitationErrorMapping
 
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol InvitationErrorMapping {
   func callAsFunction(_ error: Error) -> Error
 }
@@ -17,7 +19,7 @@ struct InvitationErrorMapper: InvitationErrorMapping {
       return invitationError
     }
 
-    if let openIdError = error as? OpenIdRepositoryError {
+    if let openIdError = error as? OpenID4VCIRepositoryError {
       switch openIdError {
       case .invalidCredential:
         return InvitationError.validationFailed
@@ -34,6 +36,8 @@ struct InvitationErrorMapper: InvitationErrorMapping {
         .unsupportedGrantType,
         .useDPoPNonce:
         return InvitationError.oAuth(openIdError)
+      case .invalidTransactionCode(let errorCode):
+        return InvitationError.invalidTransactionCode(errorCode)
       case
         .credentialRequestDenied,
         .invalidCredentialRequest,
@@ -45,10 +49,8 @@ struct InvitationErrorMapper: InvitationErrorMapping {
         .unknownCredentialIdentifier:
         return InvitationError.credentialRequest(openIdError)
       case
-        .invalidCredentialIssuerMetadata,
         .invalidCredentialIssuerMetadataJWT,
         .invalidOpenIdConfigurationJWT,
-        .missingCredentialResponsePrivateKey,
         .missingDeferredCredentialEndpoint,
         .missingImmediateCredentialData,
         .unencryptedCredentialResponse,
@@ -76,23 +78,17 @@ struct InvitationErrorMapper: InvitationErrorMapping {
       case .validationFailed:
         return InvitationError.validationFailed
       case .credentialEndpointCreationError,
-           .invalidVcSchema,
-           .missingTypeMetadata,
-           .missingVctIntegrity,
-           .selectedCredentialNotFound,
-           .unsupportedAlgorithm,
-           .unsupportedKeyStorage,
-           .vctMismatch:
+           .invalidVcSchema:
         return InvitationError.invalidQRCode(fetchError)
       }
     }
 
-    if let fetchError = error as? FetchPresentationRequestUseCaseError {
+    if let fetchError = error as? FetchAuthorizationRequestUseCaseError {
       switch fetchError {
       case .invalidUrl:
         return InvitationError.invalidQRCode(fetchError)
       case .invalidRequest(let errorCode, _):
-        return InvitationError.invalidPresentationRequest(errorCode)
+        return InvitationError.invalidAuthorizationRequest(errorCode)
       case .transactionDataNotSupported(let errorCode, _):
         return InvitationError.transactionDataNotSupported(errorCode)
       case .unverifiedActor:
@@ -100,9 +96,9 @@ struct InvitationErrorMapper: InvitationErrorMapping {
       case .unknownRegistry:
         return InvitationError.unknownRegistry
       case .expired:
-        return InvitationError.expiredPresentationRequest
+        return InvitationError.expiredAuthorizationRequest
       case .notFound:
-        return InvitationError.notFoundPresentationRequest
+        return InvitationError.notFoundAuthorizationRequest
       case .noInternetConnection:
         return InvitationError.noConnection
       }
@@ -111,15 +107,15 @@ struct InvitationErrorMapper: InvitationErrorMapping {
     if let proximityError = error as? StartProximityEngagementUseCaseError {
       switch proximityError {
       case .invalidRequest(let errorCode):
-        return InvitationError.invalidPresentationRequest(errorCode)
+        return InvitationError.invalidAuthorizationRequest(errorCode)
       case .transactionDataNotSupported(let errorCode):
         return InvitationError.transactionDataNotSupported(errorCode)
       case .unknownRegistry:
         return InvitationError.unknownRegistry
       case .expired:
-        return InvitationError.expiredPresentationRequest
+        return InvitationError.expiredAuthorizationRequest
       case .notFound:
-        return InvitationError.notFoundPresentationRequest
+        return InvitationError.notFoundAuthorizationRequest
       case .noInternetConnection:
         return InvitationError.noConnection
       }

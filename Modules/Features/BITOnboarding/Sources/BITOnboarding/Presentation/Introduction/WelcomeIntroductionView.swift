@@ -1,18 +1,12 @@
 import BITL10n
 import BITTheming
-import Factory
 import Foundation
+import NavigatorUI
 import SwiftUI
 
 // MARK: - WelcomeIntroductionView
 
 struct WelcomeIntroductionView: View {
-
-  // MARK: Lifecycle
-
-  init(router: OnboardingInternalRoutes) {
-    viewModel = Container.shared.welcomeIntroductionViewModel(router)
-  }
 
   // MARK: Internal
 
@@ -31,35 +25,14 @@ struct WelcomeIntroductionView: View {
       footer: {
         DefaultInformationFooterView(
           primaryButtonLabel: L10n.tkOnboardingIntroductionStepSecurityButtonPrimary,
-          primaryButtonAction: viewModel.primaryAction)
+          primaryButtonAction: { navigator.navigate(to: OnboardingDestinations.securityIntroduction) })
       })
+      .toolbar(.visible, for: .navigationBar)
       .accessibilityElement(children: .contain)
       .accessibilityIdentifier(AccessibilityIdentifier.content.rawValue)
   }
 
   // MARK: Private
 
-  private let viewModel: WelcomeIntroductionViewModel
-
-}
-
-// MARK: - WelcomeIntroductionViewModel
-
-@MainActor
-class WelcomeIntroductionViewModel {
-
-  // MARK: Lifecycle
-
-  init(router: OnboardingInternalRoutes) {
-    self.router = router
-  }
-
-  // MARK: Internal
-
-  let router: OnboardingInternalRoutes
-
-  func primaryAction() {
-    router.infoScreenSecurity()
-  }
-
+  @Environment(\.navigator) private var navigator: Navigator
 }

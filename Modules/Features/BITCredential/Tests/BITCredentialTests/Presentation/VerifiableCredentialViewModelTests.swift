@@ -1,5 +1,5 @@
 import BITCore
-import Factory
+import FactoryKit
 import FactoryTesting
 import Foundation
 import Testing
@@ -252,6 +252,37 @@ struct VerifiableCredentialViewModelTests {
     let viewModel = VerifiableCredentialViewModel(credential: credential)
 
     #expect(!viewModel.isBatchPrivacyWarningVisible)
+  }
+
+  @Test
+  func issuanceDate_neverRefreshedCredential_usesCreationDate() {
+    let credential = VerifiableCredential.Mock.sample
+
+    let viewModel = VerifiableCredentialViewModel(credential: credential)
+
+    #expect(viewModel.issuanceDate == credential.createdAt.formatted(.numericDateAndTime))
+  }
+
+  @Test
+  func issuanceDate_refreshedCredential_keepsCreationDate() {
+    let sample = VerifiableCredential.Mock.sample
+    let refreshedAt = Date.create(2026, 5, 12, 14, 32, 0)
+    let credential = VerifiableCredential(
+      id: sample.id,
+      createdAt: sample.createdAt,
+      refreshedAt: refreshedAt,
+      bundleItems: sample.bundleItems,
+      nextPresentableBundleItemId: sample.nextPresentableBundleItemId,
+      format: sample.format,
+      issuerUrl: sample.issuerUrl,
+      issuer: sample.issuer,
+      authentication: sample.authentication,
+      issuerDisplays: sample.issuerDisplays,
+      displays: sample.displays)
+
+    let viewModel = VerifiableCredentialViewModel(credential: credential)
+
+    #expect(viewModel.issuanceDate == credential.createdAt.formatted(.numericDateAndTime))
   }
 
   // MARK: Private

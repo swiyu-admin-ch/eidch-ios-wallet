@@ -1,5 +1,5 @@
 // swiftlint:disable implicitly_unwrapped_optional force_unwrapping
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITEIDRequest
 @testable import BITEIDRequestShared
@@ -17,16 +17,16 @@ class LegalRepresentantQRCodeViewModelTests: XCTestCase {
     let context = EIDRequestContext()
     self.context = context
     context.caseId = mockCaseId
-    Container.shared.eidRequestContext.register { @MainActor in context }
-    Container.shared.eidRequestFlowCoordinator.register { @MainActor in EIDRequestFlowCoordinatorProtocolSpy() }
+    Container.shared.eidRequestContext.register { context }
+    Container.shared.eidRequestFlowCoordinator.register { EIDRequestFlowCoordinatorProtocolSpy() }
 
     let getLegalRepresentantVerificationQRCodeUseCase = GetLegalRepresentantVerificationQRCodeUseCaseProtocolSpy()
     self.getLegalRepresentantVerificationQRCodeUseCase = getLegalRepresentantVerificationQRCodeUseCase
     let updateEIDRequestCaseStatusUseCase = UpdateEIDRequestCaseStatusUseCaseProtocolSpy()
     self.updateEIDRequestCaseStatusUseCase = updateEIDRequestCaseStatusUseCase
 
-    Container.shared.getLegalRepresentantVerificationQRCodeUseCase.register { @MainActor in getLegalRepresentantVerificationQRCodeUseCase }
-    Container.shared.updateEIDRequestCaseStatusUseCase.register { @MainActor in updateEIDRequestCaseStatusUseCase }
+    Container.shared.getLegalRepresentantVerificationQRCodeUseCase.register { getLegalRepresentantVerificationQRCodeUseCase }
+    Container.shared.updateEIDRequestCaseStatusUseCase.register { updateEIDRequestCaseStatusUseCase }
 
     viewModel = LegalRepresentantQRCodeViewModel(caseId: mockCaseId)
   }

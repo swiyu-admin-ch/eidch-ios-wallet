@@ -1,5 +1,5 @@
 // swiftlint:disable force_unwrapping force_try
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITAnyCredentialFormat
 @testable import BITClaimsPathPointer

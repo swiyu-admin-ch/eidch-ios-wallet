@@ -1,9 +1,9 @@
 import BITEIDRequestShared
-import Factory
+import FactoryKit
 import Spyable
 
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol SubmitEIDRequestUseCaseProtocol: Sendable {
   func callAsFunction(caseId: String, authJwt: String, files: [EIDRequestCaseFile]) async throws
 }

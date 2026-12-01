@@ -1,7 +1,7 @@
 import Foundation
 import Spyable
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol FetchPackagesUseCaseProtocol {
   func execute() throws -> [PackageDependency]
 }

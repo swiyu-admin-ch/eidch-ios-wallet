@@ -9,8 +9,10 @@ public actor JWSSignatureValidatorMock<U: JWT>: JWSSignatureValidatorProtocol {
   // MARK: Asynchronous validation (actor-isolated)
 
   public private(set) var validateReceivedJws: JWS<U>?
+  public private(set) var validateReceivedInvocations = [JWS<U>]()
   public private(set) var validateCallsCount = 0
   public nonisolated(unsafe) var validateThrowableError: Error?
+  public nonisolated(unsafe) var validateClosure: (@Sendable (JWS<U>) async throws -> Void)?
 
   public private(set) var validateDetachedJWSReceivedArguments: (detachedJWS: DetachedJWS, payload: Data)?
   public private(set) var validateDetachedJWSCallsCount = 0
@@ -23,8 +25,14 @@ public actor JWSSignatureValidatorMock<U: JWT>: JWSSignatureValidatorProtocol {
   public func validate(_ jws: JWS<some JWT>) async throws {
     validateCallsCount += 1
     validateReceivedJws = jws as? JWS<U>
+    if let jws = jws as? JWS<U> {
+      validateReceivedInvocations.append(jws)
+    }
     if let validateThrowableError {
       throw validateThrowableError
+    }
+    if let validateClosure, let jws = jws as? JWS<U> {
+      try await validateClosure(jws)
     }
   }
 

@@ -1,5 +1,5 @@
 #if DEBUG
-import Factory
+import FactoryKit
 import Foundation
 @testable import BITCore
 @testable import BITJWT

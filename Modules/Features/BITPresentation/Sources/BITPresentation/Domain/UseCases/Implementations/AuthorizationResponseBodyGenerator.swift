@@ -1,27 +1,21 @@
-import BITAnalytics
 import BITAnyCredentialFormat
 import BITAppAuth
 import BITClaimsPathPointer
+import BITCore
 import BITCredential
 import BITCredentialShared
 import BITCrypto
 import BITOpenID
 import BITVault
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
-// MARK: - AuthorizationResponseBodyGeneratorError
-
-enum AuthorizationResponseBodyGeneratorError: Error {
-  case payloadEncryptionFailed
-}
-
 // MARK: - AuthorizationResponseBodyGeneratorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol AuthorizationResponseBodyGeneratorProtocol: Sendable {
-  func callAsFunction(for compatibleCredential: CompatibleCredential, requestObject: RequestObject, withOrigin: String?) async throws -> AuthorizationResponse
+  func callAsFunction(for compatibleCredential: CompatibleCredential, authorizationRequest: AuthorizationRequest, withOrigin: String?) async throws -> AuthorizationResponse
 }
 
 // MARK: - AuthorizationResponseBodyGenerator
@@ -30,20 +24,20 @@ struct AuthorizationResponseBodyGenerator: AuthorizationResponseBodyGeneratorPro
 
   // MARK: Internal
 
-  func callAsFunction(for compatibleCredential: CompatibleCredential, requestObject: RequestObject, withOrigin: String?) async throws -> AuthorizationResponse {
+  func callAsFunction(for compatibleCredential: CompatibleCredential, authorizationRequest: AuthorizationRequest, withOrigin: String?) async throws -> AuthorizationResponse {
     guard let queryId = compatibleCredential.dcqlQueryId else {
-      throw RequestObjectError.invalidQuery
+      throw AuthorizationResponseBodyGeneratorError.missingDcqlQueryId
     }
 
     let credential = compatibleCredential.credential
     let paths = compatibleCredential.presentingPaths
 
-    let vpToken = try await createVpToken(credential: credential, requestObject: requestObject, paths: paths, withOrigin: withOrigin)
+    let vpToken = try await createVpToken(credential: credential, authorizationRequest: authorizationRequest, paths: paths, withOrigin: withOrigin)
 
     return AuthorizationResponse(
       vpToken: [queryId: [vpToken]],
-      responseMode: requestObject.responseMode,
-      state: requestObject.state)
+      responseMode: authorizationRequest.responseMode,
+      state: authorizationRequest.state)
   }
 
   // MARK: Private
@@ -52,10 +46,9 @@ struct AuthorizationResponseBodyGenerator: AuthorizationResponseBodyGeneratorPro
   @Injected(\.userSession) private var userSession: Session
   @Injected(\.anyVpTokenGenerator) private var anyVpTokenGenerator: AnyVpTokenGeneratorProtocol
   @Injected(\.createAnyCredentialUseCase) private var createAnyCredentialUseCase: CreateAnyCredentialUseCaseProtocol
-  @Injected(\.analytics) private var analytics: AnalyticsProtocol
   @Injected(\.selectCredentialBundleItemUseCase) private var selectCredentialBundleItemUseCase: SelectCredentialBundleItemUseCaseProtocol
 
-  private func createVpToken(credential: VerifiableCredential, requestObject: RequestObject, paths: [ClaimsPathPointer], withOrigin: String?) async throws -> VpToken {
+  private func createVpToken(credential: VerifiableCredential, authorizationRequest: AuthorizationRequest, paths: [ClaimsPathPointer], withOrigin: String?) async throws -> VpToken {
     guard
       userSession.isLoggedIn,
       let context = userSession.context
@@ -72,18 +65,28 @@ struct AuthorizationResponseBodyGenerator: AuthorizationResponseBodyGeneratorPro
       .build()
     var keyPair: VaultKeyPair? = nil
     if
-      let identifier = bundleItem.keyBinding?.id,
-      let algorithm = bundleItem.keyBinding?.algorithm,
-      let vaultAlgorithm = VaultAlgorithm(rawValue: algorithm)
+      let keyBinding = bundleItem.keyBinding,
+      let vaultAlgorithm = VaultAlgorithm(rawValue: keyBinding.algorithm)
     {
-      do {
-        keyPair = try keyManager.getKeyPair(withIdentifier: identifier.uuidString, algorithm: vaultAlgorithm, query: query)
-      } catch {
-        analytics.log(error)
-        throw error
-      }
+      keyPair = try keyManager.getKeyPair(
+        withIdentifier: keyBinding.id.uuidString,
+        algorithm: vaultAlgorithm,
+        query: query,
+        options: keyBinding.vaultOptions)
     }
 
-    return try anyVpTokenGenerator.generate(requestObject: requestObject, credential: anyCredential, keyPair: keyPair, paths: paths, withOrigin: withOrigin)
+    return try anyVpTokenGenerator.generate(authorizationRequest: authorizationRequest, credential: anyCredential, keyPair: keyPair, paths: paths, withOrigin: withOrigin)
+  }
+}
+
+// MARK: - AuthorizationResponseBodyGeneratorError
+
+enum AuthorizationResponseBodyGeneratorError: String, AppError {
+  case missingDcqlQueryId = "RB000"
+
+  var failureReason: String? {
+    switch self {
+    case .missingDcqlQueryId: "Compatible credential does not have a DCQL query ID for creating authorization response"
+    }
   }
 }

@@ -1,6 +1,6 @@
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import NavigatorUI
 import SwiftUI
 
@@ -18,7 +18,7 @@ struct IntroductionView: View {
       ],
       actions: [
         .primary(L10n.tkEidRequestIntroPrimaryButton, { navigator in
-          navigator.navigate(to: EIDRequestDestinations.dataPrivacyView)
+          navigator.navigate(to: EIDRequestDestinations.residenceStatusSelection)
         }),
         .secondary(L10n.tkEidRequestIntroSecondaryButton, { navigator in
           navigator.dismiss()

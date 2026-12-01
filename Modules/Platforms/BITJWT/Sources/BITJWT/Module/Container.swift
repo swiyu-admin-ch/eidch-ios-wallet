@@ -1,4 +1,6 @@
-import Factory
+import BITCore
+import DidResolver
+import FactoryKit
 import Foundation
 
 extension Container {
@@ -33,6 +35,14 @@ extension Container {
 
   var didResolverRepository: Factory<DidResolverRepositoryProtocol> {
     self { DidResolverRepository() }
+  }
+
+  var didDocCache: Factory<CacheManager<DidDocExtended>> {
+    self { CacheManager() }.cached
+  }
+
+  var maxDidDocTimeToLive: Factory<TimeInterval> {
+    self { 10 * 60 }
   }
 
 }

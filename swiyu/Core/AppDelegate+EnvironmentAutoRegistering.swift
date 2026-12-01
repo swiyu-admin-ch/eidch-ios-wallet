@@ -8,7 +8,7 @@ import BITNetworking
 import BITNonCompliance
 import BITOpenID
 import BITSettings
-import Factory
+import FactoryKit
 import Foundation
 import Moya
 
@@ -33,6 +33,7 @@ extension EnvironmentAutoRegistering {
     registerFeatureFlags(config.features)
     registerBaseURLs(config.baseURLs)
     registerNetworking(config.networking)
+    registerSchemes(config)
     registerVersionEnforcementConfiguration(config.versionEnforcement, isEnabled: config.features.isVersionEnforcementEnabled)
     registerAttestationConfiguration(config.attestation)
   }
@@ -42,22 +43,20 @@ extension EnvironmentAutoRegistering {
   private func registerTrustConfiguration(_ config: EnvironmentTrustConfiguration) {
     Container.shared.trustRegistryMapping.register { config.registryMapping }
     Container.shared.statusRegistryMapping.register { config.statusRegistryMapping }
-    Container.shared.trustRegistryTrustedDidsV1.register { config.trustedDidsV1 }
     Container.shared.trustRegistryTrustedDids.register { config.trustedDids }
     Container.shared.trustEnvironmentDidRegex.register { config.trustEnvironmentDidRegex }
-    Container.shared.demoTrustEnvironmentDidRegex.register { config.demoTrustEnvironmentDidRegex }
   }
 
   private func registerFeatureFlags(_ flags: EnvironmentFeatureFlags) {
     Container.shared.isEIDRequestFeatureEnabled.register { flags.isEIDRequestFeatureEnabled }
     Container.shared.isBetaIdEnabled.register { flags.isBetaIdEnabled }
-    Container.shared.isNonComplianceEnabled.register { flags.isNonComplianceEnabled }
+    Container.shared.isNonComplianceReportEnabled.register { flags.isNonComplianceReportEnabled }
     Container.shared.isProximityEnabled.register { flags.isProximityEnabled }
     Container.shared.isBatchIssuanceEnabled.register { flags.isBatchIssuanceEnabled }
-    Container.shared.isActorIdentityValidationEnabled.register { flags.isActorIdentityValidationEnabled }
     Container.shared.isOTPSkipEnabled.register { flags.isOTPSkipEnabled }
     Container.shared.isOTPDebugToggleEnabled.register { flags.isOTPDebugToggleEnabled }
     Container.shared.isLottieViewerEnabled.register { flags.isLottieViewerEnabled }
+    Container.shared.isBackupEnabled.register { flags.isBackupEnabled }
   }
 
   private func registerBaseURLs(_ urls: EnvironmentBaseURLs) {
@@ -96,6 +95,11 @@ extension EnvironmentAutoRegistering {
       Container.shared.versionEnforcementUrl.register { url }
       Container.shared.versionEnforcementTrustedDids.register { config.trustedDids }
     }
+  }
+
+  private func registerSchemes(_ config: EnvironmentConfig) {
+    Container.shared.credentialOfferSchemes.register { config.credentialOfferSchemes }
+    Container.shared.presentationSchemes.register { config.presentationSchemes }
   }
 
   private func registerAttestationConfiguration(_ config: EnvironmentAttestationConfiguration?) {

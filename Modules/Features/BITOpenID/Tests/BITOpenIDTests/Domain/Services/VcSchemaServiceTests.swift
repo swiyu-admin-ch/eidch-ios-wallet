@@ -1,5 +1,5 @@
 // swiftlint:disable implicitly_unwrapped_optional force_unwrapping
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITCrypto
 @testable import BITOpenID
@@ -11,12 +11,12 @@ final class VcSchemaServiceTests: XCTestCase {
   // MARK: Internal
 
   override func setUp() {
-    let repository = OpenIDRepositoryProtocolSpy()
+    let repository = OpenID4VCIRepositoryProtocolSpy()
     self.repository = repository
     let sriValidator = SRIValidatorProtocolSpy()
     self.sriValidator = sriValidator
 
-    Container.shared.openIDRepository.register { repository }
+    Container.shared.openID4VCIRepository.register { repository }
     Container.shared.sriValidator.register { sriValidator }
 
     service = VcSchemaService()
@@ -88,7 +88,7 @@ final class VcSchemaServiceTests: XCTestCase {
     do {
       _ = try await service.fetch(for: mockTypeMetadata)
       XCTFail("Expected an error")
-    } catch VcSchemaServiceError.invalidVcSchema {
+    } catch VcSchemaServiceError.vcSchemaInvalidIntegrity {
       XCTAssertEqual(repository.fetchVcSchemaDataFromReceivedUrl, mockTypeMetadata.schemaUrl)
       XCTAssertTrue(sriValidator.validateWithCalled)
     } catch {
@@ -99,7 +99,7 @@ final class VcSchemaServiceTests: XCTestCase {
   // MARK: Private
 
   private var sriValidator: SRIValidatorProtocolSpy!
-  private var repository: OpenIDRepositoryProtocolSpy!
+  private var repository: OpenID4VCIRepositoryProtocolSpy!
   private var service: VcSchemaService!
   private var mockPayload = "mockPayload".data(using: .utf8)!
 

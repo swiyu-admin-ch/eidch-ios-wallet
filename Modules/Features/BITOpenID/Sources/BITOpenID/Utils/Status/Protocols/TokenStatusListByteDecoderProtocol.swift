@@ -5,7 +5,7 @@ typealias StatusCode = Int
 
 // MARK: - TokenStatusListByteDecoderProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol TokenStatusListByteDecoderProtocol: Sendable {
   func decode(_ statusList: Data, bits: Int, index: Int) throws -> StatusCode
 }

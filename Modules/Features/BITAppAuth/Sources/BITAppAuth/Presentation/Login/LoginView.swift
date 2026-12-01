@@ -1,22 +1,22 @@
 import BITCore
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import SwiftUI
 
 // MARK: - LoginView
 
-public struct LoginView: View {
+struct LoginView: View {
 
   // MARK: Lifecycle
 
-  public init(viewModel: LoginViewModel) {
-    _viewModel = State(initialValue: viewModel)
+  init(router: LoginRouter) {
+    _viewModel = State(initialValue: Container.shared.loginViewModel(router))
   }
 
-  // MARK: Public
+  // MARK: Internal
 
-  public var body: some View {
+  var body: some View {
     content()
       .foregroundStyle(ThemingAssets.Grays.white.swiftUIColor)
       .background(
@@ -31,15 +31,13 @@ public struct LoginView: View {
       .accessibilityIdentifier(AccessibilityIdentifier.content.rawValue)
   }
 
-  // MARK: Internal
+  // MARK: Private
 
-  enum AccessibilityIdentifier: String {
+  private enum AccessibilityIdentifier: String {
     case content = "loginContent"
     case loginButton
     case pinField
   }
-
-  // MARK: Private
 
   @Environment(\.sizeCategory) private var sizeCategory
   @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -60,8 +58,10 @@ public struct LoginView: View {
         loginPasswordView()
       case .locked:
         lockedView()
-      case .loading:
+      case .authenticated:
         loadingView()
+      case .cancelled: // only used in confirm flow
+        EmptyView()
       }
     }
   }
@@ -127,24 +127,27 @@ extension LoginView {
     }
   }
 
-  @ViewBuilder
   private func lockedViewFooter() -> some View {
-    if viewModel.isBiometricAuthenticationAvailable {
-      biometricButton()
-        .buttonStyle(.primary)
-        .accessibilitySortPriority(800)
-        .controlSize(.large)
-    }
+    VStack(spacing: .x4) {
+      if viewModel.isBiometricAuthenticationAvailable {
+        biometricButton()
+          .buttonStyle(.primary)
+          .accessibilitySortPriority(800)
+          .controlSize(.large)
+      }
 
-    Button {
-      viewModel.openHelp()
-    } label: {
-      Text(L10n.tkLoginLockedSecondarybuttonText)
+      Button {
+        viewModel.openHelp()
+      } label: {
+        Text(L10n.tkLoginLockedSecondarybuttonText)
+          .frame(maxWidth: .infinity)
+      }
+      .buttonStyle(.secondary)
+      .environment(\.colorScheme, .light)
+      .controlSize(.large)
+      .accessibilitySortPriority(700)
     }
-    .buttonStyle(.secondary)
-    .environment(\.colorScheme, .light)
-    .controlSize(.large)
-    .accessibilitySortPriority(700)
+    .padding(.horizontal, .x6)
   }
 }
 
@@ -257,7 +260,7 @@ extension LoginView {
   private func secureField() -> some View {
     SecureTextField(
       text: $viewModel.pinCode,
-      prompt: L10n.tkLoginPasswordNote,
+      prompt: L10n.globalPasswordBody,
       textColor: ThemingAssets.Label.primary.light,
       tintColor: ThemingAssets.Label.secondary.light)
     {
@@ -281,6 +284,7 @@ extension LoginView {
     }
     .accessibilityPriorityFocus()
     .secureTextFieldAccessibilityIdentifier(AccessibilityIdentifier.pinField.rawValue)
+    .secureTextFieldContentType(.password)
     .accessibilityLabel(L10n.tkLoginPasswordAlt)
     .accessibilitySortPriority(800)
   }
@@ -328,6 +332,6 @@ extension LoginView {
 
 #if DEBUG
 #Preview {
-  LoginView(viewModel: LoginViewModel(router: LoginRouter(), state: .locked))
+  LoginView(router: LoginRouter())
 }
 #endif

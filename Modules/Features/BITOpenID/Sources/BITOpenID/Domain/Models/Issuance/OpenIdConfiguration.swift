@@ -30,9 +30,9 @@ public struct OpenIdConfiguration: Codable, Equatable, Sendable {
     case userinfoSigningAlgValuesSupported = "userinfo_signing_alg_values_supported"
     case userinfoEncryptionAlgValuesSupported = "userinfo_encryption_alg_values_supported"
     case userinfoEncryptionEncValuesSupported = "userinfo_encryption_enc_values_supported"
-    case requestObjectSigningAlgValuesSupported = "request_object_signing_alg_values_supported"
-    case requestObjectEncryptionAlgValuesSupported = "request_object_encryption_alg_values_supported"
-    case requestObjectEncryptionEncValuesSupported = "request_object_encryption_enc_values_supported"
+    case authorizationRequestSigningAlgValuesSupported = "request_object_signing_alg_values_supported"
+    case authorizationRequestEncryptionAlgValuesSupported = "request_object_encryption_alg_values_supported"
+    case authorizationRequestEncryptionEncValuesSupported = "request_object_encryption_enc_values_supported"
     case tokenEndpointAuthMethodsSupported = "token_endpoint_auth_methods_supported"
     case tokenEndpointAuthSigningAlgValuesSupported = "token_endpoint_auth_signing_alg_values_supported"
     case displayValuesSupported = "display_values_supported"
@@ -82,9 +82,9 @@ public struct OpenIdConfiguration: Codable, Equatable, Sendable {
   let userinfoSigningAlgValuesSupported: [String]?
   let userinfoEncryptionAlgValuesSupported: [String]?
   let userinfoEncryptionEncValuesSupported: [String]?
-  let requestObjectSigningAlgValuesSupported: [String]?
-  let requestObjectEncryptionAlgValuesSupported: [String]?
-  let requestObjectEncryptionEncValuesSupported: [String]?
+  let authorizationRequestSigningAlgValuesSupported: [String]?
+  let authorizationRequestEncryptionAlgValuesSupported: [String]?
+  let authorizationRequestEncryptionEncValuesSupported: [String]?
   let tokenEndpointAuthMethodsSupported: [String]?
   let tokenEndpointAuthSigningAlgValuesSupported: [String]?
   let displayValuesSupported: [String]?
@@ -117,12 +117,6 @@ public struct OpenIdConfiguration: Codable, Equatable, Sendable {
     }
 
     return !Set(dpopSigningAlgValuesSupported).isDisjoint(with: supportedAlgorithms)
-  }
-
-  // MARK: Private
-
-  private enum DecodingError: Error {
-    case invalidURL(String)
   }
 
 }

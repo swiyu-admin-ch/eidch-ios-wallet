@@ -1,12 +1,12 @@
 import BITLocalAuthentication
-import Factory
+import FactoryKit
 import Foundation
 import LocalAuthentication
 import Spyable
 
 // MARK: - GetBiometricStateUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol GetBiometricStateUseCaseProtocol: Sendable {
   func callAsFunction() -> BiometricState
 }

@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Foundation
 import Testing
 @testable import BITAppAttestation
@@ -22,8 +22,12 @@ struct PushNotificationRepositoryTests {
     self.clientAttestationRepository = clientAttestationRepository
 
     let proofOfPossessionGenerator = ProofOfPossessionGeneratorProtocolSpy()
-    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderReturnValue = ClientAttestationProofOfPossession.Mock.sample
+    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderReturnValue = ClientAttestationProofOfPossession.Mock.sample
     self.proofOfPossessionGenerator = proofOfPossessionGenerator
+
+    let attestationChallengeRepository = AttestationChallengeRepositoryProtocolSpy()
+    attestationChallengeRepository.fetchFromReturnValue = mockChallenge
+    self.attestationChallengeRepository = attestationChallengeRepository
 
     let userSession = SessionSpy()
     let userContext = LAContextProtocolSpy()
@@ -35,6 +39,7 @@ struct PushNotificationRepositoryTests {
 
     Container.shared.clientAttestationRepository.register { clientAttestationRepository }
     Container.shared.proofOfPossessionGenerator.register { proofOfPossessionGenerator }
+    Container.shared.attestationChallengeRepository.register { attestationChallengeRepository }
     Container.shared.userSession.register { userSession }
 
     repository = PushNotificationRepository()
@@ -54,15 +59,17 @@ struct PushNotificationRepositoryTests {
 
     #expect(clientAttestationRepository.getUsingCallsCount == 1)
 
-    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderCallsCount == 1)
-    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderReceivedArguments?.body as? PushRegistrationBody == mockRegistrationBody)
+    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderCallsCount == 1)
+    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderReceivedArguments?.body as? PushRegistrationBody == mockRegistrationBody)
+    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderReceivedArguments?.challenge == mockChallenge)
+    #expect(attestationChallengeRepository.fetchFromReceivedEndpoint.map { URL(target: $0) } == URL(target: PushNotificationServiceEndpoint.challenge))
   }
 
   @Test
   func register_userIsNotLoggedIn_throwsError() async {
     userSession.isLoggedIn = false
 
-    await #expect(throws: PushNotificationRepositoryError.invalidSession) {
+    await #expect(throws: UserSessionError.notLoggedIn) {
       try await repository.register(body: mockRegistrationBody)
     }
   }
@@ -77,8 +84,19 @@ struct PushNotificationRepositoryTests {
   }
 
   @Test
+  func register_fetchChallengeFails_throwsError() async throws {
+    attestationChallengeRepository.fetchFromThrowableError = TestingError.error
+
+    await #expect(throws: TestingError.error) {
+      try await repository.register(body: mockRegistrationBody)
+    }
+
+    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderCallsCount == 0)
+  }
+
+  @Test
   func register_proofOfPossessionGenerationFails_throwsError() async throws {
-    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderThrowableError = TestingError.error
+    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderThrowableError = TestingError.error
 
     await #expect(throws: TestingError.error) {
       try await repository.register(body: mockRegistrationBody)
@@ -94,10 +112,10 @@ struct PushNotificationRepositoryTests {
     let result = try await repository.update(body: mockUpdateBody)
 
     #expect(clientAttestationRepository.getUsingCallsCount == 1)
-    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderCallsCount == 1)
+    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderCallsCount == 1)
     #expect(result == PushUpdateResponse.Mock.sample)
 
-    let body = try #require(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderReceivedArguments?.body as? PushUpdateBody)
+    let body = try #require(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderReceivedArguments?.body as? PushUpdateBody)
     #expect(body == mockUpdateBody)
   }
 
@@ -105,7 +123,7 @@ struct PushNotificationRepositoryTests {
   func update_userIsNotLoggedIn_throwsError() async {
     userSession.isLoggedIn = false
 
-    await #expect(throws: PushNotificationRepositoryError.invalidSession) {
+    await #expect(throws: UserSessionError.notLoggedIn) {
       try await repository.update(body: mockUpdateBody)
     }
   }
@@ -121,7 +139,7 @@ struct PushNotificationRepositoryTests {
 
   @Test
   func update_proofOfPossessionGenerationFails_throwsError() async throws {
-    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderThrowableError = TestingError.error
+    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderThrowableError = TestingError.error
 
     await #expect(throws: TestingError.error) {
       try await repository.update(body: mockUpdateBody)
@@ -137,14 +155,14 @@ struct PushNotificationRepositoryTests {
     try await repository.delete(pushId: mockPushId)
 
     #expect(clientAttestationRepository.getUsingCallsCount == 1)
-    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderCallsCount == 1)
+    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderCallsCount == 1)
   }
 
   @Test
   func delete_userIsNotLoggedIn_throwsError() async {
     userSession.isLoggedIn = false
 
-    await #expect(throws: PushNotificationRepositoryError.invalidSession) {
+    await #expect(throws: UserSessionError.notLoggedIn) {
       try await repository.delete(pushId: mockPushId)
     }
   }
@@ -160,7 +178,7 @@ struct PushNotificationRepositoryTests {
 
   @Test
   func delete_proofOfPossessionGenerationFails_throwsError() async throws {
-    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderThrowableError = TestingError.error
+    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderThrowableError = TestingError.error
 
     await #expect(throws: TestingError.error) {
       try await repository.delete(pushId: mockPushId)
@@ -178,6 +196,8 @@ struct PushNotificationRepositoryTests {
   private let userContext: LAContextProtocolSpy
   private let clientAttestationRepository: ClientAttestationRepositoryProtocolSpy
   private let proofOfPossessionGenerator: ProofOfPossessionGeneratorProtocolSpy
+  private let attestationChallengeRepository: AttestationChallengeRepositoryProtocolSpy
+  private let mockChallenge = "mock_challenge"
 
   private func mockResponse(code: Int, data: Data = Data()) {
     NetworkContainer.shared.endpointClosure.register {

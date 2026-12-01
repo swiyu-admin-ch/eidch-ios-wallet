@@ -1,6 +1,6 @@
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import SwiftUI
 
 // MARK: - ActivityHistorySettingsView
@@ -25,9 +25,7 @@ public struct ActivityHistorySettingsView: View {
       eventAction: { event in Task { await viewModel.send(event) } })
       .if(showNavigationBar) {
         $0.navigationBar(.secondaryScroll, scrollEdgeAppearance: .secondary)
-          .toolbar {
-            CloseButtonToolbar { dismiss() }
-          }
+          .closeButtonToolbar { dismiss() }
       }
   }
 
@@ -63,7 +61,7 @@ extension ActivityHistorySettingsView {
     // MARK: Internal
 
     var body: some View {
-      SettingsPage(title: L10n.tkSettingsActivityHistoryTitle) {
+      SettingsPage(title: L10n.settingsGeneralSecurityPrivacyDataProtectionActivityHistoryScreenTitle) {
         toggleHistorySection
           .alert(isPresented: isConfirmHistoryDisablingAlertPresented) {
             Alert(
@@ -82,7 +80,7 @@ extension ActivityHistorySettingsView {
               secondaryButton: .cancel(Text(L10n.tkGlobalCancel)))
           }
       }
-      .toast(toast)
+      .toast(toast, type: .error)
     }
 
     // MARK: Private

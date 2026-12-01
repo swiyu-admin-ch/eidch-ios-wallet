@@ -7,4 +7,4 @@ if [ ! -x "$MISE" ]; then
   exit 1
 fi
 
-$MISE exec -- swiftlint
+$MISE exec -- swiftlint --quiet

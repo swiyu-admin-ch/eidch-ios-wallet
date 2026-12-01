@@ -1,12 +1,12 @@
 import BITCrypto
 import BITLocalAuthentication
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - UniquePassphraseManagerProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol UniquePassphraseManagerProtocol: Sendable {
   func generate() throws -> Data
   func save(uniquePassphrase: Data, for authMethod: AuthMethod, context: LAContextProtocol) throws

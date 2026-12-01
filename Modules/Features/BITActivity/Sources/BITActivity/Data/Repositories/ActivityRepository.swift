@@ -1,7 +1,8 @@
+import BITCore
 import BITDataStore
 import BITEntities
 import Combine
-import Factory
+import FactoryKit
 import Foundation
 
 // MARK: - ActivityRepository
@@ -72,7 +73,7 @@ struct ActivityRepository: ActivityRepositoryProtocol, @unchecked Sendable {
 
   private func getCredential(for credentialId: UUID) throws -> CredentialEntity {
     guard let credential = try database.get(CredentialEntity.self, forPrimaryKey: credentialId) else {
-      throw ActivityRepositoryError.notFound
+      throw ActivityRepositoryError.credentialNotFound
     }
     return credential
   }
@@ -85,7 +86,7 @@ struct ActivityRepository: ActivityRepositoryProtocol, @unchecked Sendable {
 
   private func getEntity(_ id: UUID) throws -> CredentialActivityEntity {
     let results = try database.get(CredentialActivityEntity.self, forPrimaryKey: id)
-    guard let entity = results else { throw ActivityRepositoryError.notFound }
+    guard let entity = results else { throw ActivityRepositoryError.activityNotFound }
     return entity
   }
 
@@ -104,7 +105,14 @@ struct ActivityRepository: ActivityRepositoryProtocol, @unchecked Sendable {
 
 // MARK: - ActivityRepositoryError
 
-enum ActivityRepositoryError: Error {
-  case notFound
-  case unknownType
+enum ActivityRepositoryError: String, AppError {
+  case credentialNotFound = "AC000"
+  case activityNotFound = "AC001"
+
+  var failureReason: String? {
+    switch self {
+    case .credentialNotFound: "Credential was not found in database"
+    case .activityNotFound: "Credential activity was not found in database"
+    }
+  }
 }

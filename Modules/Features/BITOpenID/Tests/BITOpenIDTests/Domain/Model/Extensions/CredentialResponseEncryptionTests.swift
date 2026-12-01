@@ -25,12 +25,12 @@ class CredentialResponseEncryptionTests: XCTestCase {
 
   private static func createEnrcyptionContext(
     responseKeyPair: VaultKeyPair = VaultKeyPair.Mock.ES256,
-    responseEnrcryptionAlgorithm: EncryptionAlgorithm = .A128GCM)
+    responseEnrcryptionAlgorithm: EncryptionAlgorithm = .A256GCM)
     -> CredentialEncryptionContext
   {
     CredentialEncryptionContext(
       issuerPublicKey: JWK.Mock.build(alg: KeyManagementAlgorithm.ECDH_ES.rawValue),
-      credentialRequestEncryptionAlgorithm: .A128GCM,
+      credentialRequestEncryptionAlgorithm: .A256GCM,
       credentialRequestEncryptionZipValue: .deflate,
       responseKeyPair: responseKeyPair,
       credentialResponseEncryptionAlgorithm: responseEnrcryptionAlgorithm,

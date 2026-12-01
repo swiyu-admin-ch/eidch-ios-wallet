@@ -1,12 +1,14 @@
 import BITAVWrapper
+import BITCore
 import DeviceKit
+import Foundation
 import Spyable
 import UIKit
 import XMLCoder
 
 // MARK: - UpdateInputFileUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 @MainActor
 protocol UpdateInputFileUseCaseProtocol {
   func callAsFunction() throws -> AVBeamFile
@@ -47,6 +49,12 @@ struct UpdateInputFileUseCase: UpdateInputFileUseCaseProtocol {
 
 // MARK: - UpdateInputFileUseCaseError
 
-enum UpdateInputFileUseCaseError: Error {
-  case cannotFindInputFile
+enum UpdateInputFileUseCaseError: String, AppError {
+  case cannotFindInputFile = "UI000"
+
+  var failureReason: String? {
+    switch self {
+    case .cannotFindInputFile: "Cannot find update input file for AV Beam"
+    }
+  }
 }

@@ -1,4 +1,6 @@
-import Factory
+import BITCore
+import BITL10n
+import FactoryKit
 import FactoryTesting
 import Foundation
 import Spyable
@@ -30,12 +32,12 @@ final class ScanDocumentSubmitViewModelTests {
     let enablePushNotificationsUseCase = EnablePushNotificationsUseCaseProtocolSpy()
     let coordinator = EIDRequestFlowCoordinatorProtocolSpy()
 
-    Container.shared.eidRequestContext.register { @MainActor in context }
-    Container.shared.applyEIDRequestUseCase.register { @MainActor in applyEIDRequestUseCase }
-    Container.shared.compareScanDocumentOutputUseCase.register { @MainActor in compareScanDocumentOutputUseCase }
-    Container.shared.updateEIDRequestCaseFilesUseCase.register { @MainActor in updateEIDRequestCaseFilesUseCase }
-    Container.shared.enablePushNotificationsUseCase.register { @MainActor in enablePushNotificationsUseCase }
-    Container.shared.eidRequestFlowCoordinator.register { @MainActor in coordinator }
+    Container.shared.eidRequestContext.register { context }
+    Container.shared.applyEIDRequestUseCase.register { applyEIDRequestUseCase }
+    Container.shared.compareScanDocumentOutputUseCase.register { compareScanDocumentOutputUseCase }
+    Container.shared.updateEIDRequestCaseFilesUseCase.register { updateEIDRequestCaseFilesUseCase }
+    Container.shared.enablePushNotificationsUseCase.register { enablePushNotificationsUseCase }
+    Container.shared.eidRequestFlowCoordinator.register { coordinator }
 
     self.context = context
     self.applyEIDRequestUseCase = applyEIDRequestUseCase
@@ -54,7 +56,23 @@ final class ScanDocumentSubmitViewModelTests {
   func initialState() {
     #expect(viewModel.destination == nil)
     #expect(!viewModel.isNavigationCloseTriggered)
-    #expect(viewModel.scanImages.count == 2)
+    #expect(scanImageKeys(of: viewModel) == [
+      L10n.tkEidRequestScanDocumentSubmitFirstScanImageTitle,
+      L10n.tkEidRequestScanDocumentSubmitSecondScanImageTitle,
+    ])
+  }
+
+  @Test
+  func initialState_singlePagePassport_hasOneScanImageTitledYourScan() {
+    let passportOutput = ScanDocumentOutput(
+      mrz: MRZ.Mock.sample,
+      files: EIDRequestCaseFile.Mock.singlePageSampleArray,
+      scanningOrientiations: [.recto: .portrait],
+      identityType: .passport)
+
+    let passportViewModel = ScanDocumentSubmitViewModel(scanDocumentOutput: passportOutput)
+
+    #expect(scanImageKeys(of: passportViewModel) == [L10n.tkEidRequestScanDocumentSubmitTitle])
   }
 
   @Test
@@ -127,11 +145,11 @@ final class ScanDocumentSubmitViewModelTests {
   func submit_withWalletPairing_registersPushTokenAndRoutesToWalletPairing() async {
     let requestCase = EIDRequestCase.Mock.sampleAVReady
     applyEIDRequestUseCase.callAsFunctionScanDocumentOutputHasLegalRepresentantReturnValue = requestCase
-    coordinator.getNextDestinationForReturnValue = .walletPairing
+    coordinator.getNextDestinationForReturnValue = .walletPairing(caseId: requestCase.id)
 
     await viewModel.submit()
 
-    #expect(viewModel.destination == .walletPairing)
+    #expect(viewModel.destination == .walletPairing(caseId: requestCase.id))
     #expect(enablePushNotificationsUseCase.callAsFunctionForCallsCount == 1)
     #expect(enablePushNotificationsUseCase.callAsFunctionForReceivedCaseId == requestCase.id)
   }
@@ -171,6 +189,27 @@ final class ScanDocumentSubmitViewModelTests {
   }
 
   @Test
+  func submit_documentHasNoChip_routesToNoChipWithScannedIdentityType() async {
+    applyEIDRequestUseCase.callAsFunctionScanDocumentOutputHasLegalRepresentantThrowableError = ApplyEIDRequestUseCaseError.documentHasNoChip
+
+    await viewModel.submit()
+
+    #expect(viewModel.destination == .noChipDocument(scanDocumentOutput.identityType))
+    #expect(context.identityType != scanDocumentOutput.identityType)
+    #expect(!enablePushNotificationsUseCase.callAsFunctionForCalled)
+  }
+
+  @Test
+  func submit_documentHasNoChip_withoutContextIdentityType_routesToNoChip() async {
+    context.identityType = nil
+    applyEIDRequestUseCase.callAsFunctionScanDocumentOutputHasLegalRepresentantThrowableError = ApplyEIDRequestUseCaseError.documentHasNoChip
+
+    await viewModel.submit()
+
+    #expect(viewModel.destination == .noChipDocument(scanDocumentOutput.identityType))
+  }
+
+  @Test
   func submit_appliesMinimumDelay() async {
     let mockEidRequestCase = EIDRequestCase.Mock.sampleInQueue
     applyEIDRequestUseCase.callAsFunctionScanDocumentOutputHasLegalRepresentantReturnValue = mockEidRequestCase
@@ -201,7 +240,7 @@ final class ScanDocumentSubmitViewModelTests {
     let context = EIDRequestContext.Mock.documentRecordingSample
     context.identityType = .identityCard
     self.context = context
-    Container.shared.eidRequestContext.register { @MainActor in context }
+    Container.shared.eidRequestContext.register { context }
     viewModel = ScanDocumentSubmitViewModel(scanDocumentOutput: scanDocumentOutput)
 
     await viewModel.submit()
@@ -218,7 +257,7 @@ final class ScanDocumentSubmitViewModelTests {
     let context = EIDRequestContext.Mock.sample
     context.identityType = .identityCard
     self.context = context
-    Container.shared.eidRequestContext.register { @MainActor in context }
+    Container.shared.eidRequestContext.register { context }
     viewModel = ScanDocumentSubmitViewModel(scanDocumentOutput: scanDocumentOutput)
 
     await viewModel.submit()
@@ -235,16 +274,12 @@ final class ScanDocumentSubmitViewModelTests {
     context.identityType = .identityCard
     self.context = context
     compareScanDocumentOutputUseCase.callAsFunctionForWithReturnValue = false
-    Container.shared.eidRequestContext.register { @MainActor in context }
+    Container.shared.eidRequestContext.register { context }
     viewModel = ScanDocumentSubmitViewModel(scanDocumentOutput: scanDocumentOutput)
 
     await viewModel.submit()
 
-    if case .error(let dataset) = viewModel.destination {
-      #expect(dataset == .ScanDocument.wrongDocument)
-    } else {
-      Issue.record("Expected wrong document error")
-    }
+    #expect(viewModel.destination == .error(.wrongDocument(AppErrorEvent(from: ScanDocumentSubmitViewModelError.scanDocumentNotSimilar))))
     #expect(!updateEIDRequestCaseFilesUseCase.callAsFunctionForScanDocumentOutputCalled)
     #expect(!applyEIDRequestUseCase.callAsFunctionScanDocumentOutputHasLegalRepresentantCalled)
     #expect(!enablePushNotificationsUseCase.callAsFunctionForCalled)
@@ -257,22 +292,19 @@ final class ScanDocumentSubmitViewModelTests {
     self.context = context
 
     let throwingUseCase = ThrowingUpdateEIDRequestCaseFilesUseCase(error: TestingError.error)
-    Container.shared.eidRequestContext.register { @MainActor in context }
-    Container.shared.updateEIDRequestCaseFilesUseCase.register { @MainActor in throwingUseCase }
+    Container.shared.eidRequestContext.register { context }
+    Container.shared.updateEIDRequestCaseFilesUseCase.register { throwingUseCase }
     viewModel = ScanDocumentSubmitViewModel(scanDocumentOutput: scanDocumentOutput)
 
     await viewModel.submit()
 
-    if case .error(let dataset) = viewModel.destination {
-      #expect(dataset == ErrorDataset.retry(TestingError.error) { _ in })
-    } else {
-      Issue.record("Expected retry error")
-    }
+    #expect(viewModel.destination == .error(.retry(AppErrorEvent(from: TestingError.error), { _ in })))
     #expect(!applyEIDRequestUseCase.callAsFunctionScanDocumentOutputHasLegalRepresentantCalled)
     #expect(!enablePushNotificationsUseCase.callAsFunctionForCalled)
   }
 
-  func test_onDisplay_whenImageIsRecto() throws {
+  @Test
+  func displayScanImageOverview_whenImageIsRecto() throws {
     let scanDocumentOutput = try ScanDocumentOutput(
       mrz: MRZ(values: MRZ.Mock.sampleValues),
       files: EIDRequestCaseFile.Mock.sampleArray,
@@ -284,7 +316,8 @@ final class ScanDocumentSubmitViewModelTests {
     #expect(viewModel.destination == .scanDocumentImageOverview(image: .Mock.fullframeIDScanRecto))
   }
 
-  func test_onDisplay_whenImageIsVerso() throws {
+  @Test
+  func displayScanImageOverview_whenImageIsVerso() throws {
     let scanDocumentOutput = try ScanDocumentOutput(
       mrz: MRZ(values: MRZ.Mock.sampleValues),
       files: EIDRequestCaseFile.Mock.sampleArray,
@@ -312,6 +345,13 @@ final class ScanDocumentSubmitViewModelTests {
   private let updateEIDRequestCaseFilesUseCase: UpdateEIDRequestCaseFilesUseCaseProtocolSpy
   private let enablePushNotificationsUseCase: EnablePushNotificationsUseCaseProtocolSpy
   private let coordinator: EIDRequestFlowCoordinatorProtocolSpy
+
+  private func scanImageKeys(of viewModel: ScanDocumentSubmitViewModel) -> [String] {
+    viewModel.scanImages.compactMap {
+      guard case .image(let image) = $0 else { return nil }
+      return image.key
+    }
+  }
 
   private func success() {
     viewModel = ScanDocumentSubmitViewModel(scanDocumentOutput: scanDocumentOutput)

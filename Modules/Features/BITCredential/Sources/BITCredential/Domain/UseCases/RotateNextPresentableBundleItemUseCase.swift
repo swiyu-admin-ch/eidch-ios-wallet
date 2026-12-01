@@ -1,11 +1,12 @@
+import BITCore
 import BITCredentialShared
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - RotateNextPresentableBundleItemUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol RotateNextPresentableBundleItemUseCaseProtocol: Sendable {
   func callAsFunction(_ credential: VerifiableCredential) async throws
 }
@@ -20,14 +21,14 @@ struct RotateNextPresentableBundleItemUseCase: RotateNextPresentableBundleItemUs
     guard
       let currentIndex = credential.bundleItems.firstIndex(where: { $0.id == credential.nextPresentableBundleItemId })
     else {
-      throw CredentialError.noBundleItem
+      throw RotateNextPresentableBundleItemUseCaseError.noBundleItem
     }
 
     var credentialCopy = credential
     credentialCopy.bundleItems[currentIndex].presented = true
 
     guard let nextBundleItem = nextBundleItem(after: currentIndex, in: credentialCopy.bundleItems) else {
-      throw CredentialError.noBundleItem
+      throw RotateNextPresentableBundleItemUseCaseError.noBundleItem
     }
 
     credentialCopy.nextPresentableBundleItemId = nextBundleItem.id
@@ -50,5 +51,17 @@ struct RotateNextPresentableBundleItemUseCase: RotateNextPresentableBundleItemUs
     }
 
     return bundleItems.randomElement()
+  }
+}
+
+// MARK: - RotateNextPresentableBundleItemUseCaseError
+
+enum RotateNextPresentableBundleItemUseCaseError: String, AppError {
+  case noBundleItem = "RN000"
+
+  var failureReason: String? {
+    switch self {
+    case .noBundleItem: "No next presentable bundle item found"
+    }
   }
 }

@@ -1,11 +1,5 @@
 import Foundation
 
-// MARK: - LocalAuthenticationPolicyError
-
-enum LocalAuthenticationPolicyError: Error {
-  case invalidPolicy
-}
-
 // MARK: - LocalAuthenticationPolicyValidator
 
 public struct LocalAuthenticationPolicyValidator: LocalAuthenticationPolicyValidatorProtocol {

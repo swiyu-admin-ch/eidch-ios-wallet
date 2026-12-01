@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Foundation
 import NavigatorUI
 
@@ -58,7 +58,7 @@ extension Container {
 
   @MainActor
   var activityListViewModel: ParameterFactory<UUID, ActivityListViewModel> {
-    self { @MainActor in ActivityListViewModel($0) }
+    self { ActivityListViewModel($0) }
   }
 
   var activityDetailCredentialFactory: Factory<ActivityDetailCredentialFactoryProtocol> {

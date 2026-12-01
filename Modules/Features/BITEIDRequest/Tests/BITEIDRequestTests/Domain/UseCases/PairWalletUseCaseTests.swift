@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITCredential
 @testable import BITCredentialShared
@@ -26,18 +26,26 @@ final class PairWalletUseCaseTests: XCTestCase {
 
     XCTAssertEqual(result, mockWalletPairingResponse.walletPairingId)
     XCTAssertEqual(sidRepository.pairWalletCaseIdCallsCount, 1)
-    XCTAssertEqual(validateCredentialOfferInvitationUrlUseCase.executeCallsCount, 1)
-    XCTAssertEqual(fetchCredentialUseCase.executeFromCallsCount, 1)
+    XCTAssertEqual(credentialOfferInvitationUrlValidator.validateCallsCount, 1)
+    XCTAssertEqual(createCredentialOfferUseCase.callAsFunctionUrlCallsCount, 1)
+    XCTAssertEqual(fetchCredentialUseCase.callAsFunctionFromCallsCount, 1)
     XCTAssertEqual(eIDRequestCaseRepository.getIdCallsCount, 1)
     XCTAssertEqual(eIDRequestCaseRepository.updateCallsCount, 1)
   }
 
   func testExecute_success_assertParameters() async throws {
+    let validator = try XCTUnwrap(credentialOfferInvitationUrlValidator)
+    createCredentialOfferUseCase.callAsFunctionUrlClosure = { [mockCredentialOffer] url in
+      XCTAssertEqual(validator.validateReceivedUrl, url)
+      return mockCredentialOffer
+    }
+
     _ = try await useCase.execute(for: caseId)
 
     XCTAssertEqual(sidRepository.pairWalletCaseIdReceivedCaseId, caseId)
-    XCTAssertEqual(validateCredentialOfferInvitationUrlUseCase.executeReceivedUrl, mockWalletPairingResponse.credentialOfferLink)
-    XCTAssertEqual(fetchCredentialUseCase.executeFromReceivedOffer, mockCredentialOffer)
+    XCTAssertEqual(credentialOfferInvitationUrlValidator.validateReceivedUrl, mockWalletPairingResponse.credentialOfferLink)
+    XCTAssertEqual(createCredentialOfferUseCase.callAsFunctionUrlReceivedUrl, mockWalletPairingResponse.credentialOfferLink)
+    XCTAssertEqual(fetchCredentialUseCase.callAsFunctionFromReceivedOffer, mockCredentialOffer)
 
     XCTAssertEqual(eIDRequestCaseRepository.getIdReceivedId, caseId)
     XCTAssertEqual(eIDRequestCaseRepository.updateReceivedEIDRequestCase?.deferredCredential, mockDeferredCredential)
@@ -45,13 +53,13 @@ final class PairWalletUseCaseTests: XCTestCase {
   }
 
   func testExecute_receiveCredential_throws() async throws {
-    fetchCredentialUseCase.executeFromReturnValue = VerifiableCredential.Mock.sample
+    fetchCredentialUseCase.callAsFunctionFromReturnValue = VerifiableCredential.Mock.sample
 
     do {
       _ = try await useCase.execute(for: caseId)
       XCTFail("Expected an error")
     } catch {
-      XCTAssertEqual(error as? FetchCredentialUseCaseError, .invalidCredential)
+      XCTAssertEqual(error as? PairWalletUseCaseError, .invalidCredential)
     }
   }
 
@@ -67,7 +75,7 @@ final class PairWalletUseCaseTests: XCTestCase {
   }
 
   func testExecute_validateOfferThrowsError_throwsError() async throws {
-    validateCredentialOfferInvitationUrlUseCase.executeThrowableError = TestingError.error
+    credentialOfferInvitationUrlValidator.validateThrowableError = TestingError.error
 
     do {
       _ = try await useCase.execute(for: caseId)
@@ -75,10 +83,27 @@ final class PairWalletUseCaseTests: XCTestCase {
     } catch {
       XCTAssertEqual(error as? TestingError, .error)
     }
+
+    XCTAssertFalse(createCredentialOfferUseCase.callAsFunctionUrlCalled)
+    XCTAssertFalse(fetchCredentialUseCase.callAsFunctionFromCalled)
+  }
+
+  func testExecute_createOfferThrowsError_throwsError() async throws {
+    createCredentialOfferUseCase.callAsFunctionUrlThrowableError = TestingError.error
+
+    do {
+      _ = try await useCase.execute(for: caseId)
+      XCTFail("Expected an error")
+    } catch {
+      XCTAssertEqual(error as? TestingError, .error)
+    }
+
+    XCTAssertTrue(credentialOfferInvitationUrlValidator.validateCalled)
+    XCTAssertFalse(fetchCredentialUseCase.callAsFunctionFromCalled)
   }
 
   func testExecute_fetchCredentialThrowsError_throwsError() async throws {
-    fetchCredentialUseCase.executeFromThrowableError = TestingError.error
+    fetchCredentialUseCase.callAsFunctionFromThrowableError = TestingError.error
 
     do {
       _ = try await useCase.execute(for: caseId)
@@ -123,7 +148,8 @@ final class PairWalletUseCaseTests: XCTestCase {
   private var sidRepository: SIDRepositoryProtocolSpy!
   private var fetchCredentialUseCase: FetchCredentialUseCaseProtocolSpy!
   private var eIDRequestCaseRepository: EIDRequestCaseRepositoryProtocolSpy!
-  private var validateCredentialOfferInvitationUrlUseCase: ValidateCredentialOfferInvitationUrlUseCaseProtocolSpy!
+  private var credentialOfferInvitationUrlValidator: CredentialOfferInvitationUrlValidatorProtocolSpy!
+  private var createCredentialOfferUseCase: CreateCredentialOfferUseCaseProtocolSpy!
 
   private func registerMocks() {
     let sidRepository = SIDRepositoryProtocolSpy()
@@ -132,19 +158,22 @@ final class PairWalletUseCaseTests: XCTestCase {
     self.fetchCredentialUseCase = fetchCredentialUseCase
     let eIDRequestCaseRepository = EIDRequestCaseRepositoryProtocolSpy()
     self.eIDRequestCaseRepository = eIDRequestCaseRepository
-    let validateCredentialOfferInvitationUrlUseCase = ValidateCredentialOfferInvitationUrlUseCaseProtocolSpy()
-    self.validateCredentialOfferInvitationUrlUseCase = validateCredentialOfferInvitationUrlUseCase
+    let credentialOfferInvitationUrlValidator = CredentialOfferInvitationUrlValidatorProtocolSpy()
+    self.credentialOfferInvitationUrlValidator = credentialOfferInvitationUrlValidator
+    let createCredentialOfferUseCase = CreateCredentialOfferUseCaseProtocolSpy()
+    self.createCredentialOfferUseCase = createCredentialOfferUseCase
 
     Container.shared.sidRepository.register { sidRepository }
     Container.shared.fetchCredentialUseCase.register { fetchCredentialUseCase }
     Container.shared.eIDRequestCaseRepository.register { eIDRequestCaseRepository }
-    Container.shared.validateCredentialOfferInvitationUrlUseCase.register { validateCredentialOfferInvitationUrlUseCase }
+    Container.shared.credentialOfferInvitationUrlValidator.register { credentialOfferInvitationUrlValidator }
+    Container.shared.createCredentialOfferUseCase.register { createCredentialOfferUseCase }
   }
 
   private func createSuccessState() {
     sidRepository.pairWalletCaseIdReturnValue = mockWalletPairingResponse
-    validateCredentialOfferInvitationUrlUseCase.executeReturnValue = mockCredentialOffer
-    fetchCredentialUseCase.executeFromReturnValue = mockDeferredCredential
+    createCredentialOfferUseCase.callAsFunctionUrlReturnValue = mockCredentialOffer
+    fetchCredentialUseCase.callAsFunctionFromReturnValue = mockDeferredCredential
     eIDRequestCaseRepository.getIdReturnValue = mockEIDRequestCase
     eIDRequestCaseRepository.updateReturnValue = mockEIDRequestCase
   }

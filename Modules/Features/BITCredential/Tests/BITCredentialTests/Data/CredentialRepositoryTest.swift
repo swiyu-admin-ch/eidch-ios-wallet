@@ -1,7 +1,7 @@
 import BITCore
 import BITDataStore
 import BITEntities
-import Factory
+import FactoryKit
 import FactoryTesting
 import Foundation
 import Testing
@@ -210,11 +210,11 @@ struct CredentialRepositoryTest {
 
     let summary = try await repository.getIssuanceSummary(id: createdCredential.id)
 
-    #expect(summary == CredentialIssuanceSummary(issuedAt: issuedAt, available: 2, total: 3))
+    #expect(summary == CredentialIssuanceSummary(issuedAt: issuedAt, refreshedAt: nil, available: 2, total: 3))
   }
 
   @Test
-  func getIssuanceSummary_refreshedCredential_usesRefreshedAt() async throws {
+  func getIssuanceSummary_refreshedCredential_reportsBothDates() async throws {
     let issuedAt = Date(timeIntervalSince1970: 1_234_567)
     let refreshedAt = Date(timeIntervalSince1970: 2_345_678)
     let bundleItem = BundleItem(payload: Data("first".utf8), presented: false)
@@ -232,7 +232,8 @@ struct CredentialRepositoryTest {
 
     let summary = try await repository.getIssuanceSummary(id: createdCredential.id)
 
-    #expect(summary.issuedAt == refreshedAt)
+    #expect(summary.issuedAt == issuedAt)
+    #expect(summary.refreshedAt == refreshedAt)
   }
 
   @Test

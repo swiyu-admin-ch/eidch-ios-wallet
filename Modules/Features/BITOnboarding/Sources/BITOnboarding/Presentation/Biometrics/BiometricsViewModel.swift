@@ -1,20 +1,20 @@
-import BITAnalytics
 import BITAppAuth
+import BITCore
 import BITL10n
 import BITLocalAuthentication
 import BITSettings
-import Factory
+import FactoryKit
 import Foundation
 import SwiftUI
 
 @MainActor
 @Observable
-final class BiometricsViewModel {
+final class BiometricsViewModel: ViewModel {
 
   // MARK: Lifecycle
 
-  init(router: OnboardingInternalRoutes) {
-    self.router = router
+  override init() {
+    super.init()
 
     biometricType = getBiometricTypeUseCase()
     hasBiometricAuth = hasBiometricAuthUseCase()
@@ -24,7 +24,8 @@ final class BiometricsViewModel {
 
   // MARK: Internal
 
-  var error: Error?
+  var destination: OnboardingDestinations?
+  var errorEvent: AppErrorEvent?
   var isErrorPresented = false
   var biometricType = BiometricType.none
 
@@ -50,7 +51,7 @@ final class BiometricsViewModel {
 
   func primaryAction() async {
     guard hasBiometricAuth else {
-      return router.setup()
+      return destination = .setup
     }
 
     await registerBiometrics()
@@ -61,15 +62,9 @@ final class BiometricsViewModel {
       try await requestBiometricAuthUseCase(reason: L10n.tkOnboardingBiometricsPermissionReason, context: internalLAContext)
       updateBiometricUsageUseCase(.enabled)
 
-      router.setup()
+      destination = .setup
     } catch {
-      if let authError = error as? AuthError, authError == .biometricNotAvailable {
-        updateBiometricUsageUseCase(.disabled)
-        return router.setup()
-      }
-
       handleError(error)
-      analytics.log(AnalyticsEvent.biometricRegistrationFailed)
     }
   }
 
@@ -84,14 +79,7 @@ final class BiometricsViewModel {
 
   // MARK: Private
 
-  private enum AnalyticsEvent: Error {
-    case biometricRegistrationFailed
-  }
-
-  private let router: OnboardingInternalRoutes
-
   @ObservationIgnored @Injected(\.internalLAContext) private var internalLAContext: LAContextProtocol
-  @ObservationIgnored @Injected(\.analytics) private var analytics: AnalyticsProtocol
   @ObservationIgnored @Injected(\.hasBiometricAuthUseCase) private var hasBiometricAuthUseCase: HasBiometricAuthUseCaseProtocol
   @ObservationIgnored @Injected(\.getBiometricTypeUseCase) private var getBiometricTypeUseCase: GetBiometricTypeUseCaseProtocol
   @ObservationIgnored @Injected(\.requestBiometricAuthUseCase) private var requestBiometricAuthUseCase: RequestBiometricAuthUseCaseProtocol
@@ -106,11 +94,11 @@ final class BiometricsViewModel {
   }
 
   private func handleError(_ error: Error) {
-    self.error = error
-
     if let authError = error as? AuthError, authError == .biometricNotAvailable {
       updateBiometricUsageUseCase(.disabled)
+      return destination = .setup
     }
+    errorEvent = log(error)
 
     isErrorPresented = true
   }

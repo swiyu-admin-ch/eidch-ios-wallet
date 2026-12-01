@@ -28,9 +28,9 @@ let package = Package(
     .package(path: "../../Features/BITNonCompliance"),
     .package(path: "../../Features/BITPresentation"),
     .package(path: "../../Features/BITOpenID"),
-    .package(url: "https://github.com/hmlongco/Factory", exact: "2.5.3"),
+    .package(url: "https://github.com/hmlongco/Factory", exact: "3.4.0"),
     .package(url: "https://github.com/exyte/PopupView", exact: "3.1.4"), // 4.1.11 available
-    .package(url: "https://github.com/Matejkob/swift-spyable", exact: "0.8.0"),
+    .package(url: "https://github.com/Matejkob/swift-spyable", exact: "0.9.0"),
   ],
   targets: [
     .target(
@@ -49,7 +49,7 @@ let package = Package(
         .product(name: "BITPresentation", package: "BITPresentation"),
         .product(name: "BITAnalytics", package: "BITAnalytics"),
         .product(name: "BITAnyCredentialFormat", package: "BITAnyCredentialFormat"),
-        .product(name: "Factory", package: "Factory"),
+        .product(name: "FactoryKit", package: "Factory"),
         .product(name: "PopupView", package: "PopupView"),
         .product(name: "Spyable", package: "swift-spyable"),
       ]),

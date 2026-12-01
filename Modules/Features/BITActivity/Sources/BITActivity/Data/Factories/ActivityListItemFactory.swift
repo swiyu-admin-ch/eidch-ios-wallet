@@ -1,11 +1,11 @@
 import BITEntities
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - ActivityListItemFactoryProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol ActivityListItemFactoryProtocol: Sendable {
   func callAsFunction(_ entity: CredentialActivityEntity) -> ActivityListItem
 }

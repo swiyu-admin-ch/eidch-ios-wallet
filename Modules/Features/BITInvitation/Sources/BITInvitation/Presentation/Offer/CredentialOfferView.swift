@@ -4,7 +4,7 @@ import BITL10n
 import BITNavigation
 import BITNonCompliance
 import BITTheming
-import Factory
+import FactoryKit
 import NavigatorUI
 import SwiftUI
 
@@ -14,8 +14,8 @@ struct CredentialOfferView: View {
 
   // MARK: Lifecycle
 
-  init(credential: VerifiableCredential, state: CredentialOfferViewModel.State = .loading) {
-    _viewModel = State(wrappedValue: Container.shared.credentialOfferViewModel((credential, state)))
+  init(credential: VerifiableCredential) {
+    _viewModel = State(initialValue: Container.shared.credentialOfferViewModel(credential))
   }
 
   // MARK: Internal
@@ -26,6 +26,7 @@ struct CredentialOfferView: View {
     case declineButton
     case confirmDeclineContent
     case confirmDeclineButton
+    case declineAndReportButton
     case cancelDeclineButton
     case card
     case claimsList
@@ -36,26 +37,32 @@ struct CredentialOfferView: View {
       get: { viewModel.alert != nil },
       set: { if !$0 { viewModel.alert = nil } })
 
-    Content(
-      declineAction: viewModel.decline,
-      acceptAction: {
-        Task { await viewModel.accept() }
-      },
-      cancelDeclineAction: viewModel.cancelDecline,
-      confirmDeclineAction: {
-        Task { await viewModel.confirmDecline() }
-      },
-      actorInformationAction: { actorInformation in
-        navigator.navigate(to: InvitationDestinations.actorInformation(actorInformation))
-      },
-      clusters: viewModel.credential.resolvedClusters,
-      credentialViewModel: viewModel.credentialViewModel,
-      state: viewModel.state,
-      trustInformation: viewModel.trustInformation,
-      actorCompliance: viewModel.actorCompliance)
+    content
+      .readSize(onChange: { size in
+        compression = UICompressionStyle(height: size.height)
+      })
+      .ignoresSafeArea(edges: .top)
+      .readSafeAreaInsets(onChange: { insets in
+        topInset = insets.top
+      })
+      .animation(.spring(response: 0.45, dampingFraction: 0.85), value: viewModel.state)
+      .accessibilityHidden(isLoading)
+      .onAppear {
+        if isLoading {
+          announceLoading()
+        }
+      }
+      .onChange(of: viewModel.state) { _, newState in
+        guard newState != .loading else { return }
+        cancelLoadingAnnouncement()
+      }
       .navigate(to: $viewModel.destination)
       .navigationReturnToCheckpoint(trigger: $viewModel.isOfferAccepted, checkpoint: Checkpoints.home, value: HomeCheckpointsState.acceptCredential)
       .navigationReturnToCheckpoint(trigger: $viewModel.isOfferDeclined, checkpoint: Checkpoints.home, value: HomeCheckpointsState.declineCredential)
+      .navigationReturnToCheckpoint(trigger: $viewModel.shouldReturnHomeAfterError, checkpoint: Checkpoints.home, value: nil)
+      .navigationCheckpoint(NonComplianceCheckpoints.reportSubmitted) { submitted in
+        navigator.returnToHomeSafely(with: submitted ? .nonComplianceReportSent : .declineCredential)
+      }
       .confirmationDialog(viewModel.alert?.title ?? "", isPresented: isAlertPresented, titleVisibility: .visible) {
         Button(L10n.tkReceiveCredentialOfferConfirmIssuanceButtonSecondary, role: .destructive) {
           Task { await viewModel.confirmDecline() }
@@ -84,176 +91,86 @@ struct CredentialOfferView: View {
   // MARK: Private
 
   @Environment(\.navigator) private var navigator: Navigator
+  @Environment(\.sizeCategory) private var sizeCategory
+  @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverEnabled
+
   @State private var viewModel: CredentialOfferViewModel
-}
+  @State private var compression = UICompressionStyle.normal
+  @State private var topInset = CGFloat.zero
+  @State private var hasAnnouncedInitialLoading = false
+  @State private var hasAnnouncedLongRunning = false
+  @State private var longRunningAnnouncementTask: Task<Void, Never>?
 
-// MARK: CredentialOfferView.Content
+  @Orientation private var orientation
 
-extension CredentialOfferView {
-  fileprivate struct Content: View {
-
-    // MARK: Lifecycle
-
-    init(
-      declineAction: @escaping () -> Void = {},
-      acceptAction: @escaping () -> Void = {},
-      cancelDeclineAction: @escaping () -> Void = {},
-      confirmDeclineAction: @escaping () -> Void = {},
-      actorInformationAction: @escaping (ActorInformation) -> Void = { _ in },
-      clusters: [CredentialClaimCluster],
-      credentialViewModel: VerifiableCredentialViewModel?,
-      state: CredentialOfferViewModel.State,
-      trustInformation: TrustInformation?,
-      actorCompliance: ActorCompliance = .compliant)
-    {
-      self.declineAction = declineAction
-      self.acceptAction = acceptAction
-      self.cancelDeclineAction = cancelDeclineAction
-      self.confirmDeclineAction = confirmDeclineAction
-      self.actorInformationAction = actorInformationAction
-      self.clusters = clusters
-      self.credentialViewModel = credentialViewModel
-      self.state = state
-      self.trustInformation = trustInformation
-      self.actorCompliance = actorCompliance
-    }
-
-    // MARK: Internal
-
-    var body: some View {
-      content()
-        .readSize(onChange: { size in
-          compression = UICompressionStyle(height: size.height)
-        })
-        .ignoresSafeArea(edges: .top)
-        .readSafeAreaInsets(onChange: { insets in
-          topInset = insets.top
-        })
-        .accessibilityHidden(state == .loading)
-        .onAppear {
-          if state == .loading {
-            announceLoading()
-          }
-        }
-        .onChange(of: state) { _, newState in
-          if newState == .loading {
-            announceLoading()
-          } else {
-            cancelLoadingAnnouncement()
-          }
-        }
-    }
-
-    // MARK: Private
-
-    @Environment(\.sizeCategory) private var sizeCategory
-    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverEnabled
-
-    @State private var compression = UICompressionStyle.normal
-    @State private var viewport = CGRect.zero
-    @State private var topInset = CGFloat.zero
-    @State private var hasAnnouncedInitialLoading = false
-    @State private var hasAnnouncedLongRunning = false
-    @State private var longRunningAnnouncementTask: Task<Void, Never>?
-
-    @Orientation private var orientation
-
-    private let declineAction: () -> Void
-    private let acceptAction: () -> Void
-    private let cancelDeclineAction: () -> Void
-    private let confirmDeclineAction: () -> Void
-    private let actorInformationAction: (ActorInformation) -> Void
-    private let clusters: [CredentialClaimCluster]
-    private let credentialViewModel: VerifiableCredentialViewModel?
-    private let state: CredentialOfferViewModel.State
-    private let trustInformation: TrustInformation?
-    private let actorCompliance: ActorCompliance
+  private var isLoading: Bool {
+    viewModel.state == .loading
   }
 }
 
 // MARK: - Components
 
-extension CredentialOfferView.Content {
+extension CredentialOfferView {
+  private var confirmDeclineButton: some View {
+    Button(action: { Task { await viewModel.confirmDecline() } }) {
+      Text(L10n.tkReceiveDeclineOfferPrimaryButton)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+    }
+    .buttonStyle(.navyBlue)
+    .controlSize(.large)
+    .accessibilityLabel(L10n.tkReceiveDeclineOfferPrimaryButton)
+    .accessibilityIdentifier(AccessibilityIdentifier.confirmDeclineButton.rawValue)
+    .accessibilitySortPriority(AccessibilityPriority.x1.rawValue + AccessibilityPriority.x3.rawValue)
+  }
+
+  private var declineAndReportButton: some View {
+    Button(action: { Task { await viewModel.confirmDeclineAndReportIssuer() } }) {
+      Text(L10n.receiveDeclineOfferDeclineAndReportButton)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+    }
+    .buttonStyle(.bezeled)
+    .controlSize(.large)
+    .accessibilityLabel(L10n.receiveDeclineOfferDeclineAndReportButton)
+    .accessibilityIdentifier(AccessibilityIdentifier.declineAndReportButton.rawValue)
+    .accessibilitySortPriority(AccessibilityPriority.x1.rawValue + AccessibilityPriority.x4.rawValue)
+  }
+
+  private var cancelDeclineButton: some View {
+    Button(action: viewModel.cancelDecline) {
+      Text(L10n.tkGlobalCancel)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+    }
+    .foregroundStyle(ThemingAssets.Brand.Core.navyBlueLabel.swiftUIColor.opacity(0.7))
+    .buttonStyle(.plain)
+    .controlSize(.large)
+    .accessibilityLabel(L10n.tkGlobalCancel)
+    .accessibilityIdentifier(AccessibilityIdentifier.cancelDeclineButton.rawValue)
+    .accessibilitySortPriority(AccessibilityPriority.x1.rawValue + AccessibilityPriority.x5.rawValue)
+  }
+
   @ViewBuilder
-  private func content() -> some View {
+  private var content: some View {
     if orientation.isPortrait {
-      portraitLayout()
+      portraitLayout
     } else {
-      landscapeLayout()
+      landscapeLayout
     }
   }
 
-  private func resultContainer() -> some View {
-    VStack(alignment: .leading, spacing: .x4) {
-      subtitle()
-        .padding(.horizontal, .x6)
-      credentialContainer()
-      claimsList()
+  @ViewBuilder
+  private var offerCard: some View {
+    if let credentialViewModel = viewModel.credentialViewModel {
+      CredentialCard(credentialViewModel)
+        .controlSize(.large)
+        .frame(maxWidth: .infinity)
+        .accessibilityIdentifier(AccessibilityIdentifier.card.rawValue)
     }
   }
 
-  private func claimsList() -> some View {
-    VStack(alignment: .leading, spacing: .x6) {
-      ClaimClusterList(clusters)
-        .accessibilityRespondsToUserInteraction(false)
-    }
-    .padding(.vertical, .x4)
-    .background(ThemingAssets.Background.secondary.swiftUIColor)
-    .clipShape(.rect(cornerRadius: .x9))
-    .accessibilityElement(children: .contain)
-    .accessibilityIdentifier(CredentialOfferView.AccessibilityIdentifier.claimsList.rawValue)
-  }
-
-  private func credentialContainer() -> some View {
-    VStack {
-      Spacer(minLength: compression.isCompressed ? .x4 : .x12)
-      if let credentialViewModel {
-        CredentialCard(
-          name: credentialViewModel.credentialDisplay?.name,
-          summary: credentialViewModel.credentialDisplay?.summary,
-          background: credentialViewModel.credentialDisplay?.backgroundColor,
-          logoBase64: credentialViewModel.credentialDisplay?.logoBase64,
-          environment: credentialViewModel.environment,
-          statusBadgeLabel: credentialViewModel.statusText,
-          statusBadgeImage: credentialViewModel.statusImage,
-          statusBadgeStyle: credentialViewModel.statusBadgeStyle)
-          .padding(.horizontal, .x10)
-          .accessibilityIdentifier(CredentialOfferView.AccessibilityIdentifier.card.rawValue)
-      }
-    }
-    .padding(.x6)
-    .background(ThemingAssets.Background.groupedRow.swiftUIColor)
-    .clipShape(.rect(cornerRadius: .x9))
-    .accessibilityElement(children: .contain)
-    .accessibilitySortPriority(AccessibilityPriority.x3.rawValue)
-    .accessibilityRespondsToUserInteraction(false)
-  }
-
-  private func loadingContainer() -> some View {
-    VStack {
-      Spacer(minLength: compression.isCompressed ? .x4 : .x12)
-      if let credentialViewModel {
-        CredentialCard(
-          name: credentialViewModel.credentialDisplay?.name,
-          summary: credentialViewModel.credentialDisplay?.summary,
-          background: credentialViewModel.credentialDisplay?.backgroundColor,
-          logoBase64: credentialViewModel.credentialDisplay?.logoBase64,
-          environment: credentialViewModel.environment,
-          statusBadgeLabel: credentialViewModel.statusText,
-          statusBadgeImage: credentialViewModel.statusImage,
-          statusBadgeStyle: credentialViewModel.statusBadgeStyle)
-          .padding(.horizontal, .x10)
-          .accessibilityHidden(true)
-      }
-      Spacer(minLength: compression.isCompressed ? .x6 : .x12)
-    }
-    .padding(.x6)
-    .background(ThemingAssets.Background.secondary.swiftUIColor)
-    .clipShape(RoundedCorner(radius: .x8, corners: [.topLeft, .topRight]))
-    .accessibilityElement(children: .contain)
-  }
-
-  private func declineContainer() -> some View {
+  private var declineContainer: some View {
     VStack {
       Spacer()
       VStack(spacing: .x3) {
@@ -282,7 +199,7 @@ extension CredentialOfferView.Content {
       }
       Spacer()
 
-      declineButtons()
+      declineButtons
         .padding(.top, .x4)
     }
     .padding(.vertical, compression.isCompressed ? .x2 : .x6)
@@ -291,39 +208,51 @@ extension CredentialOfferView.Content {
     .background(ThemingAssets.Brand.Core.navyBlue.swiftUIColor)
     .clipShape(RoundedCorner(radius: .x8, corners: [.topLeft, .topRight]))
     .accessibilityElement(children: .contain)
-    .accessibilityIdentifier(CredentialOfferView.AccessibilityIdentifier.confirmDeclineContent.rawValue)
+    .accessibilityIdentifier(AccessibilityIdentifier.confirmDeclineContent.rawValue)
   }
 
-  @ViewBuilder
-  private func issuerHeader() -> some View {
-    if let credentialViewModel, let trustInformation {
-      ActorHeaderView(
-        issuer: credentialViewModel.issuerDisplay,
-        trustInformation: trustInformation,
-        actorCompliance: actorCompliance,
-        topInset: topInset,
-        onTapped: { actorInformation in
-          guard state != .loading else { return }
-          actorInformationAction(actorInformation)
-        })
-        .disabled(state == .loading)
-        .accessibilitySortPriority(AccessibilityPriority.x1.rawValue)
-        .accessibilityPriorityFocus()
+  private var issuerHeader: some View {
+    ZStack {
+      if !isLoading, let actorCompliance = viewModel.actorCompliance {
+        ActorHeaderView(
+          issuer: viewModel.credentialViewModel?.issuerDisplay,
+          actorCompliance: actorCompliance,
+          topInset: topInset,
+          onTapped: { actorInformation in
+            navigator.navigate(to: InvitationDestinations.actorInformation(actorInformation))
+          })
+          .accessibilitySortPriority(AccessibilityPriority.x1.rawValue)
+          .accessibilityPriorityFocus()
+          .transition(.opacity)
+      } else {
+        issuerHeaderSkeleton
+          .transition(.opacity)
+      }
     }
+    .animation(Animation.easeInOut(duration: 0.25), value: isLoading)
   }
 
-  private func subtitle() -> some View {
+  private var issuerHeaderSkeleton: some View {
+    ActorHeaderView(placeholderIssuer: viewModel.credentialViewModel?.issuerDisplay, topInset: topInset)
+      .redacted(reason: .placeholder)
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
+  }
+
+  private var subtitle: some View {
     Text(L10n.tkReceiveCredentialOfferHeaderSectionSecondary)
       .font(.custom.subheadline)
       .foregroundStyle(ThemingAssets.Label.primary.swiftUIColor)
       .accessibilitySortPriority(AccessibilityPriority.x2.rawValue)
       .accessibilityRespondsToUserInteraction(false)
+      .padding(.horizontal, .x4)
+      .frame(maxWidth: .infinity, alignment: .leading)
   }
 
-  private func footerButtons() -> some View {
+  private var footerButtons: some View {
     ButtonSheet(colorConfig: .secondary) {
       AdaptiveButtonStack {
-        Button { acceptAction() } label: {
+        AsyncButton(action: { await viewModel.accept() }) {
           Label(L10n.tkReceiveCredentialOfferButtonAccept, systemImage: "checkmark")
             .multilineTextAlignment(.center)
             .lineLimit(sizeCategory.isAccessibilityCategory ? 0 : 1)
@@ -331,10 +260,10 @@ extension CredentialOfferView.Content {
         }
         .buttonStyle(.tertiary)
         .controlSize(.large)
-        .accessibilityIdentifier(CredentialOfferView.AccessibilityIdentifier.acceptButton.rawValue)
+        .accessibilityIdentifier(AccessibilityIdentifier.acceptButton.rawValue)
         .accessibilitySortPriority(AccessibilityPriority.x4.rawValue)
       } secondary: {
-        Button(action: declineAction) {
+        Button(action: viewModel.decline) {
           Label(L10n.tkReceiveCredentialOfferButtonDecline, systemImage: "xmark")
             .multilineTextAlignment(.center)
             .lineLimit(sizeCategory.isAccessibilityCategory ? 0 : 1)
@@ -342,45 +271,65 @@ extension CredentialOfferView.Content {
         }
         .buttonStyle(.primary)
         .controlSize(.large)
-        .accessibilityIdentifier(CredentialOfferView.AccessibilityIdentifier.declineButton.rawValue)
+        .accessibilityIdentifier(AccessibilityIdentifier.declineButton.rawValue)
         .accessibilitySortPriority(AccessibilityPriority.x5.rawValue)
       }
     }
   }
 
-  private func declineButtons() -> some View {
-    AdaptiveButtonStack {
-      Button { confirmDeclineAction() } label: {
-        Text(L10n.tkReceiveDeclineOfferPrimaryButton)
-          .multilineTextAlignment(.center)
-          .frame(maxWidth: .infinity)
+  private var declineButtons: some View {
+    Group {
+      if viewModel.isIssuerReportAllowed {
+        VStack(spacing: .x4) {
+          confirmDeclineButton
+          declineAndReportButton
+          cancelDeclineButton
+        }
+      } else {
+        AdaptiveButtonStack {
+          confirmDeclineButton
+        } secondary: {
+          cancelDeclineButton
+        }
       }
-      .buttonStyle(.navyBlue)
-      .controlSize(.large)
-      .accessibilityLabel(L10n.tkReceiveDeclineOfferPrimaryButton)
-      .accessibilityIdentifier(CredentialOfferView.AccessibilityIdentifier.confirmDeclineButton.rawValue)
-      .accessibilitySortPriority(AccessibilityPriority.x1.rawValue + AccessibilityPriority.x3.rawValue)
-    } secondary: {
-      Button(action: cancelDeclineAction) {
-        Text(L10n.tkGlobalCancel)
-          .multilineTextAlignment(.center)
-          .frame(maxWidth: .infinity)
-      }
-      .foregroundStyle(ThemingAssets.Brand.Core.navyBlueLabel.swiftUIColor.opacity(0.7))
-      .buttonStyle(.plain)
-      .controlSize(.large)
-      .accessibilityLabel(L10n.tkGlobalCancel)
-      .accessibilityIdentifier(CredentialOfferView.AccessibilityIdentifier.cancelDeclineButton.rawValue)
-      .accessibilitySortPriority(AccessibilityPriority.x1.rawValue + AccessibilityPriority.x4.rawValue)
     }
     .frame(maxWidth: 450)
+  }
+
+  private func offerList(showsCard: Bool = true) -> some View {
+    List {
+      SectionView {
+        subtitle
+          .skeleton(isLoading)
+          .listRowInsets(EdgeInsets())
+          .listRowBackground(Color.clear)
+          .listRowSeparator(.hidden)
+          .accessibilitySortPriority(AccessibilityPriority.x3.rawValue)
+
+        if showsCard {
+          offerCard
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .accessibilitySortPriority(AccessibilityPriority.x3.rawValue)
+        }
+      }
+
+      ClaimClusterSections(viewModel.credential.resolvedClusters)
+        .redacted(reason: isLoading ? .placeholder : [])
+        .accessibilityRespondsToUserInteraction(false)
+    }
+    .listSectionSpacing(.x4)
+    .contentMargins(.top, 0, for: .scrollContent)
+    .scrollContentBackground(.hidden)
+    .accessibilityIdentifier(AccessibilityIdentifier.claimsList.rawValue)
   }
 
 }
 
 // MARK: - Accessibility Announcement
 
-extension CredentialOfferView.Content {
+extension CredentialOfferView {
   private func announceLoading() {
     guard isVoiceOverEnabled else { return }
     guard !hasAnnouncedInitialLoading else { return }
@@ -419,108 +368,85 @@ extension CredentialOfferView.Content {
 
 // MARK: - Portrait
 
-extension CredentialOfferView.Content {
-  private func portraitLayout() -> some View {
-    VStack(alignment: .leading, spacing: .x4) {
-      issuerHeader()
+extension CredentialOfferView {
+  private var portraitLayout: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      issuerHeader
 
-      switch state {
-      case .result:
-        resultContainer()
-      case .loading:
-        loadingContainer()
-      case .decline:
-        declineContainer()
-      case .error:
-        EmptyView()
+      ZStack(alignment: .bottom) {
+        offerList()
+          .accessibilityHidden(viewModel.state == .decline)
+
+        if viewModel.state == .decline {
+          declineContainer
+            .applyScrollViewIfNeeded()
+            .transition(.move(edge: .bottom))
+        }
       }
     }
-    .applyScrollViewIfNeeded()
-    .if(state == .result) {
-      $0.safeAreaInset(edge: .bottom) {
-        footerButtons()
+    .safeAreaInset(edge: .bottom) {
+      if viewModel.state == .result {
+        footerButtons
+          .transition(.asymmetric(
+            insertion: .move(edge: .bottom).combined(with: .opacity),
+            removal: .opacity))
       }
     }
-    .if(state != .result) {
-      $0.ignoresSafeArea(edges: .bottom)
-    }
+    .ignoresSafeArea(edges: viewModel.state == .decline ? .bottom : [])
   }
 }
 
 // MARK: - Landscape
 
-extension CredentialOfferView.Content {
+extension CredentialOfferView {
   @ViewBuilder
-  private func landscapeLayout() -> some View {
-    switch state {
+  private var landscapeLayout: some View {
+    switch viewModel.state {
     case .loading,
          .result:
-      credentialLandscapeContainer()
+      credentialLandscapeContainer
     case .decline:
-      declineLandscapeContainer()
+      declineLandscapeContainer
         .padding(.horizontal, .x3)
-    case .error:
-      EmptyView()
     }
   }
 
-  private func credentialLandscapeContainer() -> some View {
+  private var credentialLandscapeContainer: some View {
     HStack(spacing: .x5) {
-      credentialCard()
+      credentialCard
         .accessibilitySortPriority(AccessibilityPriority.x3.rawValue)
 
       VStack(alignment: .leading, spacing: 0) {
-        issuerHeader()
+        issuerHeader
           .padding(.bottom, .x3)
-        subtitle()
-          .padding(.horizontal, .x2)
-          .padding(.bottom, .x4)
-        claimsList()
-        Spacer() // Pushes buttons down if VStack is not filling screen
+        offerList(showsCard: false)
       }
-      .applyScrollViewIfNeeded()
       .safeAreaInset(edge: .bottom) {
-        footerButtons()
-      }
-    }
-  }
-
-  private func credentialCard() -> some View {
-    VStack {
-      Spacer()
-      VStack {
-        if let viewModel = credentialViewModel {
-          CredentialCard(
-            name: viewModel.credentialDisplay?.name,
-            summary: viewModel.credentialDisplay?.summary,
-            background: viewModel.credentialDisplay?.backgroundColor,
-            logoBase64: viewModel.credentialDisplay?.logoBase64,
-            environment: viewModel.environment,
-            statusBadgeLabel: viewModel.statusText,
-            statusBadgeImage: viewModel.statusImage,
-            statusBadgeStyle: viewModel.statusBadgeStyle)
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            .accessibilityIdentifier(CredentialOfferView.AccessibilityIdentifier.card.rawValue)
+        if viewModel.state == .result {
+          footerButtons
         }
       }
-      .padding(.x5)
-      .background(Color(uiColor: .secondarySystemBackground))
-      .clipShape(.rect(cornerRadius: .x9))
-      .accessibilityElement(children: .contain)
-      .accessibilityRespondsToUserInteraction(false)
-
-      Spacer()
     }
-    .padding(.leading)
   }
 
-  private func declineLandscapeContainer() -> some View {
+  private var credentialCard: some View {
+    VStack {
+      Spacer()
+      offerCard
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+      Spacer()
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityRespondsToUserInteraction(false)
+  }
+
+  private var declineLandscapeContainer: some View {
     VStack(spacing: 0) {
-      issuerHeader()
+      issuerHeader
         .padding(.bottom, .x3)
-      subtitle()
+      subtitle
         .padding(.bottom, .x4)
-      declineContainer()
+      declineContainer
     }
     .applyScrollViewIfNeeded()
     .ignoresSafeArea(edges: .bottom)
@@ -529,13 +455,6 @@ extension CredentialOfferView.Content {
 
 #if DEBUG
 #Preview {
-  CredentialOfferView
-    .Content(
-      clusters: CredentialClaimCluster.Mock.arrayWithDisplay,
-      credentialViewModel: VerifiableCredentialViewModel(
-        credential: .Mock.sample,
-        colorScheme: "light"),
-      state: .result,
-      trustInformation: .Mock.fullyTrusted)
+  CredentialOfferView(credential: .Mock.sample)
 }
 #endif

@@ -1,5 +1,5 @@
 // swiftlint:disable implicitly_unwrapped_optional force_unwrapping weak_delegate
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITEIDRequest
 @testable import BITEIDRequestShared
@@ -16,7 +16,7 @@ final class RequestCasePollingManagerTests: XCTestCase {
     self.delegate = delegate
     let updateEIDRequestCaseStatusUseCase = UpdateEIDRequestCaseStatusUseCaseProtocolSpy()
     self.updateEIDRequestCaseStatusUseCase = updateEIDRequestCaseStatusUseCase
-    Container.shared.updateEIDRequestCaseStatusUseCase.register { @MainActor in updateEIDRequestCaseStatusUseCase }
+    Container.shared.updateEIDRequestCaseStatusUseCase.register { updateEIDRequestCaseStatusUseCase }
 
     manager = RequestCasePollingManager(pollingInterval: pollingInterval, timeout: timeout)
     manager.delegate = delegate

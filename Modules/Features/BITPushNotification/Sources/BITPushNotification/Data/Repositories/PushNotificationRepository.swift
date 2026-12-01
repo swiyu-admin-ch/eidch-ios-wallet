@@ -1,13 +1,13 @@
 import BITAppAttestation
 import BITAppAuth
 import BITNetworking
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - PushNotificationRepositoryProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol PushNotificationRepositoryProtocol: Sendable {
   func delete(pushId: String) async throws
   func register(body: PushRegistrationBody) async throws -> PushRegistrationResponse
@@ -44,29 +44,25 @@ struct PushNotificationRepository: PushNotificationRepositoryProtocol {
   @Injected(\.pushNotificationUrl) private var pushNotificationUrl: URL
   @Injected(\.proofOfPossessionGenerator) private var proofOfPossessionGenerator: ProofOfPossessionGeneratorProtocol
   @Injected(\.clientAttestationRepository) private var clientAttestationRepository: ClientAttestationRepositoryProtocol
+  @Injected(\.attestationChallengeRepository) private var attestationChallengeRepository: AttestationChallengeRepositoryProtocol
 
   private func generateClientAttestationPlugin(for body: Encodable) async throws -> ClientAttestationPlugin {
     guard userSession.isLoggedIn, let context = userSession.context else {
-      throw PushNotificationRepositoryError.invalidSession
+      throw UserSessionError.notLoggedIn
     }
 
     let clientAttestation = try await clientAttestationRepository.get(using: context)
-    let proofOfPossession = try await proofOfPossessionGenerator(
+    let challenge = try await attestationChallengeRepository.fetch(from: PushNotificationServiceEndpoint.challenge)
+    let proofOfPossession = try proofOfPossessionGenerator(
       for: body,
-      challengeEndpoint: PushNotificationServiceChallengeEndpoint.url,
+      challenge: challenge,
       clientAttestation: clientAttestation)
 
     return ClientAttestationPlugin(clientAttestation: clientAttestation.rawJWS, proofOfPossession: proofOfPossession.rawJWS)
   }
 }
 
-// MARK: - PushNotificationRepositoryError
-
-enum PushNotificationRepositoryError: Error {
-  case invalidSession
-}
-
-// MARK: - PushNotificationRepository.EmptyBody
+// MARK: PushNotificationRepository.EmptyBody
 
 extension PushNotificationRepository {
   private struct EmptyBody: Encodable { }

@@ -1,6 +1,6 @@
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import SwiftUI
 
 struct BiometricChangeView: View {
@@ -36,14 +36,14 @@ struct BiometricChangeView: View {
   }
 
   private func passwordView() -> some View {
-    PinCodeFormView(
+    PinCodeForm(
       pinCode: $viewModel.pinCode,
-      fieldTitle: L10n.tkLoginPasswordBody,
-      inputFieldState: viewModel.inputFieldState,
-      inputFieldMessage: viewModel.inputFieldMessage,
+      placeholder: L10n.globalPasswordBody,
+      accessibilityLabel: L10n.settingsGeneralSecurityPrivacyBiometricsCurrentPasswordNote,
+      message: viewModel.inputFieldMessage,
       attempts: viewModel.attempts,
       isSubmitEnabled: viewModel.isSubmitEnabled,
-      onPressNext: {
+      onSubmit: {
         Task {
           await viewModel.submit()
         }

@@ -17,13 +17,14 @@ struct InvitationErrorMapperTests {
     .noConnection,
     .unknownIssuer,
     .unauthorizedIssuance,
-    .expiredPresentationRequest,
+    .expiredAuthorizationRequest,
     .invalidRedirectUri,
-    .notFoundPresentationRequest,
+    .notFoundAuthorizationRequest,
     .oAuth(.expiredAccessToken),
     .credentialRequest(.invalidNonce("invalid_nonce")),
-    .invalidPresentationRequest("invalid_request"),
+    .invalidAuthorizationRequest("invalid_request"),
     .transactionDataNotSupported("transaction_data"),
+    .invalidTransactionCode("invalid_tx_code"),
   ])
   func alreadyMappedErrorIsReturnedUntouched(_ error: InvitationError) {
     #expect(map(error) as? InvitationError == error)
@@ -42,15 +43,20 @@ struct InvitationErrorMapperTests {
     #expect(map(PresentationResponseValidationError.invalidRedirectUri) as? InvitationError == .invalidRedirectUri)
   }
 
-  // MARK: OpenIdRepositoryError
+  // MARK: OpenID4VCIRepositoryError
 
   @Test("An invalid credential is mapped to validationFailed")
   func invalidCredentialIsMappedToValidationFailed() {
-    #expect(map(OpenIdRepositoryError.invalidCredential) as? InvitationError == .validationFailed)
+    #expect(map(OpenID4VCIRepositoryError.invalidCredential) as? InvitationError == .validationFailed)
+  }
+
+  @Test("An invalid transaction code is mapped to invalidTransactionCode")
+  func invalidTransactionCodeIsMappedToInvalidTransactionCode() {
+    #expect(map(OpenID4VCIRepositoryError.invalidTransactionCode("invalid_tx_code")) as? InvitationError == .invalidTransactionCode("invalid_tx_code"))
   }
 
   @Test("OAuth errors are mapped to oAuth", arguments: [
-    OpenIdRepositoryError.expiredAccessToken,
+    OpenID4VCIRepositoryError.expiredAccessToken,
     .insufficientScope("insufficient_scope"),
     .invalidClient("invalid_client"),
     .invalidDPoPProof("invalid_dpop_proof"),
@@ -62,12 +68,12 @@ struct InvitationErrorMapperTests {
     .unsupportedGrantType("unsupported_grant_type"),
     .useDPoPNonce("use_dpop_nonce", "nonce"),
   ])
-  func oAuthErrorsAreMappedToOAuth(_ error: OpenIdRepositoryError) {
+  func oAuthErrorsAreMappedToOAuth(_ error: OpenID4VCIRepositoryError) {
     #expect(map(error) as? InvitationError == .oAuth(error))
   }
 
   @Test("Credential request errors are mapped to credentialRequest", arguments: [
-    OpenIdRepositoryError.credentialRequestDenied("credential_request_denied"),
+    OpenID4VCIRepositoryError.credentialRequestDenied("credential_request_denied"),
     .invalidCredentialRequest("invalid_credential_request"),
     .invalidEncryptionParameters("invalid_encryption_parameters"),
     .invalidNonce("invalid_nonce"),
@@ -76,23 +82,21 @@ struct InvitationErrorMapperTests {
     .unknownCredentialConfiguration("unknown_credential_configuration"),
     .unknownCredentialIdentifier("unknown_credential_identifier"),
   ])
-  func credentialRequestErrorsAreMappedToCredentialRequest(_ error: OpenIdRepositoryError) {
+  func credentialRequestErrorsAreMappedToCredentialRequest(_ error: OpenID4VCIRepositoryError) {
     #expect(map(error) as? InvitationError == .credentialRequest(error))
   }
 
   @Test("Issuer metadata errors are mapped to invalidQRCode and keep the underlying error", arguments: [
-    OpenIdRepositoryError.invalidCredentialIssuerMetadata,
-    .invalidCredentialIssuerMetadataJWT,
+    OpenID4VCIRepositoryError.invalidCredentialIssuerMetadataJWT,
     .invalidOpenIdConfigurationJWT,
-    .missingCredentialResponsePrivateKey,
     .missingDeferredCredentialEndpoint,
     .missingImmediateCredentialData,
     .unencryptedCredentialResponse,
     .unsupportedCredentialStatusCode,
   ])
-  func issuerMetadataErrorsAreMappedToInvalidQRCode(_ error: OpenIdRepositoryError) throws {
+  func issuerMetadataErrorsAreMappedToInvalidQRCode(_ error: OpenID4VCIRepositoryError) throws {
     let underlying = try #require(invalidQRCodeUnderlying(map(error)))
-    #expect(underlying as? OpenIdRepositoryError == error)
+    #expect(underlying as? OpenID4VCIRepositoryError == error)
   }
 
   // MARK: NetworkError
@@ -133,50 +137,52 @@ struct InvitationErrorMapperTests {
   @Test("Remaining credential fetch errors are mapped to invalidQRCode and keep the underlying error", arguments: [
     FetchAnyVerifiableCredentialError.credentialEndpointCreationError,
     .invalidVcSchema,
-    .missingTypeMetadata,
-    .missingVctIntegrity,
-    .selectedCredentialNotFound,
-    .unsupportedAlgorithm,
-    .unsupportedKeyStorage,
-    .vctMismatch,
   ])
   func remainingCredentialFetchErrorsAreMappedToInvalidQRCode(_ error: FetchAnyVerifiableCredentialError) throws {
     let underlying = try #require(invalidQRCodeUnderlying(map(error)))
     #expect(String(describing: underlying) == String(describing: error))
   }
 
-  // MARK: FetchPresentationRequestUseCaseError
+  // MARK: FetchAuthorizationRequestUseCaseError
 
-  @Test("Presentation request errors are mapped to their dedicated case", arguments: [
-    (FetchPresentationRequestUseCaseError.invalidRequest("invalid_request"), InvitationError.invalidPresentationRequest("invalid_request")),
+  @Test("Authorization request errors are mapped to their dedicated case", arguments: [
+    (FetchAuthorizationRequestUseCaseError.invalidRequest("invalid_request"), InvitationError.invalidAuthorizationRequest("invalid_request")),
     (.transactionDataNotSupported("transaction_data"), .transactionDataNotSupported("transaction_data")),
     (.unverifiedActor(), .unverifiedActor),
     (.unknownRegistry(), .unknownRegistry),
-    (.expired, .expiredPresentationRequest),
-    (.notFound, .notFoundPresentationRequest),
+    (.expired, .expiredAuthorizationRequest),
+    (.notFound, .notFoundAuthorizationRequest),
     (.noInternetConnection, .noConnection),
   ])
-  func presentationRequestErrorsAreMappedToTheirDedicatedCase(_ error: FetchPresentationRequestUseCaseError, _ expected: InvitationError) {
+  func authorizationRequestErrorsAreMappedToTheirDedicatedCase(_ error: FetchAuthorizationRequestUseCaseError, _ expected: InvitationError) {
     #expect(map(error) as? InvitationError == expected)
   }
 
-  @Test("An invalid presentation request url is mapped to invalidQRCode and keeps the underlying error")
-  func invalidPresentationRequestUrlIsMappedToInvalidQRCode() throws {
-    let underlying = try #require(invalidQRCodeUnderlying(map(FetchPresentationRequestUseCaseError.invalidUrl)))
-    #expect(underlying as? FetchPresentationRequestUseCaseError == .invalidUrl)
+  @Test("An invalid authorization request url is mapped to invalidQRCode and keeps the underlying error")
+  func invalidAuthorizationRequestUrlIsMappedToInvalidQRCode() throws {
+    let underlying = try #require(invalidQRCodeUnderlying(map(FetchAuthorizationRequestUseCaseError.invalidUrl)))
+    #expect(underlying as? FetchAuthorizationRequestUseCaseError == .invalidUrl)
   }
 
   // MARK: StartProximityEngagementUseCaseError
 
   @Test("Proximity engagement errors are mapped to their dedicated case", arguments: [
-    (StartProximityEngagementUseCaseError.invalidRequest("invalid_request"), InvitationError.invalidPresentationRequest("invalid_request")),
+    (StartProximityEngagementUseCaseError.invalidRequest("invalid_request"), InvitationError.invalidAuthorizationRequest("invalid_request")),
     (.transactionDataNotSupported("transaction_data"), .transactionDataNotSupported("transaction_data")),
-    (.expired, .expiredPresentationRequest),
-    (.notFound, .notFoundPresentationRequest),
+    (.expired, .expiredAuthorizationRequest),
+    (.notFound, .notFoundAuthorizationRequest),
     (.noInternetConnection, .noConnection),
   ])
   func proximityEngagementErrorsAreMappedToTheirDedicatedCase(_ error: StartProximityEngagementUseCaseError, _ expected: InvitationError) {
     #expect(map(error) as? InvitationError == expected)
+  }
+
+  // MARK: ProcessProximityEngagementUseCaseError
+
+  @Test("Missing proximity authorization request mapped to invalidQRCode")
+  func missingProximityAuthorizationRequestIsMappedToInvalidQRCode() throws {
+    let underlying = try #require(invalidQRCodeUnderlying(map(ProcessProximityEngagementUseCaseError.missingAuthorizationRequest)))
+    #expect(underlying as? ProcessProximityEngagementUseCaseError == .missingAuthorizationRequest)
   }
 
   // MARK: GovernanceError

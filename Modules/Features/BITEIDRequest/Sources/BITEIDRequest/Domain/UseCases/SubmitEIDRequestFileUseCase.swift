@@ -1,11 +1,11 @@
 import BITEIDRequestShared
 import BITNetworking
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol SubmitEIDRequestFileUseCaseProtocol: Sendable {
   func execute(caseId: String, file: EIDRequestCaseFile, authJwt: String, _ progress: ProgressHandler?) async throws
 }

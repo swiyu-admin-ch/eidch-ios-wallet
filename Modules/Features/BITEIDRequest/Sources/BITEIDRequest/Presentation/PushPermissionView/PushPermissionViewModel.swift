@@ -1,9 +1,10 @@
+import BITCore
 import BITEIDRequestShared
-import Factory
+import FactoryKit
 import Observation
 
 @Observable @MainActor
-final class PushPermissionViewModel {
+final class PushPermissionViewModel: ViewModel {
 
   // MARK: Lifecycle
 
@@ -12,6 +13,10 @@ final class PushPermissionViewModel {
   }
 
   // MARK: Internal
+
+  override var errorPrefix: String {
+    "PUP"
+  }
 
   var isNavigationCloseTriggered = false
   var destination: EIDRequestDestinations?
@@ -24,12 +29,12 @@ final class PushPermissionViewModel {
 
       continueNavigation()
     } catch {
-      presentError()
+      presentError(error)
     }
   }
 
-  func presentError() {
-    destination = .error(Self.errorDataset(retryAction: { navigator in
+  func presentError(_ error: Error) {
+    destination = .error(.pushPermission(log(error), retryAction: { navigator in
       navigator.pop()
     }, skipAction: { navigator in
       navigator.pop()
@@ -45,7 +50,7 @@ final class PushPermissionViewModel {
   @ObservationIgnored @Injected(\.enablePushNotificationsUseCase) private var enablePushNotificationsUseCase: EnablePushNotificationsUseCaseProtocol
 
   private func continueNavigation() {
-    guard let destination = try? coordinator.getNextDestinationAfterApply(for: requestCase) else {
+    guard let destination = coordinator.getNextDestinationAfterApply(for: requestCase) else {
       return isNavigationCloseTriggered = true
     }
 

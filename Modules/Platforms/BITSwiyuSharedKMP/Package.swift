@@ -2,8 +2,9 @@
 
 import PackageDescription
 
-#warning(
-  "Hosted on S3 for now until BIT infrastructure can build and host the XCFramework. Binary built from https://github.com/admin-ch-ssi/PERA_swiyu_shared_kmp")
+/// Read by .resources/scripts/build_upstream_frameworks.sh, which downloads and re-links this release.
+let kmpVersion = "v0.3.0"
+let kmpChecksum = "6fdbffe09abaad86a34b5b0f7906851d584e5748a89750e110811a2efab6ff79"
 
 let package = Package(
   name: "BITSwiyuSharedKMP",
@@ -14,15 +15,15 @@ let package = Package(
   products: [
     .library(
       name: "BITSwiyuSharedKMP",
-      targets: ["BITSwiyuSharedKMP"]),
+      targets: ["BITSwiyuShared"]),
   ],
   dependencies: [],
   targets: [
+    .target(
+      name: "BITSwiyuShared",
+      dependencies: ["BITSwiyuSharedKMP"],
+      path: "Sources/BITSwiyuShared"),
     .binaryTarget(
       name: "BITSwiyuSharedKMP",
-      // Hosted on S3 for now until BIT infrastructure can build and host the XCFramework.
-      // Binary built from https://github.com/admin-ch-ssi/PERA_swiyu_shared_kmp
-      url:
-      "https://ubique-ios-spm.s3.eu-central-2.amazonaws.com/BITSwiyuSharedKMP/0.1.23/BITSwiyuSharedKMP.xcframework.zip",
-      checksum: "eb647ef37f00adb37bb5ac4e75c5f555ee3d577e2b915f8cf800b4ed4870636d"),
+      path: "Upstream/BITSwiyuSharedKMP.xcframework"),
   ])

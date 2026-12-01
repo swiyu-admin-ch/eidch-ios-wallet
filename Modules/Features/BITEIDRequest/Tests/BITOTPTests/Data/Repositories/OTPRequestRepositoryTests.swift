@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITAppAttestation
 @testable import BITAppAuth
@@ -37,9 +37,10 @@ final class OTPRequestRepositoryTests: XCTestCase {
     try await repository.requestOTP(email: "user@example.admin.ch")
 
     XCTAssertEqual(clientAttestationRepository.getUsingCallsCount, 1)
-    XCTAssertEqual(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderCallsCount, 1)
-    XCTAssertEqual(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderReceivedArguments?.audience, otpServiceBaseUrl.absoluteString)
-    XCTAssertEqual(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderReceivedArguments?.challengeEndpoint, attestationServiceUrl.appendingPathComponent("challenge"))
+    XCTAssertEqual(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderCallsCount, 1)
+    XCTAssertEqual(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderReceivedArguments?.audience, otpServiceBaseUrl.absoluteString)
+    XCTAssertEqual(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderReceivedArguments?.challenge, mockChallenge)
+    XCTAssertEqual(attestationServiceRepository.fetchChallengeCallsCount, 1)
   }
 
   func testRequestOTP_sessionMissing_throwsInvalidClientAttestation() async {
@@ -61,8 +62,18 @@ final class OTPRequestRepositoryTests: XCTestCase {
       action: { try await self.repository.requestOTP(email: "user@example.admin.ch") })
   }
 
+  func testRequestOTP_fetchChallengeFails_throwsInvalidClientAttestation() async {
+    attestationServiceRepository.fetchChallengeThrowableError = TestingError.error
+
+    await assertThrowsOTPError(
+      expectedError: .invalidClientAttestation,
+      action: { try await self.repository.requestOTP(email: "user@example.admin.ch") })
+
+    XCTAssertEqual(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderCallsCount, 0)
+  }
+
   func testRequestOTP_generateProofOfPossessionFails_throwsInvalidClientAttestation() async {
-    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderThrowableError = TestingError.error
+    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderThrowableError = TestingError.error
 
     await assertThrowsOTPError(
       expectedError: .invalidClientAttestation,
@@ -107,13 +118,24 @@ final class OTPRequestRepositoryTests: XCTestCase {
     try await repository.verifyOTP(email: "user@example.admin.ch", code: "123456")
 
     XCTAssertEqual(clientAttestationRepository.getUsingCallsCount, 1)
-    XCTAssertEqual(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderCallsCount, 1)
-    XCTAssertEqual(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderReceivedArguments?.audience, otpServiceBaseUrl.absoluteString)
-    XCTAssertEqual(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderReceivedArguments?.challengeEndpoint, attestationServiceUrl.appendingPathComponent("challenge"))
+    XCTAssertEqual(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderCallsCount, 1)
+    XCTAssertEqual(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderReceivedArguments?.audience, otpServiceBaseUrl.absoluteString)
+    XCTAssertEqual(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderReceivedArguments?.challenge, mockChallenge)
+    XCTAssertEqual(attestationServiceRepository.fetchChallengeCallsCount, 1)
+  }
+
+  func testVerifyOTP_fetchChallengeFails_throwsInvalidClientAttestation() async {
+    attestationServiceRepository.fetchChallengeThrowableError = TestingError.error
+
+    await assertThrowsOTPError(
+      expectedError: .invalidClientAttestation,
+      action: { try await self.repository.verifyOTP(email: "user@example.admin.ch", code: "123456") })
+
+    XCTAssertEqual(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderCallsCount, 0)
   }
 
   func testVerifyOTP_generateProofOfPossessionFails_throwsInvalidClientAttestation() async {
-    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderThrowableError = TestingError.error
+    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderThrowableError = TestingError.error
 
     await assertThrowsOTPError(
       expectedError: .invalidClientAttestation,
@@ -179,11 +201,12 @@ final class OTPRequestRepositoryTests: XCTestCase {
   // MARK: Private
 
   private let otpServiceBaseUrl = URL(string: "https://otp.example.admin.ch/api")!
-  private let attestationServiceUrl = URL(string: "https://attestation.example.admin.ch/api/attestations")!
 
   private var repository: OTPRequestRepository!
   private var clientAttestationRepository: ClientAttestationRepositoryProtocolSpy!
   private var proofOfPossessionGenerator: ProofOfPossessionGeneratorProtocolSpy!
+  private var attestationServiceRepository: AttestationServiceRepositoryProtocolSpy!
+  private let mockChallenge = "mock_challenge"
   private var userSession: SessionSpy!
   private var userContext: LAContextProtocolSpy!
 
@@ -195,26 +218,31 @@ final class OTPRequestRepositoryTests: XCTestCase {
 
   private func createSuccessState() {
     clientAttestationRepository.getUsingReturnValue = ClientAttestationJWT.Mock.sample
-    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderReturnValue = ClientAttestationProofOfPossession.Mock.sample
+    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderReturnValue = ClientAttestationProofOfPossession.Mock.sample
+    attestationServiceRepository.fetchChallengeReturnValue = mockChallenge
   }
 
   private func registerMocks() {
     let clientAttestationRepository = ClientAttestationRepositoryProtocolSpy()
-    self.clientAttestationRepository = clientAttestationRepository
     let proofOfPossessionGenerator = ProofOfPossessionGeneratorProtocolSpy()
-    self.proofOfPossessionGenerator = proofOfPossessionGenerator
+    let attestationServiceRepository = AttestationServiceRepositoryProtocolSpy()
     let userSession = SessionSpy()
-    self.userSession = userSession
-    userContext = LAContextProtocolSpy()
+    let userContext = LAContextProtocolSpy()
+    let otpServiceBaseUrl = otpServiceBaseUrl
+
     userSession.isLoggedIn = true
     userSession.context = userContext
-    let otpServiceBaseUrl = otpServiceBaseUrl
-    let attestationServiceUrl = attestationServiceUrl
+
+    self.clientAttestationRepository = clientAttestationRepository
+    self.proofOfPossessionGenerator = proofOfPossessionGenerator
+    self.attestationServiceRepository = attestationServiceRepository
+    self.userSession = userSession
+    self.userContext = userContext
 
     Container.shared.otpServiceBaseUrl.register { otpServiceBaseUrl }
-    Container.shared.attestationServiceUrl.register { attestationServiceUrl }
     Container.shared.clientAttestationRepository.register { clientAttestationRepository }
     Container.shared.proofOfPossessionGenerator.register { proofOfPossessionGenerator }
+    Container.shared.attestationServiceRepository.register { attestationServiceRepository }
     Container.shared.userSession.register { userSession }
   }
 

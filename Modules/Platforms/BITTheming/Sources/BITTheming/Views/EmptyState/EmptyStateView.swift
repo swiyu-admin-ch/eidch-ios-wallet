@@ -1,3 +1,4 @@
+import BITCore
 import BITL10n
 import SwiftUI
 import UIKit
@@ -23,6 +24,7 @@ public struct EmptyStateView<Label: View>: View {
 
   public enum State {
     case error(error: Error?)
+    case errorEvent(_ errorEvent: AppErrorEvent)
     case errorCustom(title: String?, message: String?)
     case offline
     case empty
@@ -33,7 +35,8 @@ public struct EmptyStateView<Label: View>: View {
 
     var title: String? {
       switch self {
-      case .error:
+      case .error,
+           .errorEvent:
         L10n.emptyStateErrorTitle
       case .custom(let title, _, _, _),
            .errorCustom(let title, _),
@@ -50,6 +53,8 @@ public struct EmptyStateView<Label: View>: View {
       switch self {
       case .error(let error):
         error?.localizedDescription ?? ""
+      case .errorEvent(let errorEvent):
+        errorEvent.displayCode
       case .errorCustom(_, let message):
         message
       case .offline:
@@ -66,7 +71,8 @@ public struct EmptyStateView<Label: View>: View {
     var image: Image? {
       switch self {
       case .error,
-           .errorCustom:
+           .errorCustom,
+           .errorEvent:
         Image(systemName: "exclamationmark.triangle")
       case .offline:
         Image(systemName: "wifi.slash")
@@ -84,6 +90,7 @@ public struct EmptyStateView<Label: View>: View {
       case .empty,
            .error,
            .errorCustom,
+           .errorEvent,
            .offline:
         .gray
       case .success:

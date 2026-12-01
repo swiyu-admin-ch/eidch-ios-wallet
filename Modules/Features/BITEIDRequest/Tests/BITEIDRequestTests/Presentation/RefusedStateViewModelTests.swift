@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITEIDRequest
 @testable import BITEIDRequestShared
@@ -17,7 +17,7 @@ class RefusedStateViewModelTests: XCTestCase {
     let deleteEIDRequestCaseUseCase = DeleteEIDRequestCaseUseCaseProtocolSpy()
     self.deleteEIDRequestCaseUseCase = deleteEIDRequestCaseUseCase
 
-    Container.shared.deleteEIDRequestCaseUseCase.register { @MainActor in deleteEIDRequestCaseUseCase }
+    Container.shared.deleteEIDRequestCaseUseCase.register { deleteEIDRequestCaseUseCase }
   }
 
   override func tearDown() async throws {

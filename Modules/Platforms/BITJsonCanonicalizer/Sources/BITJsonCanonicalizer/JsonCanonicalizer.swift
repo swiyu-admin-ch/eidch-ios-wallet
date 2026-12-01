@@ -1,21 +1,47 @@
+import BITCore
 import Foundation
 import Spyable
 
 // MARK: - JsonCanonicalizerError
 
-public enum JsonCanonicalizerError: Error {
+public enum JsonCanonicalizerError: AppError {
   case invalidJsonInput(Error)
-  case cannotConvertJsonStringToData
-  case cannotConvertDataToString
   case infiniteNumberNotPermitted
   case unsupportedType
+
+  // MARK: Public
+
+  public var code: String {
+    switch self {
+    case .unsupportedType: "JC000"
+    case .invalidJsonInput: "JC400"
+    case .infiniteNumberNotPermitted: "JC401"
+    }
+  }
+
+  public var failureReason: String? {
+    switch self {
+    case .unsupportedType: "JSON canonicalizer encountered an unsupported type"
+    case .invalidJsonInput(let error): "JSON canonicalizer received ivalid JSON: \(error.localizedDescription)"
+    case .infiniteNumberNotPermitted: "JSON canonicalizer encountered an infinite number"
+    }
+  }
+
+  public static func == (lhs: JsonCanonicalizerError, rhs: JsonCanonicalizerError) -> Bool {
+    switch (lhs, rhs) {
+    case (.unsupportedType, .unsupportedType): true
+    case (.invalidJsonInput, .invalidJsonInput): true
+    case (.infiniteNumberNotPermitted, .infiniteNumberNotPermitted): true
+    default: false
+    }
+  }
 }
 
 // MARK: - JsonCanonicalizerProtocol
 
 /// Protocol for JSON canonicalization according to RFC-8785
 /// https://www.rfc-editor.org/rfc/rfc8785.html
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol JsonCanonicalizerProtocol: Sendable {
   func canonicalize(data: Data) throws -> Data
   func canonicalize(jsonString: String) throws -> Data
@@ -24,18 +50,13 @@ public protocol JsonCanonicalizerProtocol: Sendable {
 
 extension JsonCanonicalizerProtocol {
   public func canonicalize(jsonString: String) throws -> Data {
-    guard let data = jsonString.data(using: .utf8) else {
-      throw JsonCanonicalizerError.cannotConvertJsonStringToData
-    }
+    let data = Data(jsonString.utf8)
     return try canonicalize(data: data)
   }
 
   public func canonicalizeToString(_ jsonString: String) throws -> String {
     let data = try canonicalize(jsonString: jsonString)
-    guard let result = String(data: data, encoding: .utf8) else {
-      throw JsonCanonicalizerError.cannotConvertDataToString
-    }
-    return result
+    return String(decoding: data, as: UTF8.self)
   }
 }
 
@@ -61,11 +82,7 @@ public struct JsonCanonicalizer: JsonCanonicalizerProtocol {
     }
 
     let canonicalJsonString = try canonicalizeValue(jsonObject)
-
-    guard let resultData = canonicalJsonString.data(using: .utf8) else {
-      throw JsonCanonicalizerError.cannotConvertJsonStringToData
-    }
-    return resultData
+    return Data(canonicalJsonString.utf8)
   }
 
   // MARK: Internal

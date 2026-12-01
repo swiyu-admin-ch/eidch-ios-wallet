@@ -20,13 +20,13 @@ final class JWEEncrypterTests: XCTestCase {
     let jweString = try encrypter.encrypt(
       data: data,
       publicKey: publicKeyMock,
-      encryptionAlgorithm: .A128GCM,
+      encryptionAlgorithm: .A256GCM,
       compressionAlgorithm: .deflate)
 
     let jwe = try JSONWebEncryption(from: jweString)
 
     XCTAssertEqual(jwe.header.protected.algorithm?.rawValue, KeyManagementAlgorithm.ECDH_ES.rawValue)
-    XCTAssertEqual(jwe.header.protected.encryptionAlgorithm, .aesEncryptionGCM128)
+    XCTAssertEqual(jwe.header.protected.encryptionAlgorithm, .aesEncryptionGCM256)
     XCTAssertEqual(jwe.header.protected.keyId, publicKeyMock.kid)
     XCTAssertEqual(jwe.header.protected.compressionAlgorithm, .deflate)
     XCTAssertFalse(jwe.description.isEmpty)
@@ -37,7 +37,7 @@ final class JWEEncrypterTests: XCTestCase {
     XCTAssertThrowsError(try encrypter.encrypt(
       data: data,
       publicKey: invalidPublicKeyMock,
-      encryptionAlgorithm: .A128GCM,
+      encryptionAlgorithm: .A256GCM,
       compressionAlgorithm: nil))
     { error in
       XCTAssertEqual(error as? JSONWebKeyEncryptionAlgorithm.KeyManagementAlgorithmError, .notFound)

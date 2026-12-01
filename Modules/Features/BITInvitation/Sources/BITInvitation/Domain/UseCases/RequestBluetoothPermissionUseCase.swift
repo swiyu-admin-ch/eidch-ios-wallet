@@ -4,7 +4,7 @@ import Spyable
 
 // MARK: - RequestBluetoothPermissionUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol RequestBluetoothPermissionUseCaseProtocol {
   func callAsFunction() -> AsyncStream<BluetoothPermissionStatus>
 }

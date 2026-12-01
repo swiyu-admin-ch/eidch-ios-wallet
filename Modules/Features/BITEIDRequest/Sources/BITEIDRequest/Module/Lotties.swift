@@ -15,7 +15,6 @@ enum Lotties {
   static let scanDocBack = LottieView(animationFile: "scan-doc-back-light", darkModeFile: "scan-doc-back-dark", in: BundleToken.bundle)
   static let scanDocFront = LottieView(animationFile: "scan-doc-front-light", darkModeFile: "scan-doc-front-dark", in: BundleToken.bundle)
   static let scanDocPass1 = LottieView(animationFile: "scan-doc-pass-1-light", darkModeFile: "scan-doc-pass-1-dark", in: BundleToken.bundle)
-  static let scanDocPass2 = LottieView(animationFile: "scan-doc-pass-2-light", darkModeFile: "scan-doc-pass-2-dark", in: BundleToken.bundle)
 }
 
 // MARK: - BundleToken

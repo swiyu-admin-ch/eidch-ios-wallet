@@ -1,6 +1,6 @@
 // swiftlint: disable implicitly_unwrapped_optional force_unwrapping
 import BITNetworking
-import Factory
+import FactoryKit
 import Moya
 import XCTest
 @testable import BITActivity
@@ -34,13 +34,13 @@ final class SubmitPresentationUseCaseTests: XCTestCase {
     repositorySpy.submitAuthorizationResponseToEncryptionReturnValue = redirect
 
     try await useCase.execute(context: context).collectAndAssertEquals([.success(redirect)])
-    XCTAssertEqual(repositorySpy.submitAuthorizationResponseToEncryptionReceivedArguments?.url, context.requestObject.responseUri)
+    XCTAssertEqual(repositorySpy.submitAuthorizationResponseToEncryptionReceivedArguments?.url, context.authorizationRequest.responseUri)
     XCTAssertEqual(repositorySpy.submitAuthorizationResponseToEncryptionReceivedArguments?.authorizationResponse, authorizationResponseMock)
     XCTAssertEqual(repositorySpy.submitAuthorizationResponseToEncryptionReceivedArguments?.encryption, encryptionMock)
 
-    XCTAssertEqual(authorizationResponseBodyGeneratorSpy.callAsFunctionForRequestObjectWithOriginReceivedArguments?.compatibleCredential, mockCompatibleCredential)
-    XCTAssertEqual(authorizationResponseBodyGeneratorSpy.callAsFunctionForRequestObjectWithOriginReceivedArguments?.requestObject, context.requestObject)
-    XCTAssertEqual(authorizationResponseEncryptionGeneratorSpy.callAsFunctionForReceivedClientMetadata, context.requestObject.clientMetadata)
+    XCTAssertEqual(authorizationResponseBodyGeneratorSpy.callAsFunctionForAuthorizationRequestWithOriginReceivedArguments?.compatibleCredential, mockCompatibleCredential)
+    XCTAssertEqual(authorizationResponseBodyGeneratorSpy.callAsFunctionForAuthorizationRequestWithOriginReceivedArguments?.authorizationRequest, context.authorizationRequest)
+    XCTAssertEqual(authorizationResponseEncryptionGeneratorSpy.callAsFunctionForReceivedClientMetadata, context.authorizationRequest.clientMetadata)
     XCTAssertEqual(activityServiceSpy.createCredentialIdCallsCount, 1)
     XCTAssertEqual(activityServiceSpy.createCredentialIdReceivedArguments?.activity.type, .presentationAccepted)
     XCTAssertEqual(activityServiceSpy.createCredentialIdReceivedArguments?.credentialId, mockCompatibleCredential.id)
@@ -48,12 +48,12 @@ final class SubmitPresentationUseCaseTests: XCTestCase {
   }
 
   @MainActor
-  func testSubmitPresentation_generatorThrowsInvalidPayload_ThrowsAuthorizationRequestError() async throws {
+  func testSubmitPresentation_generatorThrows_ThrowsError() async throws {
     prepareSuccess()
-    authorizationResponseBodyGeneratorSpy.callAsFunctionForRequestObjectWithOriginThrowableError = RequestObjectError.invalidPayload()
+    authorizationResponseBodyGeneratorSpy.callAsFunctionForAuthorizationRequestWithOriginThrowableError = TestingError.error
 
     await XCTAssertThrowsErrorAsync(try await useCase.execute(context: context).collect()) { error in
-      XCTAssertEqual(error as? SubmitPresentationUseCaseError, .invalidAuthorizationRequest)
+      XCTAssertEqual(error as? TestingError, .error)
       XCTAssertFalse(repositorySpy.submitAuthorizationResponseToEncryptionCalled)
     }
   }
@@ -72,11 +72,11 @@ final class SubmitPresentationUseCaseTests: XCTestCase {
   @MainActor
   func testSubmitPresentation_AuthorizationResponseBodyGeneratorThrows_ThrowsException() async throws {
     prepareSuccess()
-    authorizationResponseBodyGeneratorSpy.callAsFunctionForRequestObjectWithOriginThrowableError = TestingError.error
+    authorizationResponseBodyGeneratorSpy.callAsFunctionForAuthorizationRequestWithOriginThrowableError = TestingError.error
 
     await XCTAssertThrowsErrorAsync(try await useCase.execute(context: context).collect()) { error in
       XCTAssertEqual(error as? TestingError, .error)
-      XCTAssertTrue(authorizationResponseBodyGeneratorSpy.callAsFunctionForRequestObjectWithOriginCalled)
+      XCTAssertTrue(authorizationResponseBodyGeneratorSpy.callAsFunctionForAuthorizationRequestWithOriginCalled)
     }
   }
 
@@ -167,8 +167,8 @@ final class SubmitPresentationUseCaseTests: XCTestCase {
   func testSubmitPresentation_Proximity_UsesProximityRepository() async throws {
     prepareSuccess(mockProximityRepository: true)
 
-    let proximityContext = PresentationRequestContext(
-      requestObjectJWS: contextProximity.requestObjectJWS,
+    let proximityContext = AuthorizationRequestContext(
+      authorizationRequestJWS: contextProximity.authorizationRequestJWS,
       compatibleCredentials: contextProximity.compatibleCredentials,
       transport: .proximity)
     proximityContext.selectedCredential = context.selectedCredential
@@ -186,8 +186,8 @@ final class SubmitPresentationUseCaseTests: XCTestCase {
 
     proximityRepository.submitAuthorizationResponseReturnValue = .fail(TestingError.error)
 
-    let proximityContext = PresentationRequestContext(
-      requestObjectJWS: contextProximity.requestObjectJWS,
+    let proximityContext = AuthorizationRequestContext(
+      authorizationRequestJWS: contextProximity.authorizationRequestJWS,
       compatibleCredentials: contextProximity.compatibleCredentials,
       transport: .proximity)
     proximityContext.selectedCredential = context.selectedCredential
@@ -202,14 +202,14 @@ final class SubmitPresentationUseCaseTests: XCTestCase {
 
   // MARK: Private
 
-  private let context = PresentationRequestContext.Mock.vcSdJwtSample
+  private let context = AuthorizationRequestContext.Mock.vcSdJwtSample
   private let authorizationResponseMock = AuthorizationResponse(vpToken: ["id": ["token"]])
   private let encryptionMock = AuthorizationResponseEncryption(jwk: .Mock.validSample, algorithm: .A256GCM)
-  private let contextProximity = PresentationRequestContext.Mock.vcSdJwtSampleProximity
+  private let contextProximity = AuthorizationRequestContext.Mock.vcSdJwtSampleProximity
 
   private var mockCompatibleCredential: CompatibleCredential!
   private var useCase: SubmitPresentationUseCase!
-  private var repositorySpy: PresentationRequestRepositoryProtocolSpy!
+  private var repositorySpy: OpenID4VPRepositoryProtocolSpy!
   private var authorizationResponseBodyGeneratorSpy: AuthorizationResponseBodyGeneratorProtocolSpy!
   private var authorizationResponseEncryptionGeneratorSpy: AuthorizationResponseEncryptionGeneratorProtocolSpy!
   private var activityServiceSpy: ActivityServiceProtocolSpy!
@@ -217,7 +217,7 @@ final class SubmitPresentationUseCaseTests: XCTestCase {
   private var rotateNextPresentableBundleItemUseCaseProtocolSpy: RotateNextPresentableBundleItemUseCaseProtocolSpy!
 
   private func setupMocks() {
-    let repositorySpy = PresentationRequestRepositoryProtocolSpy()
+    let repositorySpy = OpenID4VPRepositoryProtocolSpy()
     self.repositorySpy = repositorySpy
     let authorizationResponseBodyGeneratorSpy = AuthorizationResponseBodyGeneratorProtocolSpy()
     self.authorizationResponseBodyGeneratorSpy = authorizationResponseBodyGeneratorSpy
@@ -230,19 +230,19 @@ final class SubmitPresentationUseCaseTests: XCTestCase {
     let rotateNextPresentableBundleItemUseCaseProtocolSpy = RotateNextPresentableBundleItemUseCaseProtocolSpy()
     self.rotateNextPresentableBundleItemUseCaseProtocolSpy = rotateNextPresentableBundleItemUseCaseProtocolSpy
 
-    Container.shared.presentationRequestRepository.register { @MainActor in repositorySpy }
-    Container.shared.authorizationResponseBodyGenerator.register { @MainActor in authorizationResponseBodyGeneratorSpy }
-    Container.shared.authorizationResponseEncryptionGenerator.register { @MainActor in authorizationResponseEncryptionGeneratorSpy }
-    Container.shared.activityService.register { @MainActor in activityServiceSpy }
-    Container.shared.proximityPresentationRepository.register { @MainActor in proximityRepository }
-    Container.shared.rotateNextPresentableBundleItemUseCase.register { @MainActor in rotateNextPresentableBundleItemUseCaseProtocolSpy }
+    Container.shared.openID4VPRepository.register { repositorySpy }
+    Container.shared.authorizationResponseBodyGenerator.register { authorizationResponseBodyGeneratorSpy }
+    Container.shared.authorizationResponseEncryptionGenerator.register { authorizationResponseEncryptionGeneratorSpy }
+    Container.shared.activityService.register { activityServiceSpy }
+    Container.shared.proximityPresentationRepository.register { proximityRepository }
+    Container.shared.rotateNextPresentableBundleItemUseCase.register { rotateNextPresentableBundleItemUseCaseProtocolSpy }
 
     mockCompatibleCredential = .Mock.BIT
   }
 
   private func prepareSuccess(mockProximityRepository: Bool = false) {
     context.selectedCredential = mockCompatibleCredential
-    authorizationResponseBodyGeneratorSpy.callAsFunctionForRequestObjectWithOriginReturnValue = authorizationResponseMock
+    authorizationResponseBodyGeneratorSpy.callAsFunctionForAuthorizationRequestWithOriginReturnValue = authorizationResponseMock
     if mockProximityRepository {
       proximityRepository.submitAuthorizationResponseReturnValue = .just(.success)
     }

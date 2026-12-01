@@ -1,6 +1,6 @@
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import NavigatorUI
 import SwiftUI
 
@@ -34,7 +34,7 @@ struct InvitationContainerView: View {
 
   @Orientation private var orientation
   @Injected(\.isProximityEnabled) private var isProximityEnabled: Bool
-  @Injected(\.accessibilityFeedback) private var accessibilityFeedback: CameraAccessibilityFeedbackProtocol
+  @Injected(\.accessibilityFeedback) private var accessibilityFeedback: InvitationAccessibilityFeedbackProtocol
 
   @ToolbarContentBuilder
   private var toolbarContent: some ToolbarContent {

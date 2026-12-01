@@ -1,13 +1,13 @@
 import BITDataStore
 import BITL10n
 import BITLocalAuthentication
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - LoginBiometricUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol LoginBiometricUseCaseProtocol: Sendable {
   func callAsFunction() async throws
 }

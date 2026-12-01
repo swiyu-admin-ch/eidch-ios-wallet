@@ -1,28 +1,30 @@
 import BITAppAuth
 import BITAVWrapper
-import BITLocalAuthentication
-import BITNavigation
-import BITTheming
-import Factory
+import BITCore
+import FactoryKit
 import Foundation
 import NavigatorUI
-import SwiftUI
+import Observation
 
 // MARK: - SetupViewModel
 
 @Observable
-
 @MainActor
-class SetupViewModel {
+class SetupViewModel: ViewModel {
 
   // MARK: Internal
 
+  override var errorPrefix: String {
+    "STP"
+  }
+
   var destination: EIDRequestDestinations?
 
-  @MainActor
   func fetchAttestations() async {
     guard let context = userSession.context else {
-      return destination = .setupSDKError(error: ErrorWrapper(UserSessionError.notLoggedIn), Callback<Void> { self.handleCallback() })
+      return destination = .error(.retry(log(UserSessionError.notLoggedIn), { navigator in
+        navigator.pop()
+      }))
     }
 
     let startTime = Date()
@@ -46,7 +48,6 @@ class SetupViewModel {
     }
   }
 
-  @MainActor
   func cancelInitialization(_ navigator: Navigator) {
     avBeam.shutdown()
     navigator.dismiss()
@@ -85,30 +86,23 @@ class SetupViewModel {
     try? await Task.sleep(nanoseconds: nanoseconds)
   }
 
-  @MainActor
   private func handleError(_ error: Error, startTime: Date) async {
     await applyMinimumDelay(startTime: startTime)
 
+    let errorEvent = log(error)
+
     switch error {
-    case SIDRepository.Error.invalidClientAttestation:
-      return destination = .error(.Setup.clientAttestation)
-    case SIDRepository.Error.invalidKeyAttestation:
-      return destination = .error(.Setup.keyAttestation)
+    case ValidateDeviceSecurityRequirementsUseCaseError.invalidClientAttestation:
+      return destination = .error(.clientAttestation(errorEvent))
+    case ValidateDeviceSecurityRequirementsUseCaseError.invalidKeyAttestation:
+      return destination = .error(.keyAttestation(errorEvent))
     case ValidateDeviceSecurityRequirementsUseCaseError.attestationServiceDeactivated,
          ValidateDeviceSecurityRequirementsUseCaseError.attestationTimeout:
-      return destination = .error(.Setup.attestationServiceError)
+      return destination = .error(.attestationService(errorEvent))
     default:
-      return destination = .error(.retry(error) { [weak self] navigator in
-        guard let self else { return }
+      return destination = .error(.retry(errorEvent, { navigator in
         navigator.pop()
-        handleCallback()
-      })
-    }
-  }
-
-  private func handleCallback() {
-    Task {
-      await fetchAttestations()
+      }))
     }
   }
 }

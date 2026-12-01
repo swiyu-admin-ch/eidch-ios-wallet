@@ -75,9 +75,30 @@ final class OpenIDEndpointTests: XCTestCase {
   func testAccessToken() {
     let code = "12345678-9ABC-ABCD-ABCD-ABCDEFGHIJKLMN"
 
-    let endpoint = URL(target: OpenIDEndpoint.accessToken(fromTokenUrl: urlMock, preAuthorizedCode: code, dpopProof: nil))
+    let endpoint = URL(target: OpenIDEndpoint.accessToken(fromTokenUrl: urlMock, preAuthorizedCode: code, transactionCode: nil, dpopProof: nil))
 
     XCTAssertEqual(urlMock, endpoint)
+  }
+
+  func testAccessTokenParameters_withoutTransactionCode() throws {
+    let endpoint = OpenIDEndpoint.accessToken(fromTokenUrl: urlMock, preAuthorizedCode: "code", transactionCode: nil, dpopProof: nil)
+
+    let parameters = try XCTUnwrap(requestParameters(of: endpoint))
+
+    XCTAssertEqual(parameters.count, 2)
+    XCTAssertEqual(parameters["grant_type"] as? String, "urn:ietf:params:oauth:grant-type:pre-authorized_code")
+    XCTAssertEqual(parameters["pre-authorized_code"] as? String, "code")
+  }
+
+  func testAccessTokenParameters_withTransactionCode() throws {
+    let endpoint = OpenIDEndpoint.accessToken(fromTokenUrl: urlMock, preAuthorizedCode: "code", transactionCode: "493536", dpopProof: nil)
+
+    let parameters = try XCTUnwrap(requestParameters(of: endpoint))
+
+    XCTAssertEqual(parameters.count, 3)
+    XCTAssertEqual(parameters["grant_type"] as? String, "urn:ietf:params:oauth:grant-type:pre-authorized_code")
+    XCTAssertEqual(parameters["pre-authorized_code"] as? String, "code")
+    XCTAssertEqual(parameters["tx_code"] as? String, "493536")
   }
 
   func testRefreshAccessToken() {
@@ -161,7 +182,7 @@ final class OpenIDEndpointTests: XCTestCase {
   }
 
   func testAccessTokenHeaders() {
-    let endpoint = OpenIDEndpoint.accessToken(fromTokenUrl: urlMock, preAuthorizedCode: "code", dpopProof: "proof")
+    let endpoint = OpenIDEndpoint.accessToken(fromTokenUrl: urlMock, preAuthorizedCode: "code", transactionCode: nil, dpopProof: "proof")
 
     XCTAssertEqual(endpoint.headers?["SWIYU-API-Version"], "2")
     XCTAssertEqual(endpoint.headers?["DPoP"], "proof")
@@ -179,4 +200,9 @@ final class OpenIDEndpointTests: XCTestCase {
   private static let baseURLMock = "https://example.com"
 
   private let urlMock = URL(string: baseURLMock)!
+
+  private func requestParameters(of endpoint: OpenIDEndpoint) -> [String: Any]? {
+    guard case .requestParameters(let parameters, _) = endpoint.task else { return nil }
+    return parameters
+  }
 }

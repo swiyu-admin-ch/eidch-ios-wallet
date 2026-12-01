@@ -45,8 +45,6 @@ public struct ButtonCell: View {
             .foregroundColor(role.foregroundColor)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, .x4)
-        .frame(minHeight: 58)
         if hasDivider {
           Divider()
             .padding(.leading, iconSize + .x7)

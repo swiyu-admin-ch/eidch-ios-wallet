@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITActivity
 @testable import BITAnyCredentialFormat
@@ -35,7 +35,7 @@ final class RefreshDeferredCredentialUseCaseTests: XCTestCase {
     let validateCallsCount = await jwsSignatureValidatorMock.validateCallsCount
     XCTAssertEqual(validateCallsCount, 1)
     XCTAssertEqual(fetchVcMetadataUseCase.executeAnyCredentialCallsCount, 1)
-    XCTAssertEqual(credentialGenerator.generateForRawOcaBundleMetadataWrapperAuthenticationCallsCount, 1)
+    XCTAssertEqual(credentialGenerator.generateForRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationCallsCount, 1)
     XCTAssertEqual(actorIdentityValidator.validateIssuerDidMetadataJwsCallsCount, 1)
     XCTAssertEqual(credentialRepository.createVerifiableCredentialCallsCount, 1)
     XCTAssertEqual(credentialRepository.deleteDeleteKeyPairsCallsCount, 1)
@@ -51,13 +51,14 @@ final class RefreshDeferredCredentialUseCaseTests: XCTestCase {
 
     XCTAssertEqual(fetchVcMetadataUseCase.executeAnyCredentialReceivedAnyCredential?.raw, anyCredential.raw)
 
-    XCTAssertEqual(credentialGenerator.generateForRawOcaBundleMetadataWrapperAuthenticationReceivedArguments?.credentialsWithKeyBinding.first?.credential.raw, anyCredential.raw)
-    XCTAssertEqual(credentialGenerator.generateForRawOcaBundleMetadataWrapperAuthenticationReceivedArguments?.credentialsWithKeyBinding.first?.keyBinding, keyBindingMock)
-    XCTAssertNotNil(credentialGenerator.generateForRawOcaBundleMetadataWrapperAuthenticationReceivedArguments?.rawOcaBundle)
-    XCTAssertEqual(credentialGenerator.generateForRawOcaBundleMetadataWrapperAuthenticationReceivedArguments?.metadataWrapper.metadataJws, metadataJwsMock)
-    XCTAssertEqual(credentialGenerator.generateForRawOcaBundleMetadataWrapperAuthenticationReceivedArguments?.metadataWrapper.credentialConfigurationId, mockDeferredCredential.selectedConfigurationId)
+    XCTAssertEqual(credentialGenerator.generateForRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationReceivedArguments?.credentialsWithKeyBinding.first?.credential.raw, anyCredential.raw)
+    XCTAssertEqual(credentialGenerator.generateForRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationReceivedArguments?.credentialsWithKeyBinding.first?.keyBinding, keyBindingMock)
+    XCTAssertEqual(credentialGenerator.generateForRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationReceivedArguments?.rawOcaBundle, rawOcaBundleMock)
+    XCTAssertEqual(credentialGenerator.generateForRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationReceivedArguments?.rawVcSchema, rawVcSchemaMock)
+    XCTAssertEqual(credentialGenerator.generateForRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationReceivedArguments?.metadataWrapper.metadataJws, metadataJwsMock)
+    XCTAssertEqual(credentialGenerator.generateForRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationReceivedArguments?.metadataWrapper.credentialConfigurationId, mockDeferredCredential.selectedConfigurationId)
     XCTAssertEqual(
-      credentialGenerator.generateForRawOcaBundleMetadataWrapperAuthenticationReceivedArguments?.authentication,
+      credentialGenerator.generateForRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationReceivedArguments?.authentication,
       mockDeferredCredential.authentication)
 
     XCTAssertEqual(actorIdentityValidator.validateIssuerDidMetadataJwsReceivedArguments?.issuerDid, anyCredential.issuer)
@@ -77,7 +78,7 @@ final class RefreshDeferredCredentialUseCaseTests: XCTestCase {
       tokenType: refreshedAccessToken.tokenType,
       refreshToken: refreshedAccessToken.refreshToken,
       dpopBinding: mockDeferredCredential.authentication.dpopBinding)
-    credentialGenerator.generateDeferredKeyBindingsRawOcaBundleMetadataWrapperAuthenticationReturnValue = DeferredCredential(
+    credentialGenerator.generateDeferredKeyBindingsRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationReturnValue = DeferredCredential(
       id: mockDeferredCredential.id,
       transactionId: mockDeferredCredential.transactionId,
       createdAt: mockDeferredCredential.createdAt,
@@ -108,7 +109,9 @@ final class RefreshDeferredCredentialUseCaseTests: XCTestCase {
 
     XCTAssertEqual(fetchDeferredCredentialService.callAsFunctionForCallsCount, 1)
     XCTAssertEqual(fetchVcMetadataUseCase.executeMetadataCallsCount, 1)
-    XCTAssertEqual(credentialGenerator.generateDeferredKeyBindingsRawOcaBundleMetadataWrapperAuthenticationCallsCount, 1)
+    XCTAssertEqual(credentialGenerator.generateDeferredKeyBindingsRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationCallsCount, 1)
+    XCTAssertEqual(credentialGenerator.generateDeferredKeyBindingsRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationReceivedArguments?.rawOcaBundle, rawOcaBundleMock)
+    XCTAssertEqual(credentialGenerator.generateDeferredKeyBindingsRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationReceivedArguments?.rawVcSchema, rawVcSchemaMock)
     XCTAssertEqual(credentialRepository.updateDeferredCredentialCallsCount, 1)
     XCTAssertEqual(credentialRepository.updateDeferredCredentialReceivedDeferredCredential?.pollingInterval, 1000)
     XCTAssertEqual(credentialRepository.updateDeferredCredentialReceivedDeferredCredential?.id, mockDeferredCredential.id)
@@ -145,7 +148,7 @@ final class RefreshDeferredCredentialUseCaseTests: XCTestCase {
   }
 
   func testExecute_batchCredential_mapsAndGeneratesCredential_success() async throws {
-    let secondCredential: AnyCredential = VcSdJWS.Mock.noKeyBinding
+    let secondCredential = VcSdJWS.Mock.noKeyBinding
     let secondKeyBinding = KeyBinding(id: UUID(), algorithm: "ES256", bindingType: .software)
     var deferredCredential = mockDeferredCredential
     deferredCredential.keyBindings = [keyBindingMock, secondKeyBinding]
@@ -164,16 +167,67 @@ final class RefreshDeferredCredentialUseCaseTests: XCTestCase {
     XCTAssertEqual(mapCredentialsToKeyBindingsUseCase.callAsFunctionCredentialsKeyBindingsReceivedArguments?.credentials.count, 2)
     XCTAssertEqual(mapCredentialsToKeyBindingsUseCase.callAsFunctionCredentialsKeyBindingsReceivedArguments?.keyBindings.count, 2)
     let validateCallsCount = await jwsSignatureValidatorMock.validateCallsCount
-    XCTAssertEqual(validateCallsCount, 1)
+    XCTAssertEqual(validateCallsCount, 2)
+    let validatedCredentials = await jwsSignatureValidatorMock.validateReceivedInvocations
+    XCTAssertEqual(Set(validatedCredentials.map(\.rawJWS)), Set([anyCredential.rawJWS, secondCredential.rawJWS]))
     XCTAssertEqual(actorIdentityValidator.validateIssuerDidMetadataJwsCallsCount, 1)
     XCTAssertEqual(actorIdentityValidator.validateIssuerDidMetadataJwsReceivedArguments?.issuerDid, anyCredential.issuer)
-    XCTAssertEqual(credentialGenerator.generateForRawOcaBundleMetadataWrapperAuthenticationCallsCount, 1)
+    XCTAssertEqual(credentialGenerator.generateForRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationCallsCount, 1)
     XCTAssertEqual(
-      credentialGenerator.generateForRawOcaBundleMetadataWrapperAuthenticationReceivedArguments?.credentialsWithKeyBinding.count,
+      credentialGenerator.generateForRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationReceivedArguments?.credentialsWithKeyBinding.count,
       2)
     XCTAssertEqual(credentialRepository.createVerifiableCredentialCallsCount, 1)
     XCTAssertEqual(credentialRepository.deleteDeleteKeyPairsCallsCount, 1)
     XCTAssertEqual(credentialRepository.deleteDeleteKeyPairsReceivedArguments?.deleteKeyPairs, false)
+  }
+
+  func testExecute_batchCredential_signatureInvalid_updatesCredentialIssuanceFailed() async throws {
+    let secondCredential = VcSdJWS.Mock.noKeyBinding
+    let secondKeyBinding = KeyBinding(id: UUID(), algorithm: "ES256", bindingType: .software)
+    var deferredCredential = mockDeferredCredential
+    deferredCredential.keyBindings = [keyBindingMock, secondKeyBinding]
+
+    fetchDeferredCredentialService.callAsFunctionForReturnValue = (
+      metadataJwsMock,
+      .credential([anyCredential, secondCredential]))
+    mapCredentialsToKeyBindingsUseCase.callAsFunctionCredentialsKeyBindingsReturnValue = [
+      CredentialWithKeyBinding(credential: anyCredential, keyBinding: keyBindingMock),
+      CredentialWithKeyBinding(credential: secondCredential, keyBinding: secondKeyBinding),
+    ]
+    jwsSignatureValidatorMock.validateClosure = { credential in
+      if credential.rawJWS == secondCredential.rawJWS {
+        throw JWSSignatureValidatorError.invalidSignature
+      }
+    }
+
+    try await useCase.execute(for: deferredCredential)
+
+    let validateCallsCount = await jwsSignatureValidatorMock.validateCallsCount
+    XCTAssertEqual(validateCallsCount, 2)
+    XCTAssertEqual(credentialRepository.updateDeferredCredentialCallsCount, 1)
+    XCTAssertEqual(credentialRepository.updateDeferredCredentialReceivedDeferredCredential?.progressionState, .issuanceFailed)
+    XCTAssertEqual(fetchVcMetadataUseCase.executeAnyCredentialCallsCount, 0)
+  }
+
+  func testExecute_batchCredential_secondCredentialIsNotVcSdJws_updatesCredentialIssuanceFailed() async throws {
+    let secondCredential = MockAnyCredential()
+    let secondKeyBinding = KeyBinding(id: UUID(), algorithm: "ES256", bindingType: .software)
+    var deferredCredential = mockDeferredCredential
+    deferredCredential.keyBindings = [keyBindingMock, secondKeyBinding]
+
+    fetchDeferredCredentialService.callAsFunctionForReturnValue = (
+      metadataJwsMock,
+      .credential([anyCredential, secondCredential]))
+    mapCredentialsToKeyBindingsUseCase.callAsFunctionCredentialsKeyBindingsReturnValue = [
+      CredentialWithKeyBinding(credential: anyCredential, keyBinding: keyBindingMock),
+      CredentialWithKeyBinding(credential: secondCredential, keyBinding: secondKeyBinding),
+    ]
+
+    try await useCase.execute(for: deferredCredential)
+
+    XCTAssertEqual(credentialRepository.updateDeferredCredentialCallsCount, 1)
+    XCTAssertEqual(credentialRepository.updateDeferredCredentialReceivedDeferredCredential?.progressionState, .issuanceFailed)
+    XCTAssertEqual(fetchVcMetadataUseCase.executeAnyCredentialCallsCount, 0)
   }
 
   func testExecute_credentialWithoutKeyBindings_updatesCredentialIssuanceFailed() async throws {
@@ -219,8 +273,8 @@ final class RefreshDeferredCredentialUseCaseTests: XCTestCase {
     XCTAssertEqual(fetchDeferredCredentialService.callAsFunctionForCallsCount, 0)
     XCTAssertEqual(fetchVcMetadataUseCase.executeAnyCredentialCallsCount, 0)
     XCTAssertEqual(fetchVcMetadataUseCase.executeMetadataCallsCount, 0)
-    XCTAssertEqual(credentialGenerator.generateForRawOcaBundleMetadataWrapperAuthenticationCallsCount, 0)
-    XCTAssertEqual(credentialGenerator.generateDeferredKeyBindingsRawOcaBundleMetadataWrapperAuthenticationCallsCount, 0)
+    XCTAssertEqual(credentialGenerator.generateForRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationCallsCount, 0)
+    XCTAssertEqual(credentialGenerator.generateDeferredKeyBindingsRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationCallsCount, 0)
     XCTAssertEqual(credentialRepository.createVerifiableCredentialCallsCount, 0)
     XCTAssertEqual(credentialRepository.deleteDeleteKeyPairsCallsCount, 0)
   }
@@ -231,8 +285,8 @@ final class RefreshDeferredCredentialUseCaseTests: XCTestCase {
     XCTAssertEqual(fetchDeferredCredentialService.callAsFunctionForCallsCount, 0)
     XCTAssertEqual(fetchVcMetadataUseCase.executeAnyCredentialCallsCount, 0)
     XCTAssertEqual(fetchVcMetadataUseCase.executeMetadataCallsCount, 0)
-    XCTAssertEqual(credentialGenerator.generateForRawOcaBundleMetadataWrapperAuthenticationCallsCount, 0)
-    XCTAssertEqual(credentialGenerator.generateDeferredKeyBindingsRawOcaBundleMetadataWrapperAuthenticationCallsCount, 0)
+    XCTAssertEqual(credentialGenerator.generateForRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationCallsCount, 0)
+    XCTAssertEqual(credentialGenerator.generateDeferredKeyBindingsRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationCallsCount, 0)
     XCTAssertEqual(credentialRepository.createVerifiableCredentialCallsCount, 0)
     XCTAssertEqual(credentialRepository.deleteDeleteKeyPairsCallsCount, 0)
   }
@@ -249,6 +303,7 @@ final class RefreshDeferredCredentialUseCaseTests: XCTestCase {
   func testExecute_metadataWrapperCreationFails_throws() async throws {
     let invalidMetadata = try CredentialIssuerMetadata(
       credentialIssuer: Self.issuerUrl,
+      identityTrustStatement: IdentityTrustStatementJWT.Mock.validSample,
       credentialEndpoint: "https://endpoint",
       credentialConfigurationsSupported: [:],
       display: nil,
@@ -262,12 +317,12 @@ final class RefreshDeferredCredentialUseCaseTests: XCTestCase {
     do {
       try await useCase.execute(for: mockDeferredCredential)
     } catch {
-      XCTAssertEqual(error as? RefreshDeferredCredentialUseCaseError, .invalidCredentialIssuerMetadata)
+      XCTAssertEqual(error as? CredentialIssuerMetadataWrapperError, .selectedCredentialNotFound)
     }
   }
 
   func testExecute_fetchDeferredCredentialServiceThrowsInvalidCredential_throws() async throws {
-    fetchDeferredCredentialService.callAsFunctionForThrowableError = OpenIdRepositoryError.invalidCredential
+    fetchDeferredCredentialService.callAsFunctionForThrowableError = OpenID4VCIRepositoryError.invalidCredential
 
     try await useCase.execute(for: mockDeferredCredential)
 
@@ -293,7 +348,7 @@ final class RefreshDeferredCredentialUseCaseTests: XCTestCase {
   }
 
   func testExecute_protectedIssuanceValidatorThrows_issuanceFailed() async throws {
-    protectedIssuanceValidator.validateAnyCredentialMetadataWrapperThrowableError = TestingError.error
+    protectedIssuanceValidator.callAsFunctionIssuerDidVcSchemaIdMetadataWrapperThrowableError = TestingError.error
 
     try await useCase.execute(for: mockDeferredCredential)
 
@@ -336,7 +391,8 @@ final class RefreshDeferredCredentialUseCaseTests: XCTestCase {
     authentication: CredentialAuthentication(accessToken: "accessToken"))
   private let keyBindingMock = KeyBinding(id: UUID(), algorithm: "ES256", bindingType: .software)
 
-  private let rawOcaBundleMock = "rawOcaBundle".data(using: .utf8)!
+  private let rawVcSchemaMock = Data("rawVcSchema".utf8)
+  private let rawOcaBundleMock = Data("rawOcaBundle".utf8)
   private let generatedCredential: VerifiableCredential = .Mock.sample
   private let repositoryCredential: VerifiableCredential = .Mock.sampleWithoutKeyBinding
   private let anyCredential = VcSdJWS.Mock.sample
@@ -377,10 +433,10 @@ final class RefreshDeferredCredentialUseCaseTests: XCTestCase {
 
   private func createSuccessState() {
     fetchDeferredCredentialService.callAsFunctionForReturnValue = (metadataJwsMock, .credential([anyCredential]))
-    fetchVcMetadataUseCase.executeAnyCredentialReturnValue = rawOcaBundleMock
-    fetchVcMetadataUseCase.executeMetadataReturnValue = rawOcaBundleMock
-    credentialGenerator.generateForRawOcaBundleMetadataWrapperAuthenticationReturnValue = generatedCredential
-    credentialGenerator.generateDeferredKeyBindingsRawOcaBundleMetadataWrapperAuthenticationReturnValue = mockDeferredCredential
+    fetchVcMetadataUseCase.executeAnyCredentialReturnValue = (rawVcSchemaMock, rawOcaBundleMock)
+    fetchVcMetadataUseCase.executeMetadataReturnValue = (rawVcSchemaMock, rawOcaBundleMock)
+    credentialGenerator.generateForRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationReturnValue = generatedCredential
+    credentialGenerator.generateDeferredKeyBindingsRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationReturnValue = mockDeferredCredential
     mapCredentialsToKeyBindingsUseCase.callAsFunctionCredentialsKeyBindingsReturnValue = [CredentialWithKeyBinding(credential: anyCredential, keyBinding: keyBindingMock)]
     credentialRepository.createVerifiableCredentialReturnValue = repositoryCredential
     credentialRepository.updateDeferredCredentialReturnValue = updatedDeferredCredential

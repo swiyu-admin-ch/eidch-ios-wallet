@@ -1,11 +1,11 @@
 import BITCore
 import BITCredentialShared
-import Factory
+import FactoryKit
 import Spyable
 
 // MARK: - GetCredentialDisplayUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol GetCredentialDisplayUseCaseProtocol {
   func execute(for displays: [CredentialDisplay], colorScheme: String) -> CredentialDisplay?
 }

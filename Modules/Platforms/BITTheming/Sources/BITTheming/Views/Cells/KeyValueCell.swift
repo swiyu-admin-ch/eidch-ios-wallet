@@ -79,7 +79,6 @@ public struct KeyValueCustomCell<Content: View, TrailingContent: View>: View {
         .minimumScaleFactor(0.5)
         .padding(.leading, TrailingContent.self == EmptyView.self ? 0 : .x2)
     }
-    .padding(.vertical, .x2)
     .accessibilityElement(children: .combine)
   }
 

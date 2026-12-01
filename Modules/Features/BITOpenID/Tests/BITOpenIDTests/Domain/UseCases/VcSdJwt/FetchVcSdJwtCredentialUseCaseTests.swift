@@ -1,5 +1,5 @@
 import BITCrypto
-import Factory
+import FactoryKit
 import Foundation
 import XCTest
 @testable import BITJWT
@@ -105,6 +105,18 @@ final class FetchVcSdJwtCredentialUseCaseTests: XCTestCase {
     XCTAssertNil(jwsEncoderMock.receivedValue?.nonce)
     let validateReceivedJws = await jwsSignatureValidatorMock.validateReceivedJws
     XCTAssertEqual(validateReceivedJws as? VcSdJWS, vcSdJWSMock)
+  }
+
+  func testExecute_withEmptyHolderBindings_passesNilProofs() async throws {
+    let context = FetchCredentialContext.Mock.sampleWithEmptyHolderBindings
+
+    _ = try await useCase.execute(for: context)
+
+    let credentialRequest = try XCTUnwrap(repositorySpy.fetchCredentialWithCredentialRequestReceivedArguments?.credentialRequest)
+    XCTAssertNil(credentialRequest.proofs)
+
+    XCTAssertNil(jwsEncoderMock.receivedValue)
+    XCTAssertNil(jwsEncoderMock.receivedKeyPair)
   }
 
   func testExecute_withSoftwareHolderBinding_jwsEncoderArgumentsPassed() async throws {
@@ -247,14 +259,14 @@ final class FetchVcSdJwtCredentialUseCaseTests: XCTestCase {
 
   private var useCase = FetchVcSdJwtCredentialUseCase()
   private var jwsEncoderMock = JWSEncoderMock<ProofJWT>()
-  private var repositorySpy = OpenIDRepositoryProtocolSpy()
+  private var repositorySpy = OpenID4VCIRepositoryProtocolSpy()
   private var jwsSignatureValidatorMock: JWSSignatureValidatorMock<VcSdJwt>!
   private var sdJwtBatchCredentialConsistencyValidator = SdJwtBatchCredentialConsistencyValidatorProtocolSpy()
 
   private func registerMocks() {
     let jwsEncoderMock = JWSEncoderMock<ProofJWT>()
     self.jwsEncoderMock = jwsEncoderMock
-    let repositorySpy = OpenIDRepositoryProtocolSpy()
+    let repositorySpy = OpenID4VCIRepositoryProtocolSpy()
     self.repositorySpy = repositorySpy
     let jwsSignatureValidatorMock = JWSSignatureValidatorMock<VcSdJwt>()
     self.jwsSignatureValidatorMock = jwsSignatureValidatorMock
@@ -262,7 +274,7 @@ final class FetchVcSdJwtCredentialUseCaseTests: XCTestCase {
     self.sdJwtBatchCredentialConsistencyValidator = sdJwtBatchCredentialConsistencyValidator
 
     Container.shared.jwsEncoder.register { jwsEncoderMock }
-    Container.shared.openIDRepository.register { repositorySpy }
+    Container.shared.openID4VCIRepository.register { repositorySpy }
     Container.shared.jwsSignatureValidator.register { jwsSignatureValidatorMock }
     Container.shared.sdJwtBatchCredentialConsistencyValidator.register { sdJwtBatchCredentialConsistencyValidator }
   }

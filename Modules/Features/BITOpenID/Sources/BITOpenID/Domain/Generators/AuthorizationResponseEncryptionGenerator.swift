@@ -1,19 +1,28 @@
+import BITCore
 import BITCrypto
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - AuthorizationResponseEncryptionGeneratorError
 
-enum AuthorizationResponseEncryptionGeneratorError: Error {
-  case missingClientData
-  case noSuitableEncryptionKey
-  case unsupportedEncryptionValue
+enum AuthorizationResponseEncryptionGeneratorError: String, AppError {
+  case missingClientData = "AR300"
+  case noSuitableEncryptionKey = "AR400"
+  case unsupportedEncryptionValue = "AR401"
+
+  var failureReason: String? {
+    switch self {
+    case .missingClientData: "Authorization request is missing client data for encryption"
+    case .noSuitableEncryptionKey: "Authorization request has no suitable encryption key for response"
+    case .unsupportedEncryptionValue: "Authorization request defines unsupported encryption algorithm"
+    }
+  }
 }
 
 // MARK: - AuthorizationResponseEncryptionGeneratorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol AuthorizationResponseEncryptionGeneratorProtocol: Sendable {
   func callAsFunction(for clientMetadata: ClientMetadata?) throws -> AuthorizationResponseEncryption
 }

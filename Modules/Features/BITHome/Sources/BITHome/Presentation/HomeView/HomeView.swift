@@ -1,10 +1,11 @@
+import BITAppInfo
 import BITCredential
 import BITCredentialShared
 import BITEIDRequest
 import BITL10n
 import BITNavigation
 import BITTheming
-import Factory
+import FactoryKit
 import NavigatorUI
 import SwiftUI
 
@@ -103,8 +104,17 @@ extension HomeView {
 
   private var listContent: some View {
     List {
+      NoticeListView(
+        viewModel.notices,
+        onShowDetails: { notice in
+          navigator.navigate(to: HomeDestinations.external(.notice(notice)))
+        },
+        onDismiss: { notice in
+          Task { await viewModel.dismissNotice(notice) }
+        }).listRowBackground(ThemingAssets.Background.groupedRow.swiftUIColor)
+
       RequestCasesListView(viewModel.requestCases)
-        .listRowBackground(ThemingAssets.Background.groupedRow.swiftUIColor)
+        .groupedRowBackground()
 
       stateContent
     }
@@ -119,12 +129,12 @@ extension HomeView {
   private var stateContent: some View {
     switch viewModel.state {
     case .results:
-      HomeCredentialsList(viewModel.credentials, onSelect: openCredential)
+      HomeCredentialsList(viewModel.credentials) { openCredential($0) }
         .foregroundStyle(ThemingAssets.Label.primary.swiftUIColor, ThemingAssets.Label.primary.swiftUIColor)
-        .listRowBackground(ThemingAssets.Background.groupedRow.swiftUIColor)
+        .groupedRowBackground()
         .accessibilitySortPriority(AccessibilityPriority.x3.rawValue)
-    case .error(let error):
-      HomeErrorStateView(error, onRetry: viewModel.refresh)
+    case .error(let errorEvent):
+      HomeErrorStateView(errorEvent, onRetry: viewModel.refresh)
     case .empty:
       CredentialEmptyStateView()
         .listRowSeparator(.hidden)

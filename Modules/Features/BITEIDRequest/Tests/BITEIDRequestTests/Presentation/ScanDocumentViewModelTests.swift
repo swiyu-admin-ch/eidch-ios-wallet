@@ -1,5 +1,6 @@
+import BITCore
 import BITL10n
-import Factory
+import FactoryKit
 import NavigatorUI
 import Spyable
 import SwiftUI
@@ -33,15 +34,21 @@ class ScanDocumentViewModelTests: XCTestCase {
     self.updateEIDRequestCaseFilesUseCase = updateEIDRequestCaseFilesUseCase
     let compareScanDocumentOutputUseCase = CompareScanDocumentOutputUseCaseProtocolSpy()
     self.compareScanDocumentOutputUseCase = compareScanDocumentOutputUseCase
+    let cameraAccessibilityFeedback = CameraAccessibilityFeedbackProtocolSpy()
+    self.cameraAccessibilityFeedback = cameraAccessibilityFeedback
+    let isNFCChipAvailableUseCase = IsNFCChipAvailableUseCaseProtocolSpy()
+    self.isNFCChipAvailableUseCase = isNFCChipAvailableUseCase
     let appId = appId
 
-    Container.shared.eidRequestContext.register { @MainActor in context }
-    Container.shared.avBeam.register { @MainActor in avBeam }
-    Container.shared.avBeamAppID.register { @MainActor in appId }
-    Container.shared.updateEIDRequestCaseFilesUseCase.register { @MainActor in updateEIDRequestCaseFilesUseCase }
-    Container.shared.compareScanDocumentOutputUseCase.register { @MainActor in compareScanDocumentOutputUseCase }
-    Container.shared.updateInputFileUseCase.register { @MainActor in updateInputFileUseCase }
-    Container.shared.eidRequestFlowCoordinator.register { @MainActor in EIDRequestFlowCoordinatorProtocolSpy() }
+    Container.shared.cameraAccessibilityFeedback.register { cameraAccessibilityFeedback }
+    Container.shared.eidRequestContext.register { context }
+    Container.shared.avBeam.register { avBeam }
+    Container.shared.avBeamAppID.register { appId }
+    Container.shared.updateEIDRequestCaseFilesUseCase.register { updateEIDRequestCaseFilesUseCase }
+    Container.shared.compareScanDocumentOutputUseCase.register { compareScanDocumentOutputUseCase }
+    Container.shared.updateInputFileUseCase.register { updateInputFileUseCase }
+    Container.shared.isNFCChipAvailableUseCase.register { isNFCChipAvailableUseCase }
+    Container.shared.eidRequestFlowCoordinator.register { EIDRequestFlowCoordinatorProtocolSpy() }
 
     success()
   }
@@ -73,6 +80,12 @@ class ScanDocumentViewModelTests: XCTestCase {
 
     viewModel.scanningState = .verso
     XCTAssertEqual(viewModel.title, L10n.tkEidRequestMrzScannerVerso)
+  }
+
+  func testTitle_passport_isPassportTitle() {
+    context.identityType = .passport
+
+    XCTAssertEqual(viewModel.title, L10n.eidRequestMrzScannerPassportScreenTitle)
   }
 
   func testOverlayImage_identityCard_returnsCorrectImages() {
@@ -118,11 +131,7 @@ class ScanDocumentViewModelTests: XCTestCase {
     viewModel.checkInitializationState()
 
     XCTAssertNotNil(viewModel.destination)
-    if case .error(let dataset) = viewModel.destination {
-      XCTAssertEqual(dataset, ErrorDataset(TestingError.error))
-    } else {
-      XCTFail("Expected error destination")
-    }
+    XCTAssertEqual(viewModel.destination, .error(.retry(AppErrorEvent(from: TestingError.error), { _ in })))
   }
 
   // MARK: - Camera Tests
@@ -148,11 +157,7 @@ class ScanDocumentViewModelTests: XCTestCase {
     try? await Task.sleep(nanoseconds: 600_000_000)
 
     XCTAssertNotNil(viewModel.destination)
-    if case .error(let dataset) = viewModel.destination {
-      XCTAssertEqual(dataset, ErrorDataset(TestingError.error))
-    } else {
-      XCTFail("Expected error destination")
-    }
+    XCTAssertEqual(viewModel.destination, .error(.retry(AppErrorEvent(from: TestingError.error), { _ in })))
   }
 
   func testStartScanSecondPage() {
@@ -181,6 +186,24 @@ class ScanDocumentViewModelTests: XCTestCase {
     XCTAssertTrue(try XCTUnwrap(config?.isDocumentSideChangeNotificationExpected))
     XCTAssertTrue(try XCTUnwrap(config?.files.contains(avBeamFile)))
     XCTAssertEqual(viewModel.buttonState, .recording())
+  }
+
+  func testStartScan_passport_doesNotExpectDocumentSideChange() async throws {
+    context.identityType = .passport
+
+    await startScanAndWaitForAVBeam()
+
+    let config = try XCTUnwrap(avBeam.startScanDocumentConfigReceivedConfig)
+    XCTAssertFalse(config.isDocumentSideChangeNotificationExpected)
+  }
+
+  func testStartScan_identityCard_expectsDocumentSideChange() async throws {
+    context.identityType = .identityCard
+
+    await startScanAndWaitForAVBeam()
+
+    let config = try XCTUnwrap(avBeam.startScanDocumentConfigReceivedConfig)
+    XCTAssertTrue(config.isDocumentSideChangeNotificationExpected)
   }
 
   func testStartScan_scanningStateIsVersion_notifySecondScan() {
@@ -220,20 +243,17 @@ class ScanDocumentViewModelTests: XCTestCase {
     try? await Task.sleep(nanoseconds: 100_000_000)
 
     XCTAssertNotNil(viewModel.destination)
-    if case .error(let dataset) = viewModel.destination {
-      XCTAssertEqual(dataset, ErrorDataset(TestingError.error))
-    } else {
-      XCTFail("Expected error destination")
-    }
+    XCTAssertEqual(viewModel.destination, .error(.retry(AppErrorEvent(from: TestingError.error), { _ in })))
   }
 
   // MARK: - AVBeamMessageDelegate Tests
 
-  func testDidReceiveNotification_initialized_startsCamera() {
+  func testDidReceiveNotification_initialized_startsCamera() async {
     viewModel.didReceiveNotification(notification: .initialized)
 
-    // The startCamera method is called internally
-    // We can't directly test state change due to async nature
+    await Task.yield()
+
+    XCTAssertEqual(viewModel.state, .camera)
   }
 
   func testDidReceiveNotification_streamingStarted_startsScanning() {
@@ -280,8 +300,24 @@ class ScanDocumentViewModelTests: XCTestCase {
     await Task.yield()
 
     if case .scanDocumentSecondPageInstructions = viewModel.destination {
-      XCTAssert(true)
+      XCTAssertEqual(cameraAccessibilityFeedback.announceCameraDidStopRunningAfterProcessingFinishedCallsCount, 1)
+      XCTAssertEqual(cameraAccessibilityFeedback.announceCameraDidStopRunningAfterProcessingFinishedReceivedAfterProcessingFinished, false)
+    } else {
+      XCTFail("Expected second page instructions destination")
     }
+  }
+
+  func testDidReceiveNotification_idNeedSecondPageForMatching_navigatesAfterCameraStopIsAnnounced() async {
+    var destinationWhileAnnouncing: EIDRequestDestinations?
+    cameraAccessibilityFeedback.announceCameraDidStopRunningAfterProcessingFinishedClosure = { [viewModel] _ in
+      destinationWhileAnnouncing = viewModel?.destination
+    }
+
+    viewModel.didReceiveNotification(notification: .idNeedSecondPageForMatching)
+    await Task.yield()
+
+    XCTAssertNil(destinationWhileAnnouncing)
+    XCTAssertNotNil(viewModel.destination)
   }
 
   func testDidReceiveNotification_defaultCase_showsNotification() async {
@@ -295,7 +331,7 @@ class ScanDocumentViewModelTests: XCTestCase {
     XCTAssertEqual(viewModel.notification, testNotification)
   }
 
-  func testDidCompleteScanDocument_noAuthenticationReponse_routeToSubmitDocument() async {
+  func testDidCompleteScanDocument_noAuthenticationResponse_routeToSubmitDocument() async {
     await simulateScanProcessWithUIRotations()
 
     viewModel.didCompleteScanDocument(packageResult: .Mock.sample)
@@ -303,6 +339,8 @@ class ScanDocumentViewModelTests: XCTestCase {
     try? await Task.sleep(nanoseconds: 100_000_000)
 
     XCTAssertTrue(avBeam.stopCameraCalled)
+    XCTAssertEqual(cameraAccessibilityFeedback.announceCameraDidStopRunningAfterProcessingFinishedCallsCount, 1)
+    XCTAssertEqual(cameraAccessibilityFeedback.announceCameraDidStopRunningAfterProcessingFinishedReceivedAfterProcessingFinished, true)
     XCTAssertFalse(viewModel.isNotificationPresented)
     XCTAssertNil(viewModel.notification)
 
@@ -312,6 +350,7 @@ class ScanDocumentViewModelTests: XCTestCase {
       XCTAssertEqual(scanOutput.scanningOrientiations[.recto], .portrait)
       XCTAssertEqual(scanOutput.scanningOrientiations[.verso], .landscapeLeft)
       XCTAssertEqual(viewModel.buttonState, .success)
+      XCTAssertEqual(isNFCChipAvailableUseCase.callAsFunctionForReceivedDocumentOutput, scanOutput)
     }
   }
 
@@ -320,7 +359,7 @@ class ScanDocumentViewModelTests: XCTestCase {
     context.identityType = .identityCard
     self.context = context
 
-    Container.shared.eidRequestContext.register { @MainActor in context }
+    Container.shared.eidRequestContext.register { context }
     viewModel = ScanDocumentViewModel()
 
     viewModel.didCompleteScanDocument(packageResult: .Mock.sample)
@@ -341,7 +380,7 @@ class ScanDocumentViewModelTests: XCTestCase {
     context.identityType = .identityCard
     self.context = context
 
-    Container.shared.eidRequestContext.register { @MainActor in context }
+    Container.shared.eidRequestContext.register { context }
     viewModel = ScanDocumentViewModel()
 
     viewModel.didCompleteScanDocument(packageResult: .Mock.sample)
@@ -362,7 +401,7 @@ class ScanDocumentViewModelTests: XCTestCase {
     context.identityType = .identityCard
     self.context = context
 
-    Container.shared.eidRequestContext.register { @MainActor in context }
+    Container.shared.eidRequestContext.register { context }
     viewModel = ScanDocumentViewModel()
     compareScanDocumentOutputUseCase.callAsFunctionForWithReturnValue = false
 
@@ -378,6 +417,26 @@ class ScanDocumentViewModelTests: XCTestCase {
     }
   }
 
+  func testDidCompleteScanDocument_documentHasNoChip_routesToNoChip() async {
+    isNFCChipAvailableUseCase.callAsFunctionForReturnValue = false
+
+    viewModel.didCompleteScanDocument(packageResult: .Mock.sample)
+    try? await Task.sleep(nanoseconds: 100_000_000)
+
+    XCTAssertEqual(viewModel.destination, .noChipDocument(.identityCard))
+  }
+
+  func testDidCompleteScanDocument_isNFCChipAvailableFails_routesToError() async {
+    isNFCChipAvailableUseCase.callAsFunctionForThrowableError = TestingError.error
+
+    viewModel.didCompleteScanDocument(packageResult: .Mock.sample)
+    try? await Task.sleep(nanoseconds: 100_000_000)
+
+    guard case .error = viewModel.destination else {
+      return XCTFail("Expected error destination")
+    }
+  }
+
   // MARK: Private
 
   private var context: EIDRequestContext!
@@ -386,6 +445,8 @@ class ScanDocumentViewModelTests: XCTestCase {
   private var updateEIDRequestCaseFilesUseCase: UpdateEIDRequestCaseFilesUseCaseProtocolSpy!
   private var compareScanDocumentOutputUseCase: CompareScanDocumentOutputUseCaseProtocolSpy!
   private var updateInputFileUseCase: UpdateInputFileUseCaseProtocolSpy!
+  private var cameraAccessibilityFeedback: CameraAccessibilityFeedbackProtocolSpy!
+  private var isNFCChipAvailableUseCase: IsNFCChipAvailableUseCaseProtocolSpy!
 
   private let appId = "test-app-id"
   private let avBeamFile = AVBeamFile(type: .xml, description: "input.xml", data: "input.xml".data(using: .utf8)!)
@@ -397,6 +458,14 @@ class ScanDocumentViewModelTests: XCTestCase {
     XCTAssertEqual(viewModel.state, .loading)
     compareScanDocumentOutputUseCase.callAsFunctionForWithReturnValue = true
     updateInputFileUseCase.callAsFunctionReturnValue = avBeamFile
+    isNFCChipAvailableUseCase.callAsFunctionForReturnValue = true
+  }
+
+  private func startScanAndWaitForAVBeam() async {
+    await withCheckedContinuation { continuation in
+      avBeam.startScanDocumentConfigClosure = { _ in continuation.resume() }
+      viewModel.startScan()
+    }
   }
 
   private func simulateScanProcessWithUIRotations(

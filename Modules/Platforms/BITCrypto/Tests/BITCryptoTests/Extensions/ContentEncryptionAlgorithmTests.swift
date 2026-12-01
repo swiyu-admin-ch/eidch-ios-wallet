@@ -1,16 +1,20 @@
 import JWSETKit
-import XCTest
+import Testing
 @testable import BITCrypto
 
-class ContentEncryptionAlgorithmTests: XCTestCase {
+@Suite(.container)
+struct ContentEncryptionAlgorithmTests {
 
-  func testInit_A128GCM_success() {
-    let encryptionAlgorithm = try? JSONWebContentEncryptionAlgorithm(from: .A128GCM)
-    XCTAssertEqual(encryptionAlgorithm, .aesEncryptionGCM128)
+  @Test
+  func init_A256GCM_success() throws {
+    let encryptionAlgorithm = try JSONWebContentEncryptionAlgorithm(from: .A256GCM)
+    #expect(encryptionAlgorithm == .aesEncryptionGCM256)
   }
 
-  func testInit_A256GCM_success() {
-    let encryptionAlgorithm = try? JSONWebContentEncryptionAlgorithm(from: .A256GCM)
-    XCTAssertEqual(encryptionAlgorithm, .aesEncryptionGCM256)
+  @Test
+  func init_unknown_throws() throws {
+    #expect(throws: JSONWebContentEncryptionAlgorithmError.unknownEncryptionAlgorithm) {
+      try JSONWebContentEncryptionAlgorithm(from: .unknown)
+    }
   }
 }

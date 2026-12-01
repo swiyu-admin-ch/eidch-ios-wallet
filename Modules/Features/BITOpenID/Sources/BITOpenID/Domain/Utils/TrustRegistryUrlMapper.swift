@@ -1,20 +1,27 @@
+import BITCore
 import BITJWT
-import Factory
+import FactoryKit
 import Foundation
 import RegexBuilder
 import Spyable
 
 // MARK: - TrustRegistryUrlMapperProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol TrustRegistryUrlMapperProtocol: Sendable {
   func map(did: String) throws -> URL
 }
 
 // MARK: - TrustRegistryUrlMapperError
 
-public enum TrustRegistryUrlMapperError: Error {
-  case cannotParseTrustRegistryDomain
+public enum TrustRegistryUrlMapperError: String, AppError {
+  case cannotParseTrustRegistryDomain = "TR300"
+
+  public var failureReason: String? {
+    switch self {
+    case .cannotParseTrustRegistryDomain: "Actor DID does not map to a trust registry"
+    }
+  }
 }
 
 // MARK: - TrustRegistryUrlMapper

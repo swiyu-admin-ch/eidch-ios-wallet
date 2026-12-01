@@ -1,6 +1,6 @@
 import BITNavigation
 import BITTheming
-import Factory
+import FactoryKit
 import NavigatorUI
 import SwiftUI
 
@@ -34,14 +34,14 @@ struct DefaultEidRequestToolbar: ViewModifier {
   private func handleClose() {
     onClose?()
     coordinator.cleanup()
-    navigator.returnToHomeSafely()
+    navigator.dismiss()
   }
 }
 
 // MARK: - View Extension
 
 extension View {
-  public func defaultEidRequestToolbar(onClose: (() -> Void)? = nil) -> some View {
+  func defaultEidRequestToolbar(onClose: (() -> Void)? = nil) -> some View {
     modifier(DefaultEidRequestToolbar(onClose: onClose))
   }
 }

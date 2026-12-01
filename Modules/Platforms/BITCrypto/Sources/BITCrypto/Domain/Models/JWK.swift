@@ -1,3 +1,4 @@
+import BITCore
 import Foundation
 import JWSETKit
 import Security
@@ -35,8 +36,14 @@ public struct JWK: Codable, Equatable, Sendable {
 
   // MARK: Public
 
-  public enum JWKError: Error {
-    case invalidSecKey
+  public enum JWKError: String, AppError {
+    case invalidSecKey = "JK000"
+
+    public var failureReason: String? {
+      switch self {
+      case .invalidSecKey: "SecKey could not be converted to JWK"
+      }
+    }
   }
 
   public let crv: String

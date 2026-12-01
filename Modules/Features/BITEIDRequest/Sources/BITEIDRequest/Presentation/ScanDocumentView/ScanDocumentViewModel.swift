@@ -3,7 +3,7 @@ import BITAVWrapper
 import BITCore
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import Foundation
 import NavigatorUI
 import SwiftUI
@@ -12,11 +12,12 @@ import SwiftUI
 
 @MainActor
 @Observable
-class ScanDocumentViewModel {
+final class ScanDocumentViewModel: ViewModel, Vibrating {
 
   // MARK: Lifecycle
 
-  init() {
+  override init() {
+    super.init()
     avBeam.messageDelegate = self
     avBeam.scanDocumentDelegate = self
   }
@@ -52,9 +53,10 @@ class ScanDocumentViewModel {
   }
 
   var title: String {
-    switch scanningState {
-    case .recto: L10n.tkEidRequestMrzScannerRecto
-    case .verso: L10n.tkEidRequestMrzScannerVerso
+    switch (context.identityType, scanningState) {
+    case (.passport, _): L10n.eidRequestMrzScannerPassportScreenTitle
+    case (_, .recto): L10n.tkEidRequestMrzScannerRecto
+    case (_, .verso): L10n.tkEidRequestMrzScannerVerso
     }
   }
 
@@ -122,7 +124,11 @@ class ScanDocumentViewModel {
     }
     do {
       let inputFile = try updateInputFileUseCase()
-      let config = AVBeamScanDocumentConfig(files: [inputFile], scanFrame: scanFrame, timeout: 15, isDocumentSideChangeNotificationExpected: true)
+      let config = AVBeamScanDocumentConfig(
+        files: [inputFile],
+        scanFrame: scanFrame,
+        timeout: 15,
+        isDocumentSideChangeNotificationExpected: isDocumentSideChangeNotificationExpected)
       let avBeam = avBeam
 
       Task.detached { [weak self] in
@@ -159,12 +165,17 @@ class ScanDocumentViewModel {
   private var uiOrientation: UIDeviceOrientation?
   private var scanningOrientiations = [ScanningState: UIDeviceOrientation]()
 
-  @ObservationIgnored @Injected(\.analytics) private var analytics: AnalyticsProtocol
+  @ObservationIgnored @Injected(\.cameraAccessibilityFeedback) private var cameraAccessibilityFeedback
   @ObservationIgnored @Injected(\.scanDelay) private var scanDelay
   @ObservationIgnored @Injected(\.avBeamAppID) private var avBeamAppID
   @ObservationIgnored @Injected(\.eidRequestContext) private var context
   @ObservationIgnored @Injected(\.eidRequestFlowCoordinator) private var coordinator
   @ObservationIgnored @Injected(\.updateInputFileUseCase) private var updateInputFileUseCase: UpdateInputFileUseCaseProtocol
+  @ObservationIgnored @Injected(\.isNFCChipAvailableUseCase) private var isNFCChipAvailableUseCase: IsNFCChipAvailableUseCaseProtocol
+
+  private var isDocumentSideChangeNotificationExpected: Bool {
+    context.identityType != .passport
+  }
 
   private func reset() {
     scanningState = .recto
@@ -182,7 +193,12 @@ class ScanDocumentViewModel {
     vibrate(.success)
     try? await Task.sleep(nanoseconds: scanDelay)
     await showSuccessButtonState()
-    destination = .scanDocumentSubmit(output)
+
+    destination = if try isNFCChipAvailableUseCase(for: output) {
+      .scanDocumentSubmit(output)
+    } else {
+      .noChipDocument(output.identityType)
+    }
   }
 }
 
@@ -192,45 +208,37 @@ extension ScanDocumentViewModel: AVBeamMessageDelegate {
 
   // MARK: Internal
 
-  nonisolated func didReceiveError(error: AVBeamError) {
-    Task { @MainActor in
-      analytics.log(error)
-    }
+  func didReceiveError(error: AVBeamError) {
+    log(error)
   }
 
-  nonisolated func didReceiveNotification(notification: AVBeamNotification) {
-    nonisolated(unsafe) let notification = notification
-    Task { @MainActor [weak self] in
-      guard let self else { return }
+  func didReceiveNotification(notification: AVBeamNotification) {
+    switch notification {
+    case .initialized:
+      startCamera()
 
-      switch notification {
-      case .initialized:
-        do {
-          try avBeam.startCamera()
-          state = .camera
-        } catch {
-          handleError(error)
-        }
+    case .idDetectionDone,
+         .idDocNotMatched,
+         .idRecognitionStopped:
+      break
 
-      case .idDetectionDone,
-           .idDocNotMatched,
-           .idRecognitionStopped:
-        break
+    case .streamingStarted:
+      buttonState = .initial
 
-      case .streamingStarted:
-        buttonState = .initial
+    case .idDocMatched:
+      catchUIOrientationOnDocumentScan()
 
-      case .idDocMatched:
-        catchUIOrientationOnDocumentScan()
-
-      case .idNeedSecondPageForMatching:
-        destination = .scanDocumentSecondPageInstructions(Callback(handler: { self.startScanSecondPage() }))
+    case .idNeedSecondPageForMatching:
+      Task { [weak self] in
+        guard let self else { return }
+        await cameraAccessibilityFeedback.announceCameraDidStopRunning(afterProcessingFinished: false)
+        destination = .scanDocumentSecondPageInstructions(Callback(handler: { [weak self] in self?.startScanSecondPage() }))
         vibrate(.success)
-
-      default:
-        isNotificationPresented = true
-        self.notification = notification
       }
+
+    default:
+      isNotificationPresented = true
+      self.notification = notification
     }
   }
 
@@ -244,27 +252,28 @@ extension ScanDocumentViewModel: AVBeamMessageDelegate {
 // MARK: AVBeamScanDocumentDelegate
 
 extension ScanDocumentViewModel: AVBeamScanDocumentDelegate {
-  nonisolated func didCompleteScanDocument(packageResult: AVBeamPackageResult) {
-    nonisolated(unsafe) let packageResult = packageResult
-    Task { @MainActor in
+  func didCompleteScanDocument(packageResult: AVBeamPackageResult) {
+    guard packageResult.data.errorCode == .none else {
+      return handleError(packageResult.data.errorCode)
+    }
+
+    buttonState = .loading
+
+    try? avBeam.stopCamera()
+    isNotificationPresented = false
+    notification = nil
+
+    Task {
       do {
-        guard packageResult.data.errorCode == .none else {
-          return self.handleError(packageResult.data.errorCode)
-        }
-
-        self.buttonState = .loading
-
-        try? avBeam.stopCamera()
-        self.isNotificationPresented = false
-        self.notification = nil
+        await cameraAccessibilityFeedback.announceCameraDidStopRunning(afterProcessingFinished: true)
 
         let output = try ScanDocumentOutput(
           packageResult,
           scanningOrientiations: scanningOrientiations,
-          identityType: self.context.identityType ?? .identityCard)
+          identityType: context.identityType ?? .identityCard)
         try await handleScanDocumentOutput(output)
       } catch {
-        self.handleError(error)
+        handleError(error)
       }
     }
   }
@@ -273,25 +282,15 @@ extension ScanDocumentViewModel: AVBeamScanDocumentDelegate {
 // MARK: - Error Handling
 
 extension ScanDocumentViewModel {
-
   private func handleError(_ error: Error) {
-    analytics.log(error)
     stop()
-    destination = .error(errorDataset(for: error))
-  }
 
-  private func errorDataset(for error: Error) -> ErrorDataset {
     guard let avBeamError = error as? AVBeamError else {
-      return ErrorDataset.retry(error, retryHandler())
+      return destination = .error(.retry(log(error), retryHandler()))
     }
 
-    return .avBeamError(avBeamError, retryAction: retryHandler(), closeAction: closeHandler())
-  }
-
-  private func closeHandler() -> VoidAction {
-    { [weak self] in
-      self?.coordinator.cleanup()
-    }
+    log(avBeamError)
+    destination = .error(.avBeam(avBeamError, retryAction: retryHandler()))
   }
 
   private func retryHandler() -> NavigatorAction {
@@ -301,7 +300,3 @@ extension ScanDocumentViewModel {
     }
   }
 }
-
-// MARK: Vibrating
-
-extension ScanDocumentViewModel: Vibrating {}

@@ -1,6 +1,6 @@
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import SwiftUI
 
 // MARK: - NoDevicePinCodeView

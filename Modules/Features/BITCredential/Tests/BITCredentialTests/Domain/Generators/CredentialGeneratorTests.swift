@@ -1,4 +1,5 @@
-import Factory
+import FactoryKit
+import FactoryTesting
 import Foundation
 import Spyable
 import Testing
@@ -15,25 +16,21 @@ import Testing
 
 // MARK: - CredentialGeneratorTests
 
-@Suite(.serialized)
+@Suite(.container)
 struct CredentialGeneratorTests {
 
   // MARK: Lifecycle
 
   init() {
-    Container.shared.reset()
-
     let keyManagerSpy = KeyManagerProtocolSpy()
     let ocaBundlerSpy = OcaBundlerProtocolSpy()
     let ocaCredentialGeneratorSpy = OcaCredentialGeneratorProtocolSpy()
     let metadataCredentialGeneratorSpy = MetadataCredentialGeneratorProtocolSpy()
-    let trustInformationServiceSpy = TrustInformationServiceProtocolSpy()
 
     Container.shared.keyManager.register { keyManagerSpy }
     Container.shared.ocaBundler.register { ocaBundlerSpy }
     Container.shared.ocaCredentialGenerator.register { ocaCredentialGeneratorSpy }
     Container.shared.metadataCredentialGenerator.register { metadataCredentialGeneratorSpy }
-    Container.shared.trustInformationService.register { trustInformationServiceSpy }
 
     keyManagerSpy.getExternalRepresentationOfReturnValue = Self.keyPairRawRepresentationMock
     ocaBundlerSpy.createOcaBundleReturnValue = Self.ocaBundleMock
@@ -41,12 +38,10 @@ struct CredentialGeneratorTests {
     ocaCredentialGeneratorSpy.generateDeferredKeyBindingsOcaBundleContextReturnValue = Self.deferredCredentialMock
     metadataCredentialGeneratorSpy.generateForSelectedCredentialContextReturnValue = Self.metadataCredential
     metadataCredentialGeneratorSpy.generateDeferredKeyBindingsSelectedCredentialContextReturnValue = Self.deferredCredentialMock
-    trustInformationServiceSpy.getEntityNamesForReturnValue = nil
 
     self.ocaBundlerSpy = ocaBundlerSpy
     self.ocaCredentialGeneratorSpy = ocaCredentialGeneratorSpy
     self.metadataCredentialGeneratorSpy = metadataCredentialGeneratorSpy
-    self.trustInformationServiceSpy = trustInformationServiceSpy
     generator = CredentialGenerator()
   }
 
@@ -62,9 +57,9 @@ struct CredentialGeneratorTests {
     #expect(generateCallsCount(withOca: withOca) == 1)
   }
 
-  @Test(arguments: [true, false])
-  func generate_passesArguments(withOca: Bool) async throws {
-    _ = try await generate(withOca: withOca)
+  @Test(arguments: [true, false], [true, false])
+  func generate_passesArguments(withOca: Bool, withVcSchema: Bool) async throws {
+    _ = try await generate(withOca: withOca, withVcSchema: withVcSchema)
 
     let arguments = try #require(capturedGenerateArguments(withOca: withOca))
     #expect(arguments.credentialsWithKeyBinding.count == 1)
@@ -78,6 +73,7 @@ struct CredentialGeneratorTests {
 
     let expectedRawOcaBundle: RawOcaBundle? = withOca ? Self.rawOcaBundleMock : nil
     #expect(arguments.context.rawCredentialData.rawOcaBundle == expectedRawOcaBundle)
+    #expect(arguments.context.rawCredentialData.rawVcSchema == (withVcSchema ? Self.rawVcSchemaMock : nil))
 
     if withOca {
       #expect(ocaBundlerSpy.createOcaBundleReceivedData == Self.rawOcaBundleMock)
@@ -106,12 +102,23 @@ struct CredentialGeneratorTests {
   }
 
   @Test(arguments: [true, false])
-  func generate_noIssuerMetadata_returnsEmptyIssuerDisplays(withOca: Bool) async throws {
-    let emptyMetadata = try createMetadataWrapper(metadataLocales: [], idTSLocales: nil)
+  func generate_noIssuerMetadata_returnsEmptyIssuerIcons(withOca: Bool) async throws {
+    let emptyMetadata = try createMetadataWrapper(metadataLocales: [])
 
     _ = try await generate(withOca: withOca, metadataWrapper: emptyMetadata)
 
-    #expect(capturedGenerateArguments(withOca: withOca)?.context.issuerDisplays == [])
+    let arguments = try #require(capturedGenerateArguments(withOca: withOca))
+    #expect(arguments.context.issuerDisplays.count == 2)
+    #expect(arguments.context.issuerDisplays.allSatisfy { $0.image == nil && $0.name != nil } == true)
+  }
+
+  @Test(arguments: [true, false])
+  func generate_noIdentityTrustStatement_throwsUnverifiedActor(withOca: Bool) async throws {
+    let emptyMetadata = try createMetadataWrapper(idTSLocales: nil)
+
+    await #expect(throws: GovernanceError.unverifiedActor) {
+      _ = try await generate(withOca: withOca, metadataWrapper: emptyMetadata)
+    }
   }
 
   @Test(arguments: [true, false])
@@ -153,26 +160,7 @@ struct CredentialGeneratorTests {
   }
 
   @Test
-  func generate_withTP1_0EntityNames_generatesEntityNamesForIssuerDisplays() async throws {
-    let metadataWrapper = try createMetadataWrapper(idTSLocales: nil)
-    trustInformationServiceSpy.getEntityNamesForReturnValue = ["de-CH": "de-CH entityName", "en-US": "en-US entityName"]
-
-    _ = try await generate(withOca: false, metadataWrapper: metadataWrapper)
-
-    let issuerDisplays = try #require(capturedGenerateArguments(withOca: false)?.context.issuerDisplays)
-
-    #expect(issuerDisplays.count == 2)
-    #expect(issuerDisplays[0].locale == "de-CH")
-    #expect(issuerDisplays[0].name == "de-CH entityName")
-    #expect(issuerDisplays[0].image != nil)
-
-    #expect(issuerDisplays[1].locale == "en-US")
-    #expect(issuerDisplays[1].name == "en-US entityName")
-    #expect(issuerDisplays[1].image != nil)
-  }
-
-  @Test
-  func generate_withTP2_0EntityNames_displayImageMatchesLocaleVariations() async throws {
+  func generate_differentLocales_displayImageMatchesLocaleVariations() async throws {
     let metadataWrapper = try createMetadataWrapper(metadataLocales: ["de-CH", "en-US", "fr", "es"], idTSLocales: ["de-CH", "en", "fr-CH", "rm"])
 
     _ = try await generate(withOca: false, metadataWrapper: metadataWrapper)
@@ -201,9 +189,9 @@ struct CredentialGeneratorTests {
     #expect(generateDeferredCallsCount(withOca: withOca) == 1)
   }
 
-  @Test(arguments: [true, false])
-  func generateDeferred_passesArguments(withOca: Bool) async throws {
-    _ = try await generateDeferred(withOca: withOca)
+  @Test(arguments: [true, false], [true, false])
+  func generateDeferred_passesArguments(withOca: Bool, withVcSchema: Bool) async throws {
+    _ = try await generateDeferred(withOca: withOca, withVcSchema: withVcSchema)
 
     let arguments = try #require(capturedGenerateDeferredArguments(withOca: withOca))
     #expect(arguments.deferredCredentialContext == Self.deferredCredentialContextMock)
@@ -216,6 +204,7 @@ struct CredentialGeneratorTests {
 
     let expectedRawOcaBundle: RawOcaBundle? = withOca ? Self.rawOcaBundleMock : nil
     #expect(arguments.context.rawCredentialData.rawOcaBundle == expectedRawOcaBundle)
+    #expect(arguments.context.rawCredentialData.rawVcSchema == (withVcSchema ? Self.rawVcSchemaMock : nil))
 
     if withOca {
       #expect(ocaBundlerSpy.createOcaBundleReceivedData == Self.rawOcaBundleMock)
@@ -234,12 +223,23 @@ struct CredentialGeneratorTests {
   }
 
   @Test(arguments: [true, false])
-  func generateDeferred_noIssuerMetadata_returnsEmptyIssuerDisplays(withOca: Bool) async throws {
-    let emptyMetadata = try createMetadataWrapper(metadataLocales: [], idTSLocales: nil)
+  func generateDeferred_noIssuerMetadata_returnsEmptyIssuerIcons(withOca: Bool) async throws {
+    let emptyMetadata = try createMetadataWrapper(metadataLocales: [])
 
     _ = try await generateDeferred(withOca: withOca, metadataWrapper: emptyMetadata)
 
-    #expect(capturedGenerateDeferredArguments(withOca: withOca)?.context.issuerDisplays == [])
+    let arguments = try #require(capturedGenerateDeferredArguments(withOca: withOca))
+    #expect(arguments.context.issuerDisplays.count == 2)
+    #expect(arguments.context.issuerDisplays.allSatisfy { $0.image == nil && $0.name != nil } == true)
+  }
+
+  @Test(arguments: [true, false])
+  func generateDeferred_noIdentityTrustStatement_throwsUnverifiedActor(withOca: Bool) async throws {
+    let emptyMetadata = try createMetadataWrapper(idTSLocales: nil)
+
+    await #expect(throws: GovernanceError.unverifiedActor) {
+      _ = try await generateDeferred(withOca: withOca, metadataWrapper: emptyMetadata)
+    }
   }
 
   @Test(arguments: [true, false])
@@ -301,6 +301,7 @@ struct CredentialGeneratorTests {
   private static let authenticationMock = CredentialAuthentication(accessToken: "accessToken")
   private static let authenticationWithRefreshTokenMock = CredentialAuthentication(accessToken: "access-token", refreshToken: "refresh-token")
   private static let ocaBundleMock: OcaBundle = .Mock.simpleSample
+  private static let rawVcSchemaMock = Data("rawVcSchema".utf8)
   private static let rawOcaBundleMock: RawOcaBundle = OcaBundle.Mock.simpleSampleData
   private static let deferredCredentialContextMock: DeferredCredentialContext = .Mock.sample
   private static let deferredCredentialMock: DeferredCredential = .Mock.sample
@@ -311,11 +312,11 @@ struct CredentialGeneratorTests {
   private let ocaBundlerSpy: OcaBundlerProtocolSpy
   private let ocaCredentialGeneratorSpy: OcaCredentialGeneratorProtocolSpy
   private let metadataCredentialGeneratorSpy: MetadataCredentialGeneratorProtocolSpy
-  private let trustInformationServiceSpy: TrustInformationServiceProtocolSpy
   private let generator: CredentialGenerator
 
   private func generate(
     withOca: Bool,
+    withVcSchema: Bool = true,
     credentials: [CredentialWithKeyBinding]? = nil,
     metadataWrapper: CredentialIssuerMetadataWrapper? = nil,
     authentication: CredentialAuthentication? = nil) async throws
@@ -324,12 +325,14 @@ struct CredentialGeneratorTests {
     try await generator.generate(
       for: credentials ?? [CredentialWithKeyBinding(credential: anyCredentialMock, keyBinding: Self.softwareKeyBinding)],
       rawOcaBundle: withOca ? Self.rawOcaBundleMock : nil,
+      rawVcSchema: withVcSchema ? Self.rawVcSchemaMock : nil,
       metadataWrapper: metadataWrapper ?? Self.metadataWrapperMock,
       authentication: authentication ?? Self.authenticationMock)
   }
 
   private func generateDeferred(
     withOca: Bool,
+    withVcSchema: Bool = true,
     keyBindings: [KeyBinding]? = nil,
     metadataWrapper: CredentialIssuerMetadataWrapper? = nil,
     authentication: CredentialAuthentication? = nil) async throws
@@ -339,6 +342,7 @@ struct CredentialGeneratorTests {
       Self.deferredCredentialContextMock,
       keyBindings: keyBindings ?? [Self.softwareKeyBinding],
       rawOcaBundle: withOca ? Self.rawOcaBundleMock : nil,
+      rawVcSchema: withVcSchema ? Self.rawVcSchemaMock : nil,
       metadataWrapper: metadataWrapper ?? Self.metadataWrapperMock,
       authentication: authentication ?? Self.authenticationMock)
   }
@@ -391,7 +395,7 @@ struct CredentialGeneratorTests {
       selectedCredential: arguments.selectedCredential)
   }
 
-  private func createMetadataWrapper(metadataLocales: [String] = ["de-CH", "en-US"], idTSLocales: [String]?) throws -> CredentialIssuerMetadataWrapper {
+  private func createMetadataWrapper(metadataLocales: [String] = ["de-CH", "en-US"], idTSLocales: [String]? = ["de-CH", "en-US"]) throws -> CredentialIssuerMetadataWrapper {
     let displays = metadataLocales.map {
       let base64 = Data($0.utf8).base64EncodedString()
       return CredentialIssuerMetadata.Display(name: "issuer \($0)", locale: $0, logo: CredentialIssuerMetadata.Logo(url: URL(string: "data:image/png;base64,\(base64)")))

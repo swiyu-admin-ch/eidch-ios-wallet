@@ -1,10 +1,10 @@
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - OcaCaptureBaseDigestsValidatorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol OcaCaptureBaseDigestsValidatorProtocol: Sendable {
   func validate(_ rawOcaData: Data) -> Bool
 }

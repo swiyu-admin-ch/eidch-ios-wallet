@@ -7,10 +7,6 @@ targetTemplates:
           - $(SRCROOT)/swiyu/Resources/Assets.swift
         outputFiles:
           - "/tmp/$(TARGET_NAME)DummyOutputFileFormatGeneratedFiles.txt"
-      - path: ../../../.resources/scripts/swift_package_list.sh
-        name: Swift packages list
-        outputFiles:
-          - "/tmp/$(TARGET_NAME)DummyOutputFileSwiftPackagesList.txt"
       - path: ../../../.resources/scripts/settings_bundle.sh
         name: Settings bundle
         outputFiles:
@@ -22,6 +18,8 @@ targetTemplates:
         MARKETING_VERSION: 100.0 # avoids version enforcement for local builds
         PRODUCT_NAME: swiyu
         APP_NAME: swiyu
+        CREDENTIAL_OFFER_SCHEME: swiyu
+        PRESENTATION_SCHEME: swiyu-verify
         DYNATRACE_AUTO_START: false
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
         SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO

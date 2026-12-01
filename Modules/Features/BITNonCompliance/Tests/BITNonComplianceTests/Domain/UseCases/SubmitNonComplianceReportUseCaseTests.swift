@@ -1,55 +1,73 @@
-import Factory
+import BITActivity
+import FactoryKit
+import FactoryTesting
 import Foundation
 import Testing
 @testable import BITNonCompliance
 @testable import BITTestingCore
 
+@Suite(.container)
 struct SubmitNonComplianceReportUseCaseTests {
 
   // MARK: Lifecycle
 
   init() {
-    let nonComplianceRepository = NonComplianceRepositoryProtocolSpy()
-    nonComplianceRepository.getActivityReturnValue = activityMock
-    self.nonComplianceRepository = nonComplianceRepository
-
-    Container.shared.nonComplianceRepository.register { nonComplianceRepository }
-
+    let repository = repository
+    Container.shared.nonComplianceRepository.register { repository }
     useCase = SubmitNonComplianceReportUseCase()
   }
 
   // MARK: Internal
 
   @Test
-  func execute_success() async throws {
-    try await useCase.execute(category: .excessiveDataRequest, description: descriptionMock, email: emailMock, activityId: activityIdMock)
+  func callAsFunction_presentationActivity_submitsTheEvidenceTheSubjectCarries() async throws {
+    try await useCase(
+      type: .excessiveDataRequest,
+      description: descriptionMock,
+      context: contextMock,
+      email: emailMock,
+      subject: subjectMock)
 
-    #expect(nonComplianceRepository.createCallsCount == 1)
-    #expect(nonComplianceRepository.getActivityReceivedId == activityIdMock)
+    #expect(repository.createCallsCount == 1)
 
-    let report = try #require(nonComplianceRepository.createReceivedReport as? NonComplianceExcessiveDataReport)
-
+    let report = try #require(repository.createReceivedReport)
+    #expect(report.type == .excessiveDataRequest)
     #expect(report.description == descriptionMock)
+    #expect(report.context == contextMock)
     #expect(report.email == emailMock)
-    #expect(report.activity == activityMock)
+    #expect(report.evidence == .verifier(.Mock.default))
   }
 
   @Test
-  func execute_repositoryThrowsError_throwsError() async throws {
-    nonComplianceRepository.createThrowableError = TestingError.error
+  func callAsFunction_reportWithBlankOptionalText_carriesItThrough() async throws {
+    try await useCase(type: .other, description: "", context: "", email: "", subject: subjectMock)
+
+    let report = try #require(repository.createReceivedReport)
+    #expect(report.description == "")
+    #expect(report.context == "")
+    #expect(report.email == "")
+  }
+
+  @Test
+  func callAsFunction_submissionFails_propagatesTheError() async throws {
+    repository.createThrowableError = TestingError.error
 
     await #expect(throws: TestingError.error) {
-      try await useCase.execute(category: .excessiveDataRequest, description: descriptionMock, email: emailMock, activityId: activityIdMock)
+      try await useCase(type: .excessiveDataRequest, description: descriptionMock, context: "", email: "", subject: subjectMock)
     }
   }
 
   // MARK: Private
 
-  private var activityIdMock = UUID()
+  private let useCase: SubmitNonComplianceReportUseCase
   private let emailMock = "admin@example.com"
-  private var activityMock = NonComplianceActivity.Mock.default
+  private let contextMock = "https://some-verifier.ch"
   private let descriptionMock = String(repeating: "x", count: 20)
+  private let repository = NonComplianceRepositoryProtocolSpy()
 
-  private var useCase: SubmitNonComplianceReportUseCase
-  private var nonComplianceRepository: NonComplianceRepositoryProtocolSpy
+  private var subjectMock: NonComplianceReportSubject {
+    NonComplianceReportSubject(
+      evidence: .verifier(.Mock.default),
+      actorDisplay: NonComplianceActorDisplay(name: "Alpenblick Getränke AG", image: nil))
+  }
 }

@@ -1,5 +1,6 @@
 // swiftlint: disable force_try implicitly_unwrapped_optional
-import Factory
+import FactoryKit
+import FactoryTesting
 import Foundation
 import Spyable
 import Testing
@@ -12,12 +13,12 @@ import Testing
 @testable import BITTestingCore
 @testable import BITVault
 
+@Suite(.container)
 struct MapCredentialsToKeyBindingsUseCaseTests {
 
   // MARK: Lifecycle
 
   init() {
-    Container.shared.reset()
     let keyManagerSpy = KeyManagerProtocolSpy()
     let keyBindingGeneratorSpy = KeyBindingGeneratorProtocolSpy()
     let jwkGeneratorSpy = JWKGeneratorProtocolSpy()

@@ -1,12 +1,12 @@
 import BITCore
 import BITSdJWT
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - CreateAnyCredentialUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol CreateAnyCredentialUseCaseProtocol: Sendable {
   func execute(from payload: CredentialPayload, format: CredentialFormat) async throws -> AnyCredential
 }
@@ -32,12 +32,4 @@ struct CreateAnyCredentialUseCase: CreateAnyCredentialUseCaseProtocol {
   @Injected(\.vcSdJwsDecoder) private var vcSdJwsDecoder: VcSdJWSDecoderProtocol
   private var cacheManager = CacheManager<AnyCredential>()
 
-}
-
-// MARK: CreateAnyCredentialUseCase.CreateAnyCredentialUseCaseError
-
-extension CreateAnyCredentialUseCase {
-  enum CreateAnyCredentialUseCaseError: Error {
-    case credentialPayloadInvalid
-  }
 }

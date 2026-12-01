@@ -1,5 +1,5 @@
-import BITTheming
-import Factory
+import BITCore
+import FactoryKit
 import Testing
 @testable import BITEIDRequest
 @testable import BITTestingCore
@@ -10,10 +10,6 @@ struct WalletPairingViewModelTests {
   // MARK: Lifecycle
 
   init() {
-    let context = EIDRequestContext()
-    context.caseId = mockCaseId
-    self.context = context
-
     let pairWalletUseCase = PairWalletUseCaseProtocolSpy()
     pairWalletUseCase.executeForReturnValue = mockPairingId
     self.pairWalletUseCase = pairWalletUseCase
@@ -27,16 +23,21 @@ struct WalletPairingViewModelTests {
     let saveWalletPairingIdUseCase = SaveWalletPairingIdUseCaseProtocolSpy()
     self.saveWalletPairingIdUseCase = saveWalletPairingIdUseCase
 
-    Container.shared.eidRequestContext.register { context }
     Container.shared.pairWalletUseCase.register { pairWalletUseCase }
     Container.shared.startOnlineSessionUseCase.register { startOnlineSessionUseCase }
     Container.shared.resetRequestCasePairingUseCase.register { resetRequestCasePairingUseCase }
     Container.shared.saveWalletPairingIdUseCase.register { saveWalletPairingIdUseCase }
 
-    viewModel = WalletPairingViewModel()
+    viewModel = WalletPairingViewModel(caseId: mockCaseId)
   }
 
   // MARK: Internal
+
+  @Test
+  func initialState() {
+    #expect(viewModel.destination == nil)
+    #expect(!viewModel.isPairing)
+  }
 
   @Test
   func primaryAction_success() async {
@@ -49,26 +50,17 @@ struct WalletPairingViewModelTests {
     }
 
     #expect(startOnlineSessionUseCase.executeForCallsCount == 1)
-    #expect(startOnlineSessionUseCase.executeForReceivedCaseId == context.caseId)
+    #expect(startOnlineSessionUseCase.executeForReceivedCaseId == mockCaseId)
 
     #expect(resetRequestCasePairingUseCase.callAsFunctionForCallsCount == 1)
-    #expect(resetRequestCasePairingUseCase.callAsFunctionForReceivedCaseId == context.caseId)
+    #expect(resetRequestCasePairingUseCase.callAsFunctionForReceivedCaseId == mockCaseId)
 
     #expect(pairWalletUseCase.executeForCallsCount == 1)
-    #expect(pairWalletUseCase.executeForReceivedCaseId == context.caseId)
+    #expect(pairWalletUseCase.executeForReceivedCaseId == mockCaseId)
 
     #expect(saveWalletPairingIdUseCase.callAsFunctionForRequestCaseCallsCount == 1)
     #expect(saveWalletPairingIdUseCase.callAsFunctionForRequestCaseReceivedArguments?.pairingId == mockPairingId)
-    #expect(saveWalletPairingIdUseCase.callAsFunctionForRequestCaseReceivedArguments?.forRequestCase == context.caseId)
-  }
-
-  @Test
-  func primaryAction_missingCaseId_routeToError() async {
-    context.caseId = nil
-
-    await viewModel.primaryAction()
-
-    assertError(EIDRequestError.missingCaseId)
+    #expect(saveWalletPairingIdUseCase.callAsFunctionForRequestCaseReceivedArguments?.forRequestCase == mockCaseId)
   }
 
   @Test
@@ -114,7 +106,7 @@ struct WalletPairingViewModelTests {
     assertError(TestingError.error)
     #expect(saveWalletPairingIdUseCase.callAsFunctionForRequestCaseCallsCount == 1)
     #expect(saveWalletPairingIdUseCase.callAsFunctionForRequestCaseReceivedArguments?.pairingId == mockPairingId)
-    #expect(saveWalletPairingIdUseCase.callAsFunctionForRequestCaseReceivedArguments?.forRequestCase == context.caseId)
+    #expect(saveWalletPairingIdUseCase.callAsFunctionForRequestCaseReceivedArguments?.forRequestCase == mockCaseId)
   }
 
   @Test
@@ -128,22 +120,13 @@ struct WalletPairingViewModelTests {
     }
 
     #expect(startOnlineSessionUseCase.executeForCallsCount == 1)
-    #expect(startOnlineSessionUseCase.executeForReceivedCaseId == context.caseId)
+    #expect(startOnlineSessionUseCase.executeForReceivedCaseId == mockCaseId)
 
     #expect(resetRequestCasePairingUseCase.callAsFunctionForCallsCount == 1)
-    #expect(resetRequestCasePairingUseCase.callAsFunctionForReceivedCaseId == context.caseId)
+    #expect(resetRequestCasePairingUseCase.callAsFunctionForReceivedCaseId == mockCaseId)
 
     #expect(!pairWalletUseCase.executeForCalled)
     #expect(!saveWalletPairingIdUseCase.callAsFunctionForRequestCaseCalled)
-  }
-
-  @Test
-  func secondaryAction_missingCaseId_routeToError() async {
-    context.caseId = nil
-
-    await viewModel.secondaryAction()
-
-    assertError(EIDRequestError.missingCaseId)
   }
 
   @Test
@@ -172,11 +155,11 @@ struct WalletPairingViewModelTests {
 
   @Test
   func secondaryAction_startOnlineSessionThrowsInvalidStateError_routeToError() async {
-    startOnlineSessionUseCase.executeForThrowableError = SIDRepository.Error.invalidState
+    startOnlineSessionUseCase.executeForThrowableError = SIDRepositoryError.invalidState
 
     await viewModel.secondaryAction()
 
-    assertError(SIDRepository.Error.invalidState)
+    assertError(SIDRepositoryError.invalidState)
   }
 
   // MARK: Private
@@ -184,18 +167,13 @@ struct WalletPairingViewModelTests {
   private let mockCaseId = "mockCaseId"
   private let mockPairingId = "mockPairingId"
 
-  private let context: EIDRequestContext
   private let viewModel: WalletPairingViewModel
   private let pairWalletUseCase: PairWalletUseCaseProtocolSpy
   private let startOnlineSessionUseCase: StartOnlineSessionUseCaseProtocolSpy
   private let resetRequestCasePairingUseCase: ResetRequestCasePairingUseCaseProtocolSpy
   private let saveWalletPairingIdUseCase: SaveWalletPairingIdUseCaseProtocolSpy
 
-  private func assertError(_ error: Error) {
-    if case .error(let dataset) = viewModel.destination {
-      #expect(dataset == ErrorDataset.retry(error) { _ in })
-    } else {
-      Issue.record("Expected destination to be .error")
-    }
+  private func assertError(_ error: some AppError) {
+    #expect(viewModel.destination == .error(.retry(AppErrorEvent(from: error), { _ in })))
   }
 }

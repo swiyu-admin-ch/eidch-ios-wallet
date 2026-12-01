@@ -1,4 +1,5 @@
-import Factory
+import FactoryKit
+import FactoryTesting
 import Foundation
 import Testing
 @testable import BITAnyCredentialFormat
@@ -14,14 +15,12 @@ import Testing
 
 // MARK: - OcaCredentialGeneratorTests
 
-@Suite(.serialized)
+@Suite(.container)
 struct OcaCredentialGeneratorTests {
 
   // MARK: Lifecycle
 
   init() {
-    Container.shared.reset()
-
     let captureBaseDisplayGeneratorSpy = CaptureBaseDisplayGeneratorProtocolSpy()
     let ocaClusterGeneratorSpy = OcaClusterGeneratorProtocolSpy()
     let ocaClaimGeneratorSpy = OcaClaimGeneratorProtocolSpy()

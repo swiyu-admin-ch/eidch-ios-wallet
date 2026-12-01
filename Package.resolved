@@ -33,8 +33,8 @@
         "repositoryURL": "https://github.com/danger/swift.git",
         "state": {
           "branch": null,
-          "revision": "7e8c7bb1381bbd6eed47a0c7d20275fedc8645aa",
-          "version": "3.20.0"
+          "revision": "36e90f07244dcd5e0870803cfa6e60dd5f58457d",
+          "version": "3.23.0"
         }
       },
       {

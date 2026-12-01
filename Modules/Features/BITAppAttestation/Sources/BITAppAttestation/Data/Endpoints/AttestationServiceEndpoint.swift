@@ -1,5 +1,5 @@
 import BITNetworking
-import Factory
+import FactoryKit
 import Foundation
 import Moya
 
@@ -12,15 +12,7 @@ enum AttestationServiceEndpoint {
   case batchKeyAttestations(BatchKeyAttestationRequestBody)
 }
 
-// MARK: - AttestationChallengeEndpoint
-
-public enum AttestationChallengeEndpoint {
-  public static var url: URL {
-    URL(target: AttestationServiceEndpoint.challenge)
-  }
-}
-
-// MARK: - AttestationServiceEndpoint + TargetType
+// MARK: TargetType
 
 extension AttestationServiceEndpoint: TargetType {
   var baseURL: URL {

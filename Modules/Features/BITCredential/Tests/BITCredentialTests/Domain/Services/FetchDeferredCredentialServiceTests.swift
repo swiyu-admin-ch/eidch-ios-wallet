@@ -1,5 +1,5 @@
 // swiftlint:disable implicitly_unwrapped_optional force_unwrapping
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITAnyCredentialFormat
 @testable import BITCredential
@@ -33,12 +33,11 @@ final class FetchDeferredCredentialServiceTests: XCTestCase {
       XCTFail("Expected credential result")
     }
 
-    XCTAssertEqual(openIDRepositorySpy.fetchMetadataFromReceivedIssuerUrl, deferredCredentialMock.issuerUrl)
-    XCTAssertEqual(actorIdentityValidatorSpy.validateCallsCount, 1)
-    XCTAssertEqual(actorIdentityValidatorSpy.validateReceivedMetadataJws, metadataJwsMock)
+    XCTAssertEqual(fetchMetadataUseCaseSpy.callAsFunctionForCallsCount, 1)
+    XCTAssertEqual(fetchMetadataUseCaseSpy.callAsFunctionForReceivedIssuerURL, deferredCredentialMock.issuerUrl)
     XCTAssertEqual(credentialEncryptionContextGeneratorSpy.callAsFunctionForReceivedMetadata, metadataJwsMock.payload.credentialIssuerMetadata)
 
-    guard let arguments = openIDRepositorySpy.fetchCredentialWithDeferredCredentialRequestReceivedArguments else {
+    guard let arguments = openID4VCIRepositorySpy.fetchCredentialWithDeferredCredentialRequestReceivedArguments else {
       XCTFail("No arguments received")
       return
     }
@@ -55,8 +54,32 @@ final class FetchDeferredCredentialServiceTests: XCTestCase {
     XCTAssertEqual(arguments.deferredCredentialRequest.credentialResponseEncryption.zip, credentialEncryptionContextMock.credentialResponseEncryptionZipValue?.rawValue)
   }
 
-  func testCallAsFunction_openIDRepositoryThrows_throwsError() async {
-    openIDRepositorySpy.fetchMetadataFromThrowableError = TestingError.error
+  func testCallAsFunction_hardwareBoundDPoP_resolvesSecureEnclaveKeyPair() async throws {
+    let dpopBinding = KeyBinding(id: UUID(), algorithm: "ES256", bindingType: .hardware)
+    keyManagerSpy.getKeyPairWithIdentifierAlgorithmQueryReturnValue = Self.vaultKeyPair(for: dpopBinding.id)
+
+    _ = try await service(for: DeferredCredential.Mock.sample(dpopBinding: dpopBinding))
+
+    XCTAssertEqual(keyManagerSpy.getKeyPairWithIdentifierAlgorithmQueryReceivedArguments?.identifier, dpopBinding.id.uuidString)
+    let authorization = openID4VCIRepositorySpy.fetchCredentialWithDeferredCredentialRequestReceivedArguments?.context.authorization
+    XCTAssertEqual(authorization?.dpopKeyPair?.identifier, dpopBinding.id.uuidString)
+    XCTAssertEqual(authorization?.dpopKeyPair?.options?.contains(.secureEnclave), true)
+  }
+
+  func testCallAsFunction_softwareBoundDPoP_resolvesNonSecureEnclaveKeyPair() async throws {
+    let dpopBinding = KeyBinding(id: UUID(), algorithm: "ES256", bindingType: .software)
+    keyManagerSpy.getKeyPairWithIdentifierAlgorithmQueryReturnValue = Self.vaultKeyPair(for: dpopBinding.id)
+
+    _ = try await service(for: DeferredCredential.Mock.sample(dpopBinding: dpopBinding))
+
+    XCTAssertEqual(keyManagerSpy.getKeyPairWithIdentifierAlgorithmQueryReceivedArguments?.identifier, dpopBinding.id.uuidString)
+    let authorization = openID4VCIRepositorySpy.fetchCredentialWithDeferredCredentialRequestReceivedArguments?.context.authorization
+    XCTAssertEqual(authorization?.dpopKeyPair?.identifier, dpopBinding.id.uuidString)
+    XCTAssertNotEqual(authorization?.dpopKeyPair?.options?.contains(.secureEnclave), true)
+  }
+
+  func testCallAsFunction_fetchMetadataThrows_throwsError() async {
+    fetchMetadataUseCaseSpy.callAsFunctionForThrowableError = TestingError.error
 
     do {
       _ = try await service(for: deferredCredentialMock)
@@ -67,7 +90,7 @@ final class FetchDeferredCredentialServiceTests: XCTestCase {
   }
 
   func testCallAsFunction_invalidActorIdentity_terminatesInteraction() async {
-    actorIdentityValidatorSpy.validateThrowableError = GovernanceError.unverifiedActor
+    fetchMetadataUseCaseSpy.callAsFunctionForThrowableError = GovernanceError.unverifiedActor
 
     do {
       _ = try await service(for: deferredCredentialMock)
@@ -75,17 +98,8 @@ final class FetchDeferredCredentialServiceTests: XCTestCase {
     } catch {
       XCTAssertEqual(error as? GovernanceError, .unverifiedActor)
       XCTAssertFalse(credentialEncryptionContextGeneratorSpy.callAsFunctionForCalled)
-      XCTAssertFalse(openIDRepositorySpy.fetchCredentialWithDeferredCredentialRequestCalled)
+      XCTAssertFalse(openID4VCIRepositorySpy.fetchCredentialWithDeferredCredentialRequestCalled)
     }
-  }
-
-  func testCallAsFunction_withIdentityTrustStatement_validatorArgumentsPassed() async throws {
-    let metadataJws = Self.makeMetadataJws(deferredCredentialEndpoint: Self.deferredCredentialEndpoint)
-    openIDRepositorySpy.fetchMetadataFromReturnValue = metadataJws
-
-    _ = try await service(for: deferredCredentialMock)
-
-    XCTAssertEqual(actorIdentityValidatorSpy.validateReceivedMetadataJws, metadataJws)
   }
 
   func testCallAsFunction_credentialEncryptionContextGeneratorThrows_throwsError() async {
@@ -100,21 +114,21 @@ final class FetchDeferredCredentialServiceTests: XCTestCase {
   }
 
   func testCallAsFunction_missingDeferredCredentialEndpoint_throws() async {
-    openIDRepositorySpy.fetchMetadataFromReturnValue = Self.makeMetadataJws(deferredCredentialEndpoint: nil)
+    fetchMetadataUseCaseSpy.callAsFunctionForReturnValue = Self.makeMetadataJws(deferredCredentialEndpoint: nil)
 
     do {
       _ = try await service(for: deferredCredentialMock)
       XCTFail("Expected error")
     } catch {
       XCTAssertEqual(error as? FetchDeferredCredentialServiceError, .missingDeferredCredentialURL)
-      XCTAssertFalse(openIDRepositorySpy.fetchCredentialWithDeferredCredentialRequestCalled)
+      XCTAssertFalse(openID4VCIRepositorySpy.fetchCredentialWithDeferredCredentialRequestCalled)
     }
   }
 
   func testCallAsFunction_accessTokenIsExpired_renewTokenAndRetry() async throws {
-    openIDRepositorySpy.fetchCredentialWithDeferredCredentialRequestClosure = { _, _ in
-      if self.openIDRepositorySpy.fetchCredentialWithDeferredCredentialRequestCallsCount == 1 {
-        throw OpenIdRepositoryError.expiredAccessToken
+    openID4VCIRepositorySpy.fetchCredentialWithDeferredCredentialRequestClosure = { _, _ in
+      if self.openID4VCIRepositorySpy.fetchCredentialWithDeferredCredentialRequestCallsCount == 1 {
+        throw OpenID4VCIRepositoryError.expiredAccessToken
       }
 
       return .credential([self.anyCredential])
@@ -122,17 +136,17 @@ final class FetchDeferredCredentialServiceTests: XCTestCase {
 
     let (_, _) = try await service(for: deferredCredentialMock)
 
-    XCTAssertEqual(openIDRepositorySpy.fetchOpenIdConfigurationFromCallsCount, 1)
-    XCTAssertEqual(openIDRepositorySpy.fetchOpenIdConfigurationFromReceivedIssuerURL, deferredCredentialMock.issuerUrl)
+    XCTAssertEqual(openID4VCIRepositorySpy.fetchOpenIdConfigurationFromCallsCount, 1)
+    XCTAssertEqual(openID4VCIRepositorySpy.fetchOpenIdConfigurationFromReceivedIssuerURL, deferredCredentialMock.issuerUrl)
 
-    XCTAssertEqual(openIDRepositorySpy.refreshAccessTokenFromRefreshTokenDpopKeyPairDpopNonceCallsCount, 1)
-    XCTAssertEqual(openIDRepositorySpy.refreshAccessTokenFromRefreshTokenDpopKeyPairDpopNonceReceivedArguments?.refreshToken, deferredCredentialMock.authentication.refreshToken)
-    XCTAssertEqual(openIDRepositorySpy.refreshAccessTokenFromRefreshTokenDpopKeyPairDpopNonceReceivedArguments?.url, OpenIdConfiguration.Mock.sample.tokenEndpoint)
-    XCTAssertNotNil(openIDRepositorySpy.refreshAccessTokenFromRefreshTokenDpopKeyPairDpopNonceReceivedArguments?.dpopKeyPair)
-    XCTAssertEqual(openIDRepositorySpy.refreshAccessTokenFromRefreshTokenDpopKeyPairDpopNonceReceivedArguments?.dpopNonce, Self.dpopNonce)
+    XCTAssertEqual(openID4VCIRepositorySpy.refreshAccessTokenFromRefreshTokenDpopKeyPairDpopNonceCallsCount, 1)
+    XCTAssertEqual(openID4VCIRepositorySpy.refreshAccessTokenFromRefreshTokenDpopKeyPairDpopNonceReceivedArguments?.refreshToken, deferredCredentialMock.authentication.refreshToken)
+    XCTAssertEqual(openID4VCIRepositorySpy.refreshAccessTokenFromRefreshTokenDpopKeyPairDpopNonceReceivedArguments?.url, OpenIdConfiguration.Mock.sample.tokenEndpoint)
+    XCTAssertNotNil(openID4VCIRepositorySpy.refreshAccessTokenFromRefreshTokenDpopKeyPairDpopNonceReceivedArguments?.dpopKeyPair)
+    XCTAssertEqual(openID4VCIRepositorySpy.refreshAccessTokenFromRefreshTokenDpopKeyPairDpopNonceReceivedArguments?.dpopNonce, Self.dpopNonce)
 
-    XCTAssertEqual(openIDRepositorySpy.fetchCredentialWithDeferredCredentialRequestCallsCount, 2)
-    guard let arguments = openIDRepositorySpy.fetchCredentialWithDeferredCredentialRequestReceivedArguments else {
+    XCTAssertEqual(openID4VCIRepositorySpy.fetchCredentialWithDeferredCredentialRequestCallsCount, 2)
+    guard let arguments = openID4VCIRepositorySpy.fetchCredentialWithDeferredCredentialRequestReceivedArguments else {
       XCTFail("No arguments received")
       return
     }
@@ -149,27 +163,27 @@ final class FetchDeferredCredentialServiceTests: XCTestCase {
         algorithm: dpopKeyPairMock.algorithm.rawValue,
         bindingType: .software))
 
-    openIDRepositorySpy.fetchMetadataFromReturnValue = metadataJwsMock
-    openIDRepositorySpy.fetchCredentialWithDeferredCredentialRequestClosure = { _, _ in
-      if self.openIDRepositorySpy.fetchCredentialWithDeferredCredentialRequestCallsCount == 1 {
-        throw OpenIdRepositoryError.expiredAccessToken
+    fetchMetadataUseCaseSpy.callAsFunctionForReturnValue = metadataJwsMock
+    openID4VCIRepositorySpy.fetchCredentialWithDeferredCredentialRequestClosure = { _, _ in
+      if self.openID4VCIRepositorySpy.fetchCredentialWithDeferredCredentialRequestCallsCount == 1 {
+        throw OpenID4VCIRepositoryError.expiredAccessToken
       }
 
       return .deferred(DeferredCredentialContext.Mock.sample)
     }
-    openIDRepositorySpy.refreshAccessTokenFromRefreshTokenDpopKeyPairDpopNonceReturnValue = refreshedAuthorizationWithoutRefreshTokenMock
+    openID4VCIRepositorySpy.refreshAccessTokenFromRefreshTokenDpopKeyPairDpopNonceReturnValue = refreshedAuthorizationWithoutRefreshTokenMock
 
     let (_, result) = try await service(for: deferredCredential)
 
-    XCTAssertEqual(openIDRepositorySpy.fetchNonceFromCallsCount, 3)
+    XCTAssertEqual(openID4VCIRepositorySpy.fetchNonceFromCallsCount, 3)
     XCTAssertEqual(keyManagerSpy.getKeyPairWithIdentifierAlgorithmQueryReceivedArguments?.identifier, dpopKeyPairMock.identifier)
     XCTAssertEqual(keyManagerSpy.getKeyPairWithIdentifierAlgorithmQueryReceivedArguments?.algorithm, dpopKeyPairMock.algorithm)
     XCTAssertNil(keyManagerSpy.getKeyPairWithIdentifierAlgorithmQueryReceivedArguments?.query)
-    XCTAssertEqual(openIDRepositorySpy.refreshAccessTokenFromRefreshTokenDpopKeyPairDpopNonceReceivedArguments?.dpopKeyPair?.identifier, dpopKeyPairMock.identifier)
-    XCTAssertEqual(openIDRepositorySpy.refreshAccessTokenFromRefreshTokenDpopKeyPairDpopNonceReceivedArguments?.dpopNonce, Self.dpopNonce)
-    XCTAssertEqual(openIDRepositorySpy.fetchCredentialWithDeferredCredentialRequestReceivedArguments?.context.authorization.dpopKeyPair?.identifier, dpopKeyPairMock.identifier)
-    XCTAssertEqual(openIDRepositorySpy.fetchCredentialWithDeferredCredentialRequestReceivedArguments?.context.authorization.resourceServerDPoPNonce, Self.dpopNonce)
-    XCTAssertEqual(openIDRepositorySpy.fetchCredentialWithDeferredCredentialRequestReceivedArguments?.context.authorization.refreshToken, DeferredCredential.Mock.refreshToken)
+    XCTAssertEqual(openID4VCIRepositorySpy.refreshAccessTokenFromRefreshTokenDpopKeyPairDpopNonceReceivedArguments?.dpopKeyPair?.identifier, dpopKeyPairMock.identifier)
+    XCTAssertEqual(openID4VCIRepositorySpy.refreshAccessTokenFromRefreshTokenDpopKeyPairDpopNonceReceivedArguments?.dpopNonce, Self.dpopNonce)
+    XCTAssertEqual(openID4VCIRepositorySpy.fetchCredentialWithDeferredCredentialRequestReceivedArguments?.context.authorization.dpopKeyPair?.identifier, dpopKeyPairMock.identifier)
+    XCTAssertEqual(openID4VCIRepositorySpy.fetchCredentialWithDeferredCredentialRequestReceivedArguments?.context.authorization.resourceServerDPoPNonce, Self.dpopNonce)
+    XCTAssertEqual(openID4VCIRepositorySpy.fetchCredentialWithDeferredCredentialRequestReceivedArguments?.context.authorization.refreshToken, DeferredCredential.Mock.refreshToken)
 
     if case .deferred(let deferred) = result {
       XCTAssertEqual(deferred.accessToken.refreshToken, AccessToken.Mock.sample.refreshToken)
@@ -179,15 +193,15 @@ final class FetchDeferredCredentialServiceTests: XCTestCase {
   }
 
   func testCallAsFunction_accessTokenIsExpiredWithoutRefreshToken_throwsMissingRefreshToken() async {
-    openIDRepositorySpy.fetchCredentialWithDeferredCredentialRequestThrowableError = OpenIdRepositoryError.expiredAccessToken
+    openID4VCIRepositorySpy.fetchCredentialWithDeferredCredentialRequestThrowableError = OpenID4VCIRepositoryError.expiredAccessToken
 
     do {
       _ = try await service(for: .Mock.sampleWithoutRefreshToken)
     } catch {
       XCTAssertEqual(error as? FetchDeferredCredentialServiceError, .missingRefreshToken)
-      XCTAssertEqual(openIDRepositorySpy.fetchOpenIdConfigurationFromCallsCount, 0)
-      XCTAssertEqual(openIDRepositorySpy.refreshAccessTokenFromRefreshTokenDpopKeyPairDpopNonceCallsCount, 0)
-      XCTAssertEqual(openIDRepositorySpy.fetchCredentialWithDeferredCredentialRequestCallsCount, 1)
+      XCTAssertEqual(openID4VCIRepositorySpy.fetchOpenIdConfigurationFromCallsCount, 0)
+      XCTAssertEqual(openID4VCIRepositorySpy.refreshAccessTokenFromRefreshTokenDpopKeyPairDpopNonceCallsCount, 0)
+      XCTAssertEqual(openID4VCIRepositorySpy.fetchCredentialWithDeferredCredentialRequestCallsCount, 1)
     }
   }
 
@@ -197,11 +211,11 @@ final class FetchDeferredCredentialServiceTests: XCTestCase {
   private static let nonceEndpoint = URL(string: "https://nonce")!
   private static let dpopNonce = "dpopNonce"
 
-  private var openIDRepositorySpy: OpenIDRepositoryProtocolSpy!
+  private var openID4VCIRepositorySpy: OpenID4VCIRepositoryProtocolSpy!
   private var trustStatementValidatorSpy: TrustStatementValidatorProtocolSpy<IdentityTrustStatementJWT>!
   private var credentialEncryptionContextGeneratorSpy: CredentialEncryptionContextGeneratorProtocolSpy!
   private var keyManagerSpy: KeyManagerProtocolSpy!
-  private var actorIdentityValidatorSpy: ActorIdentityValidatorProtocolSpy!
+  private var fetchMetadataUseCaseSpy: FetchMetadataUseCaseProtocolSpy!
   private var service: FetchDeferredCredentialService!
 
   private let deferredCredentialMock = DeferredCredential.Mock.sample
@@ -210,10 +224,10 @@ final class FetchDeferredCredentialServiceTests: XCTestCase {
   private let metadataJwsMock = makeMetadataJws(deferredCredentialEndpoint: deferredCredentialEndpoint)
   private let credentialEncryptionContextMock = CredentialEncryptionContext(
     issuerPublicKey: JWK.Mock.build(alg: KeyManagementAlgorithm.ECDH_ES.rawValue),
-    credentialRequestEncryptionAlgorithm: .A128GCM,
+    credentialRequestEncryptionAlgorithm: .A256GCM,
     credentialRequestEncryptionZipValue: .deflate,
     responseKeyPair: VaultKeyPair.Mock.ES256,
-    credentialResponseEncryptionAlgorithm: .A128GCM,
+    credentialResponseEncryptionAlgorithm: .A256GCM,
     credentialResponseEncryptionZipValue: .deflate)
   private let dpopKeyPairMock = VaultKeyPair.Mock.ES256
 
@@ -223,6 +237,13 @@ final class FetchDeferredCredentialServiceTests: XCTestCase {
         accessToken: AccessToken.Mock.sample.accessToken,
         tokenType: AccessToken.Mock.sample.tokenType),
       dpopKeyPair: dpopKeyPairMock)
+  }
+
+  private static func vaultKeyPair(for id: UUID) -> VaultKeyPair {
+    VaultKeyPair(
+      identifier: id.uuidString,
+      privateKey: VaultKeyPair.Mock.ES256.privateKey,
+      algorithm: .eciesEncryptionStandardVariableIVX963SHA256AESGCM)
   }
 
   private static func makeMetadataJws(
@@ -237,30 +258,30 @@ final class FetchDeferredCredentialServiceTests: XCTestCase {
   }
 
   private func registerMocks() {
-    let openIDRepositorySpy = OpenIDRepositoryProtocolSpy()
-    self.openIDRepositorySpy = openIDRepositorySpy
+    let openID4VCIRepositorySpy = OpenID4VCIRepositoryProtocolSpy()
+    self.openID4VCIRepositorySpy = openID4VCIRepositorySpy
     let trustStatementValidatorSpy = TrustStatementValidatorProtocolSpy<IdentityTrustStatementJWT>()
     self.trustStatementValidatorSpy = trustStatementValidatorSpy
     let credentialEncryptionContextGeneratorSpy = CredentialEncryptionContextGeneratorProtocolSpy()
     self.credentialEncryptionContextGeneratorSpy = credentialEncryptionContextGeneratorSpy
     let keyManagerSpy = KeyManagerProtocolSpy()
     self.keyManagerSpy = keyManagerSpy
-    let actorIdentityValidatorSpy = ActorIdentityValidatorProtocolSpy()
-    self.actorIdentityValidatorSpy = actorIdentityValidatorSpy
+    let fetchMetadataUseCaseSpy = FetchMetadataUseCaseProtocolSpy()
+    self.fetchMetadataUseCaseSpy = fetchMetadataUseCaseSpy
 
-    Container.shared.openIDRepository.register { openIDRepositorySpy }
+    Container.shared.openID4VCIRepository.register { openID4VCIRepositorySpy }
     Container.shared.trustStatementValidator.register { trustStatementValidatorSpy }
     Container.shared.credentialEncryptionContextGenerator.register { credentialEncryptionContextGeneratorSpy }
     Container.shared.keyManager.register { keyManagerSpy }
-    Container.shared.actorIdentityValidator.register { actorIdentityValidatorSpy }
+    Container.shared.fetchMetadataUseCase.register { fetchMetadataUseCaseSpy }
   }
 
   private func success() {
-    openIDRepositorySpy.fetchMetadataFromReturnValue = metadataJwsMock
-    openIDRepositorySpy.fetchCredentialWithDeferredCredentialRequestReturnValue = .credential([anyCredential])
-    openIDRepositorySpy.fetchOpenIdConfigurationFromReturnValue = .Mock.sample
-    openIDRepositorySpy.refreshAccessTokenFromRefreshTokenDpopKeyPairDpopNonceReturnValue = IssuanceAuthorization(accessToken: .Mock.sample)
-    openIDRepositorySpy.fetchNonceFromReturnValue = (nonce: .Mock.default, dpopNonce: Self.dpopNonce)
+    fetchMetadataUseCaseSpy.callAsFunctionForReturnValue = metadataJwsMock
+    openID4VCIRepositorySpy.fetchCredentialWithDeferredCredentialRequestReturnValue = .credential([anyCredential])
+    openID4VCIRepositorySpy.fetchOpenIdConfigurationFromReturnValue = .Mock.sample
+    openID4VCIRepositorySpy.refreshAccessTokenFromRefreshTokenDpopKeyPairDpopNonceReturnValue = IssuanceAuthorization(accessToken: .Mock.sample)
+    openID4VCIRepositorySpy.fetchNonceFromReturnValue = (nonce: .Mock.default, dpopNonce: Self.dpopNonce)
     keyManagerSpy.getKeyPairWithIdentifierAlgorithmQueryReturnValue = dpopKeyPairMock
     credentialEncryptionContextGeneratorSpy.callAsFunctionForReturnValue = credentialEncryptionContextMock
   }

@@ -1,11 +1,18 @@
+import BITCore
 import BITCrypto
 import Foundation
 import JWSETKit
 
 // MARK: - JWSHeaderError
 
-public enum JWSHeaderError: Error {
-  case algorithmNotFound
+public enum JWSHeaderError: String, AppError {
+  case algorithmNotFound = "JH000"
+
+  public var failureReason: String? {
+    switch self {
+    case .algorithmNotFound: "JWS uses an unsupported algorithm in header"
+    }
+  }
 }
 
 // MARK: - JWSHeader

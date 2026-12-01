@@ -1,6 +1,6 @@
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import NavigatorUI
 import SwiftUI
 
@@ -18,6 +18,13 @@ struct SettingsView: View {
           title: L10n.settingsGeneralSecurityPrivacyBody,
           type: .navigation { navigator.navigate(to: SettingsDestinations.security) })
 
+        if viewModel.isBackupEnabled {
+          SettingsItem(
+            image: Assets.backup.swiftUIImage,
+            title: L10n.tkSettingsGeneralBackupBody,
+            type: .navigation { navigator.navigate(to: SettingsDestinations.backup) })
+        }
+
         SettingsItem(
           image: Assets.language.swiftUIImage,
           title: L10n.settingsGeneralLanguageBody,
@@ -34,8 +41,8 @@ struct SettingsView: View {
 
         SettingsItem(
           image: Assets.feedback.swiftUIImage,
-          title: L10n.tkSettingsGeneralFeedbackLinkText,
-          type: .link(L10n.tkSettingsGeneralFeedbackLinkValue),
+          title: L10n.settingsGeneralFeedbackLinkText,
+          type: .link(L10n.settingsGeneralFeedbackLinkValue),
           hasDivider: false)
       }
 
@@ -79,9 +86,7 @@ struct SettingsView: View {
       }
     }
     .navigationBar(.secondaryScroll, scrollEdgeAppearance: .secondary)
-    .toolbar {
-      CloseButtonToolbar { navigator.dismiss() }
-    }
+    .closeButtonToolbar { navigator.dismiss() }
     .presentationDragIndicator(.visible)
   }
 

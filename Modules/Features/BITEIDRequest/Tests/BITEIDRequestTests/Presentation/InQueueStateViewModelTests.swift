@@ -1,48 +1,42 @@
-// swiftlint:disable all
-import Factory
-import XCTest
+import Testing
 @testable import BITEIDRequest
 @testable import BITEIDRequestShared
 @testable import BITTestingCore
 
 @MainActor
-class InQueueStateViewModelTests: XCTestCase {
+struct InQueueStateViewModelTests {
 
   // MARK: Internal
 
-  override func setUp() {
-    delegate = RequestCaseViewStateDelegateSpy()
+  @Test
+  func init_validRequestCase_success() throws {
+    let viewModel = try InQueueStateViewModel(requestCase: mockEidRequestCase, delegate: delegate)
+
+    #expect(viewModel.fullName == "\(mockEidRequestCase.firstName) \(mockEidRequestCase.lastName)")
+    #expect(viewModel.onlineSessionStartOpenAt == mockEidRequestCase.state?.onlineSessionStartOpenAt)
+    #expect(viewModel.formattedDate == mockEidRequestCase.state?.onlineSessionStartOpenAt?.longDateFormat)
+    #expect(viewModel.id == mockEidRequestCase.id)
+    #expect(viewModel.delegate != nil)
   }
 
-  func testInit_validRequestCase_success() throws {
-    viewModel = try InQueueStateViewModel(requestCase: mockEidRequestCase, delegate: delegate)
-
-    XCTAssertEqual(viewModel.fullName, "\(mockEidRequestCase.firstName) \(mockEidRequestCase.lastName)")
-    XCTAssertEqual(viewModel.onlineSessionStartOpenAt, mockEidRequestCase.state?.onlineSessionStartOpenAt)
-    XCTAssertEqual(viewModel.formattedDate, mockEidRequestCase.state?.onlineSessionStartOpenAt?.longDateFormat)
-    XCTAssertEqual(viewModel.id, mockEidRequestCase.id)
-    XCTAssertNotNil(viewModel.delegate)
-  }
-
-  func testInit_invalidRequestCase_success() throws {
-    XCTAssertThrowsError(try InQueueStateViewModel(requestCase: .Mock.sampleAVReady)) { error in
-      XCTAssertEqual(error as? RequestCaseViewStateError, .invalidState)
+  @Test
+  func init_invalidRequestCase_throwsInvalidState() {
+    #expect(throws: RequestCaseViewStateError.invalidState) {
+      try InQueueStateViewModel(requestCase: .Mock.sampleAVReady)
     }
   }
 
-  func testPrimaryAction_success() throws {
-    viewModel = try InQueueStateViewModel(requestCase: mockEidRequestCase, delegate: delegate)
+  @Test
+  func primaryAction_success() throws {
+    let viewModel = try InQueueStateViewModel(requestCase: mockEidRequestCase, delegate: delegate)
 
     viewModel.primaryAction()
 
-    XCTAssertEqual(delegate.didTapObtainConsentCaseIdReceivedCaseId, mockEidRequestCase.id)
+    #expect(delegate.didTapObtainConsentCaseIdReceivedCaseId == mockEidRequestCase.id)
   }
 
   // MARK: Private
 
   private let mockEidRequestCase: EIDRequestCase = .Mock.sampleInQueue
-  private var viewModel: InQueueStateViewModel!
-  private var delegate: RequestCaseViewStateDelegateSpy!
+  private let delegate = RequestCaseViewStateDelegateSpy()
 }
-
-// swiftlint:enable all

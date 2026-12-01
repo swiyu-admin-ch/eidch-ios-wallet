@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 import XCTest
@@ -17,8 +17,6 @@ final class BiometricViewModelTests: XCTestCase {
   override func setUp() async throws {
     try await super.setUp()
 
-    router = MockOnboardingInternalRoutes()
-
     let getBiometricTypeUseCase = GetBiometricTypeUseCaseProtocolSpy()
     getBiometricTypeUseCase.callAsFunctionReturnValue = .faceID
     self.getBiometricTypeUseCase = getBiometricTypeUseCase
@@ -29,17 +27,19 @@ final class BiometricViewModelTests: XCTestCase {
     self.requestBiometricAuthUseCase = requestBiometricAuthUseCase
     let updateBiometricUsageUseCase = UpdateBiometricUsageUseCaseProtocolSpy()
     self.updateBiometricUsageUseCase = updateBiometricUsageUseCase
-    context = OnboardingContext()
+    let context = OnboardingContext()
+    self.context = context
     let internalLAContext = LAContextProtocolSpy()
     self.internalLAContext = internalLAContext
 
-    Container.shared.getBiometricTypeUseCase.register { @MainActor in getBiometricTypeUseCase }
-    Container.shared.hasBiometricAuthUseCase.register { @MainActor in hasBiometricAuthUseCase }
-    Container.shared.requestBiometricAuthUseCase.register { @MainActor in requestBiometricAuthUseCase }
-    Container.shared.updateBiometricUsageUseCase.register { @MainActor in updateBiometricUsageUseCase }
-    Container.shared.internalLAContext.register { @MainActor in internalLAContext }
+    Container.shared.getBiometricTypeUseCase.register { getBiometricTypeUseCase }
+    Container.shared.hasBiometricAuthUseCase.register { hasBiometricAuthUseCase }
+    Container.shared.requestBiometricAuthUseCase.register { requestBiometricAuthUseCase }
+    Container.shared.updateBiometricUsageUseCase.register { updateBiometricUsageUseCase }
+    Container.shared.internalLAContext.register { internalLAContext }
+    Container.shared.onboardingContext.register { context }
 
-    viewModel = BiometricsViewModel(router: router)
+    viewModel = BiometricsViewModel()
   }
 
   override func tearDown() async throws {
@@ -71,8 +71,8 @@ final class BiometricViewModelTests: XCTestCase {
     XCTAssertEqual(updateBiometricUsageUseCase.callAsFunctionCallsCount, 1)
     XCTAssertEqual(updateBiometricUsageUseCase.callAsFunctionReceivedUsage, .enabled)
 
-    XCTAssertTrue(router.setupCalled)
-    XCTAssertNil(viewModel.error)
+    XCTAssertEqual(viewModel.destination, .setup)
+    XCTAssertNil(viewModel.errorEvent)
     XCTAssertFalse(viewModel.isErrorPresented)
   }
 
@@ -82,7 +82,7 @@ final class BiometricViewModelTests: XCTestCase {
 
     await viewModel.primaryAction()
 
-    XCTAssertTrue(router.setupCalled)
+    XCTAssertEqual(viewModel.destination, .setup)
     XCTAssertFalse(requestBiometricAuthUseCase.callAsFunctionReasonContextCalled)
     XCTAssertFalse(updateBiometricUsageUseCase.callAsFunctionCalled)
   }
@@ -92,7 +92,7 @@ final class BiometricViewModelTests: XCTestCase {
 
     XCTAssertTrue(requestBiometricAuthUseCase.callAsFunctionReasonContextCalled)
     XCTAssertEqual(updateBiometricUsageUseCase.callAsFunctionReceivedUsage, .enabled)
-    XCTAssertTrue(router.setupCalled)
+    XCTAssertEqual(viewModel.destination, .setup)
   }
 
   func testRegisterBiometricsWithError_presentsErrorWithoutContinuing() async {
@@ -102,8 +102,8 @@ final class BiometricViewModelTests: XCTestCase {
 
     XCTAssertTrue(requestBiometricAuthUseCase.callAsFunctionReasonContextCalled)
     XCTAssertFalse(updateBiometricUsageUseCase.callAsFunctionCalled)
-    XCTAssertFalse(router.setupCalled)
-    XCTAssertEqual(viewModel.error as? TestingError, .error)
+    XCTAssertNil(viewModel.destination)
+    XCTAssertEqual(viewModel.errorEvent?.error() as? TestingError, .error)
     XCTAssertTrue(viewModel.isErrorPresented)
   }
 
@@ -114,8 +114,8 @@ final class BiometricViewModelTests: XCTestCase {
     await viewModel.registerBiometrics()
 
     XCTAssertEqual(updateBiometricUsageUseCase.callAsFunctionReceivedUsage, .disabled)
-    XCTAssertTrue(router.setupCalled)
-    XCTAssertNil(viewModel.error)
+    XCTAssertEqual(viewModel.destination, .setup)
+    XCTAssertNil(viewModel.errorEvent)
     XCTAssertFalse(viewModel.isErrorPresented)
   }
 
@@ -125,8 +125,8 @@ final class BiometricViewModelTests: XCTestCase {
     await viewModel.registerBiometrics()
 
     XCTAssertFalse(updateBiometricUsageUseCase.callAsFunctionCalled)
-    XCTAssertFalse(router.setupCalled)
-    XCTAssertEqual(viewModel.error as? TestingError, .error)
+    XCTAssertNil(viewModel.destination)
+    XCTAssertEqual(viewModel.errorEvent?.error() as? TestingError, .error)
     XCTAssertTrue(viewModel.isErrorPresented)
   }
 
@@ -148,7 +148,6 @@ final class BiometricViewModelTests: XCTestCase {
   private var viewModel: BiometricsViewModel!
   private var context: OnboardingContext!
   private var internalLAContext: LAContextProtocolSpy!
-  private var router: MockOnboardingInternalRoutes!
   private var getBiometricTypeUseCase: GetBiometricTypeUseCaseProtocolSpy!
   private var hasBiometricAuthUseCase: HasBiometricAuthUseCaseProtocolSpy!
   private var requestBiometricAuthUseCase: RequestBiometricAuthUseCaseProtocolSpy!

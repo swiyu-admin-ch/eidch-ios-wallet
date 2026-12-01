@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITActivity
 @testable import BITCore
@@ -23,21 +23,20 @@ final class AcceptCredentialUseCaseTests: XCTestCase {
   }
 
   func testUseCase_success_returnsCredential() async throws {
-    let result = try await useCase(mockCredential, trustInformation: trustInformation, actorCompliance: actorCompliance)
+    let result = try await useCase(mockCredential, actorCompliance: actorCompliance)
 
     XCTAssertEqual(result, updateCredential)
   }
 
   func testUseCase_success_assertParameters() async throws {
-    _ = try await useCase(mockCredential, trustInformation: trustInformation, actorCompliance: actorCompliance)
+    _ = try await useCase(mockCredential, actorCompliance: actorCompliance)
 
     XCTAssertEqual(credentialRepositorySpy.updateVerifiableCredentialCallsCount, 1)
     XCTAssertEqual(credentialRepositorySpy.updateVerifiableCredentialReceivedVerifiableCredential?.id, mockCredential.id)
     XCTAssertEqual(credentialRepositorySpy.updateVerifiableCredentialReceivedVerifiableCredential?.progressionState, .accepted)
 
     XCTAssertEqual(activityServiceSpy.createCredentialIdCallsCount, 1)
-    XCTAssertEqual(activityServiceSpy.createCredentialIdReceivedArguments?.activity.actorTrust, trustInformation.actorTrust)
-    XCTAssertEqual(activityServiceSpy.createCredentialIdReceivedArguments?.activity.vcSchemaTrust, trustInformation.vcSchemaTrust)
+    XCTAssertEqual(activityServiceSpy.createCredentialIdReceivedArguments?.activity.isCheckApp, false)
     XCTAssertEqual(activityServiceSpy.createCredentialIdReceivedArguments?.activity.actorCompliance, actorCompliance.actorComplianceStatus)
     XCTAssertEqual(
       activityServiceSpy.createCredentialIdReceivedArguments?.activity.nonComplianceReasonDisplays,
@@ -48,7 +47,7 @@ final class AcceptCredentialUseCaseTests: XCTestCase {
   func testUseCase_activityServiceThrows_returnsCredential() async throws {
     activityServiceSpy.createCredentialIdThrowableError = TestingError.error
 
-    let result = try await useCase(mockCredential, trustInformation: trustInformation, actorCompliance: actorCompliance)
+    let result = try await useCase(mockCredential, actorCompliance: actorCompliance)
 
     XCTAssertEqual(result, updateCredential)
   }
@@ -57,7 +56,7 @@ final class AcceptCredentialUseCaseTests: XCTestCase {
     credentialRepositorySpy.updateVerifiableCredentialThrowableError = TestingError.error
 
     do {
-      _ = try await useCase(mockCredential, trustInformation: trustInformation, actorCompliance: actorCompliance)
+      _ = try await useCase(mockCredential, actorCompliance: actorCompliance)
       XCTFail("Expected exception")
     } catch {
       XCTAssertEqual(error as? TestingError, .error)
@@ -68,7 +67,6 @@ final class AcceptCredentialUseCaseTests: XCTestCase {
 
   private let mockCredential = VerifiableCredential.Mock.sample
   private let updateCredential = VerifiableCredential.Mock.diploma
-  private let trustInformation = TrustInformation.Mock.fullyTrusted
   private let actorCompliance = ActorCompliance.notCompliant(LocalizedDisplay(values: ["en": "reason EN"]))
 
   private var useCase: AcceptCredentialUseCase!

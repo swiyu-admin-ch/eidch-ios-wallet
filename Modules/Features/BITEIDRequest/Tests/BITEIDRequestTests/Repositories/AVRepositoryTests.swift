@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Foundation
 import Moya
 import Testing

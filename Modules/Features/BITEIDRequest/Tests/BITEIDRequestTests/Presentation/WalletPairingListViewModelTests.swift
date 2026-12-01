@@ -1,4 +1,5 @@
-import Factory
+import BITCore
+import FactoryKit
 import XCTest
 @testable import BITCredentialShared
 @testable import BITEIDRequest
@@ -196,11 +197,7 @@ class WalletPairingListViewModelTests: XCTestCase {
     await viewModel.fetchStatus()
 
     XCTAssertFalse(viewModel.isInitialLoading)
-    if case .error(let dataset) = viewModel.destination {
-      XCTAssertEqual(dataset, ErrorDataset(TestingError.error, [.primary(L10n.tkGlobalClose) { _ in }]))
-    } else {
-      XCTFail("Expected .error destination")
-    }
+    XCTAssertEqual(viewModel.destination, .error(.close(action: { _ in }, error: AppErrorEvent(from: TestingError.error))))
   }
 
   func testFetchStatus_withFetchStatusError_showsError() async {
@@ -209,11 +206,7 @@ class WalletPairingListViewModelTests: XCTestCase {
     await viewModel.fetchStatus()
 
     XCTAssertFalse(viewModel.isInitialLoading)
-    if case .error(let dataset) = viewModel.destination {
-      XCTAssertEqual(dataset, ErrorDataset(TestingError.error, [.primary(L10n.tkGlobalClose) { _ in }]))
-    } else {
-      XCTFail("Expected .error destination")
-    }
+    XCTAssertEqual(viewModel.destination, .error(.close(action: { _ in }, error: AppErrorEvent(from: TestingError.error))))
   }
 
   // MARK: - DidPairWallet Tests
@@ -601,8 +594,8 @@ class WalletPairingListViewModelTests: XCTestCase {
       firstName: "firstname",
       deferredCredential: DeferredCredential.Mock.sample)
 
-    Container.shared.fetchEIDRequestCaseUseCase.register { @MainActor in fetchEIDRequestCaseUseCase }
-    Container.shared.fetchEIDRequestStatusUseCase.register { @MainActor in fetchEIDRequestStatusUseCase }
+    Container.shared.fetchEIDRequestCaseUseCase.register { fetchEIDRequestCaseUseCase }
+    Container.shared.fetchEIDRequestStatusUseCase.register { fetchEIDRequestStatusUseCase }
 
     let context = EIDRequestContext()
     self.context = context
@@ -619,12 +612,12 @@ class WalletPairingListViewModelTests: XCTestCase {
     let walletPairingPollingManager = WalletPairingPollingProtocolSpy()
     self.walletPairingPollingManager = walletPairingPollingManager
 
-    Container.shared.pairWalletUseCase.register { @MainActor in pairWalletUseCase }
-    Container.shared.saveWalletPairingIdUseCase.register { @MainActor in saveWalletPairingIdUseCase }
-    Container.shared.walletPairingDateFormatter.register { @MainActor in walletPairingDateFormatter }
-    Container.shared.walletPairingPollingManager.register { @MainActor in walletPairingPollingManager }
-    Container.shared.eidRequestContext.register { @MainActor in context }
-    Container.shared.eidRequestFlowCoordinator.register { @MainActor in EIDRequestFlowCoordinatorProtocolSpy() }
+    Container.shared.pairWalletUseCase.register { pairWalletUseCase }
+    Container.shared.saveWalletPairingIdUseCase.register { saveWalletPairingIdUseCase }
+    Container.shared.walletPairingDateFormatter.register { walletPairingDateFormatter }
+    Container.shared.walletPairingPollingManager.register { walletPairingPollingManager }
+    Container.shared.eidRequestContext.register { context }
+    Container.shared.eidRequestFlowCoordinator.register { EIDRequestFlowCoordinatorProtocolSpy() }
   }
 
   private func setupSuccessfulStatusResponse() {

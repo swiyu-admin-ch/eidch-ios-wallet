@@ -2,12 +2,14 @@ import BITCore
 import BITCredentialShared
 import BITEntities
 import BITL10n
-import Factory
+import FactoryKit
+import FactoryTesting
 import Testing
 @testable import BITClaimsPathPointer
 @testable import BITCredential
 @testable import BITOpenID
 
+@Suite(.container)
 struct CredentialClaimViewModelTests {
 
   // MARK: Lifecycle

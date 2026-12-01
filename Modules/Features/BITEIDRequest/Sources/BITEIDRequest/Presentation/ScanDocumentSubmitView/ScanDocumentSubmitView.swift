@@ -1,6 +1,6 @@
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import SwiftUI
 
 struct ScanDocumentSubmitView: View {
@@ -23,7 +23,7 @@ struct ScanDocumentSubmitView: View {
           ScanResultListView(entries: viewModel.scanImages, buttonAction: viewModel.displayScanImageOverview)
         }
         .listRowInsets(EdgeInsets())
-        .listRowBackground(ThemingAssets.Background.groupedRow.swiftUIColor)
+        .groupedRowBackground()
         .textCase(nil)
       }
       .frame(maxWidth: 635)
@@ -54,6 +54,8 @@ struct ScanDocumentSubmitView: View {
     .navigationBarBackButtonHidden()
     .navigationTitle(L10n.tkEidRequestScanDocumentSubmitTitle)
     .navigationBarTitleDisplayMode(.inline)
+    .navigationBar(.default)
+    .navigationDismiss(trigger: $viewModel.isNavigationCloseTriggered)
   }
 
   // MARK: Private

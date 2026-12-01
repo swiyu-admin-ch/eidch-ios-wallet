@@ -1,5 +1,6 @@
+import BITCore
 import BITL10n
-import Factory
+import FactoryKit
 import NavigatorUI
 import Spyable
 import SwiftUI
@@ -33,15 +34,18 @@ class RecordSelfieViewModelTests: XCTestCase {
     self.context = context
     let updateInputFileUseCase = UpdateInputFileUseCaseProtocolSpy()
     self.updateInputFileUseCase = updateInputFileUseCase
+    let cameraAccessibilityFeedback = CameraAccessibilityFeedbackProtocolSpy()
+    self.cameraAccessibilityFeedback = cameraAccessibilityFeedback
     let appId = appId
 
-    Container.shared.avBeam.register { @MainActor in avBeam }
-    Container.shared.saveEIDRequestFilesUseCase.register { @MainActor in saveEIDRequestFilesUseCase }
-    Container.shared.eidRequestContext.register { @MainActor in context }
+    Container.shared.cameraAccessibilityFeedback.register { cameraAccessibilityFeedback }
+    Container.shared.avBeam.register { avBeam }
+    Container.shared.saveEIDRequestFilesUseCase.register { saveEIDRequestFilesUseCase }
+    Container.shared.eidRequestContext.register { context }
     Container.shared.recordSelfieTimeout.register { 10.0 }
-    Container.shared.avBeamAppID.register { @MainActor in appId }
-    Container.shared.updateInputFileUseCase.register { @MainActor in updateInputFileUseCase }
-    Container.shared.eidRequestFlowCoordinator.register { @MainActor in EIDRequestFlowCoordinatorProtocolSpy() }
+    Container.shared.avBeamAppID.register { appId }
+    Container.shared.updateInputFileUseCase.register { updateInputFileUseCase }
+    Container.shared.eidRequestFlowCoordinator.register { EIDRequestFlowCoordinatorProtocolSpy() }
 
     success()
   }
@@ -54,7 +58,7 @@ class RecordSelfieViewModelTests: XCTestCase {
   func testInitialization_stateIsLoading() {
     XCTAssertEqual(viewModel.state, .loading)
     XCTAssertEqual(viewModel.recordingState, .initial)
-    XCTAssertFalse(viewModel.isNotificationPresented)
+    XCTAssertNil(viewModel.toast)
     XCTAssertNil(viewModel.notification)
     XCTAssertNotNil(avBeam.messageDelegate)
     XCTAssertNotNil(avBeam.captureFaceDelegate)
@@ -92,11 +96,7 @@ class RecordSelfieViewModelTests: XCTestCase {
     viewModel.checkInitializationState()
 
     XCTAssertNotNil(viewModel.destination)
-    if case .error(let dataset) = viewModel.destination {
-      XCTAssertEqual(dataset, ErrorDataset(TestingError.error))
-    } else {
-      XCTFail("Expected error destination")
-    }
+    XCTAssertEqual(viewModel.destination, .error(.retry(AppErrorEvent(from: TestingError.error), { _ in })))
   }
 
   // MARK: - Record Tests
@@ -123,18 +123,14 @@ class RecordSelfieViewModelTests: XCTestCase {
     try? await Task.sleep(nanoseconds: taskDelay)
 
     XCTAssertNotNil(viewModel.destination)
-    if case .error(let dataset) = viewModel.destination {
-      XCTAssertEqual(dataset, ErrorDataset(TestingError.error))
-    } else {
-      XCTFail("Expected error destination")
-    }
+    XCTAssertEqual(viewModel.destination, .error(.retry(AppErrorEvent(from: TestingError.error), { _ in })))
   }
 
   func testStopRecordSelfie_stopCaptureFace() {
     viewModel.stopRecordSelfie()
 
     XCTAssertEqual(viewModel.recordingState, .initial)
-    XCTAssertFalse(viewModel.isNotificationPresented)
+    XCTAssertNil(viewModel.toast)
     XCTAssertNil(viewModel.notification)
     XCTAssertTrue(avBeam.stopCaptureFaceCalled)
   }
@@ -164,21 +160,21 @@ class RecordSelfieViewModelTests: XCTestCase {
   }
 
   func testDidReceiveNotification_faceCapturingStopped_clearsNotificationAndPopup() async {
-    viewModel.isNotificationPresented = true
+    viewModel.toast = Toast("mock")
     viewModel.notification = .faceCaptureTiltSmile
 
     viewModel.didReceiveNotification(notification: .faceCapturingStopped)
 
     await Task.yield()
 
-    XCTAssertFalse(viewModel.isNotificationPresented)
+    XCTAssertNil(viewModel.toast)
     XCTAssertNil(viewModel.notification)
   }
 
   func testDidReceiveNotification_faceCaptureTiltSmile_showsNotification() async {
     viewModel.didReceiveNotification(notification: .faceCaptureTiltSmile)
     await Task.yield()
-    XCTAssertTrue(viewModel.isNotificationPresented)
+    XCTAssertEqual(viewModel.toast, Toast(AVBeamNotification.faceCaptureTiltSmile.localizedDescription))
     XCTAssertEqual(viewModel.notification, .faceCaptureTiltSmile)
   }
 
@@ -197,7 +193,7 @@ class RecordSelfieViewModelTests: XCTestCase {
 
     await Task.yield()
 
-    XCTAssertTrue(viewModel.isNotificationPresented)
+    XCTAssertEqual(viewModel.toast, Toast(testNotification.localizedDescription))
     XCTAssertEqual(viewModel.notification, testNotification)
   }
 
@@ -214,6 +210,8 @@ class RecordSelfieViewModelTests: XCTestCase {
     XCTAssertTrue(avBeam.stopCaptureFaceCalled)
     XCTAssertEqual(viewModel.destination, .submitEidRequest)
     XCTAssertEqual(viewModel.recordingState, .success)
+    XCTAssertEqual(cameraAccessibilityFeedback.announceCameraDidStopRunningAfterProcessingFinishedCallsCount, 1)
+    XCTAssertEqual(cameraAccessibilityFeedback.announceCameraDidStopRunningAfterProcessingFinishedReceivedAfterProcessingFinished, false)
   }
 
   func testDidCompleteCaptureFace_missingCaseId_handlesError() async {
@@ -225,11 +223,7 @@ class RecordSelfieViewModelTests: XCTestCase {
     try? await Task.sleep(nanoseconds: taskDelay)
 
     XCTAssertNotNil(viewModel.destination)
-    if case .error(let dataset) = viewModel.destination {
-      XCTAssertEqual(dataset, ErrorDataset(EIDRequestError.missingCaseId))
-    } else {
-      XCTFail("Expected error destination")
-    }
+    XCTAssertEqual(viewModel.destination, .error(.retry(AppErrorEvent(from: EIDRequestError.missingCaseId), { _ in })))
   }
 
   func testDidCompleteCaptureFace_saveFilesError_handlesError() async {
@@ -241,17 +235,14 @@ class RecordSelfieViewModelTests: XCTestCase {
     try? await Task.sleep(nanoseconds: taskDelay)
 
     XCTAssertNotNil(viewModel.destination)
-    if case .error(let dataset) = viewModel.destination {
-      XCTAssertEqual(dataset, ErrorDataset(TestingError.error))
-    } else {
-      XCTFail("Expected error destination")
-    }
+    XCTAssertEqual(viewModel.destination, .error(.retry(AppErrorEvent(from: TestingError.error), { _ in })))
   }
 
   // MARK: Private
 
   private var viewModel: RecordSelfieViewModel!
   private var avBeam: AVBeamProtocolSpy!
+  private var cameraAccessibilityFeedback: CameraAccessibilityFeedbackProtocolSpy!
   private var saveEIDRequestFilesUseCase: SaveEIDRequestFilesUseCaseProtocolSpy!
   private var context: EIDRequestContext!
   private let taskDelay: UInt64 = 100_000_000

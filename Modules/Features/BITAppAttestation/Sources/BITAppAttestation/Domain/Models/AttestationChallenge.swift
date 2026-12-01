@@ -3,7 +3,7 @@ public typealias AttestationChallenge = String
 // MARK: - AttestationChallenge.Response
 
 extension AttestationChallenge {
-  public struct Response: Decodable, Equatable, Sendable {
-    public let challenge: AttestationChallenge
+  struct Response: Decodable, Equatable, Sendable {
+    let challenge: AttestationChallenge
   }
 }

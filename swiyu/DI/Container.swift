@@ -1,23 +1,26 @@
-import Factory
+import FactoryKit
 import Foundation
 
+@MainActor
 extension Container {
   var overlayWindowCoordinator: Factory<OverlayWindowCoordinating> {
-    self { @MainActor in OverlayWindowCoordinator() }
+    self { OverlayWindowCoordinator() }
   }
 
   var loginWindowAnimator: Factory<OverlayWindowAnimating> {
-    self { @MainActor in
+    self {
       LoginWindowDismissalAnimator(duration: 0.3)
     }
   }
 
   var privacyWindowAnimator: Factory<OverlayWindowAnimating> {
-    self { @MainActor in
+    self {
       PrivacyWindowDismissalAnimator(duration: 0.2)
     }
   }
+}
 
+extension Container {
   var userInactivityTimeout: Factory<TimeInterval> {
     self { 60 * 2 }
   }

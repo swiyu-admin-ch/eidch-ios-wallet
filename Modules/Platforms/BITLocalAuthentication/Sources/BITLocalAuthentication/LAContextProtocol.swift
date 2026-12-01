@@ -4,7 +4,7 @@ import Spyable
 
 // MARK: - LAContextProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol LAContextProtocol: Sendable {
   var localizedReason: String { get set }
   var interactionNotAllowed: Bool { get set }

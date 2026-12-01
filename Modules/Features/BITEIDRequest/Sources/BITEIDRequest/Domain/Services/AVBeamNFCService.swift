@@ -1,9 +1,12 @@
 import BITAVWrapper
+import BITCore
+import BITEIDRequestShared
+import Foundation
 import Spyable
 
 // MARK: - AVBeamNFCServiceProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol AVBeamNFCServiceProtocol {
   func fetchResult(for caseId: String, packageResult: AVBeamPackageResult) throws -> NFCScanResult
 }
@@ -14,49 +17,58 @@ struct AVBeamNFCService: AVBeamNFCServiceProtocol {
 
   // MARK: Internal
 
-  enum ExtractedDataIndex: Int {
-    case surname = 43
-    case givenName = 44
-    case passportNumber = 46
-    case expirationDate = 188
-  }
-
   func fetchResult(for caseId: String, packageResult: AVBeamPackageResult) throws -> NFCScanResult {
+    let nfcScanResult = try getNFCScanResult(from: packageResult.files)
+
     guard
-      let facePicture = packageResult.files.first(where: { file in
-        file.type == .jpg && file.description == Self.faceImageFileName
-      }) else
-    {
-      throw NFCScanServiceError.cannotReadPicture
+      let summary = nfcScanResult.steps.first?.summary,
+      let nfc = nfcScanResult.steps.first?.nfc,
+      let faceImagePath = nfc.images.first?.faceImagePath
+    else {
+      throw AVBeamNFCServiceError.invalidExtractedData
     }
 
-    let extractedData = packageResult.data.extractedData
-
-    guard
-      let surname = extractedData[ExtractedDataIndex.surname.rawValue],
-      let givenName = extractedData[ExtractedDataIndex.givenName.rawValue],
-      let passportNumber = extractedData[ExtractedDataIndex.passportNumber.rawValue],
-      let expirationDate = extractedData[ExtractedDataIndex.expirationDate.rawValue]
-    else {
-      throw NFCScanServiceError.invalidExtractedData
+    guard let faceImageFile = getFaceImage(from: packageResult.files, path: faceImagePath) else {
+      throw AVBeamNFCServiceError.cannotReadPicture
     }
 
     return NFCScanResult(
-      facePicture: facePicture.data,
-      surname: surname,
-      givenName: givenName,
-      passportNumber: passportNumber,
-      expirationDate: expirationDate)
+      facePicture: faceImageFile.data,
+      surname: summary.lastName,
+      givenName: summary.firstName,
+      passportNumber: summary.documentNumber,
+      expirationDate: summary.dateOfExpiry)
   }
 
   // MARK: Private
 
-  private static let faceImageFileName = "images/id_document_nfc/NFCAvatar.jpg"
+  private func getNFCScanResult(from files: [AVBeamFile]) throws -> ScanExtractedData {
+    guard
+      let nfcFile = files.first(where: { file in file.type == .json && file.description == EIDRequestCaseFile.resultJsonFileName })
+    else {
+      throw AVBeamNFCServiceError.cannotFindResultFile
+    }
+
+    return try JSONDecoder().decode(ScanExtractedData.self, from: nfcFile.data)
+  }
+
+  private func getFaceImage(from files: [AVBeamFile], path: String) -> AVBeamFile? {
+    files.first(where: { file in file.type == .jpg && file.description == path })
+  }
 }
 
-// MARK: - NFCScanServiceError
+// MARK: - AVBeamNFCServiceError
 
-enum NFCScanServiceError: Error {
-  case invalidExtractedData
-  case cannotReadPicture
+enum AVBeamNFCServiceError: String, AppError {
+  case invalidExtractedData = "NF400"
+  case cannotReadPicture = "NF401"
+  case cannotFindResultFile = "NF402"
+
+  var failureReason: String? {
+    switch self {
+    case .invalidExtractedData: "Extracted NFC data is missing some information"
+    case .cannotReadPicture: "Cannot read picture from NFC"
+    case .cannotFindResultFile: "Cannot find NFC scan result file"
+    }
+  }
 }

@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Foundation
 
 /// A regular expression, backed by `NSRegularExpression`, that enforces a hard wall-clock

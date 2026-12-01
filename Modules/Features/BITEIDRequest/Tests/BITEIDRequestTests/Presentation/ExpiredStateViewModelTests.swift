@@ -1,5 +1,5 @@
 import BITL10n
-import Factory
+import FactoryKit
 import Testing
 @testable import BITEIDRequest
 @testable import BITEIDRequestShared
@@ -26,7 +26,7 @@ struct ExpiredStateViewModelTests {
     self.deleteEIDRequestCaseUseCase = deleteEIDRequestCaseUseCase
     self.deletePushIdUseCase = deletePushIdUseCase
 
-    Container.shared.deleteEIDRequestCaseUseCase.register { @MainActor in deleteEIDRequestCaseUseCase }
+    Container.shared.deleteEIDRequestCaseUseCase.register { deleteEIDRequestCaseUseCase }
     Container.shared.deletePushIdUseCase.register { deletePushIdUseCase }
 
     viewModel = try! ExpiredStateViewModel(requestCase: mockRequestCase, delegate: delegate)

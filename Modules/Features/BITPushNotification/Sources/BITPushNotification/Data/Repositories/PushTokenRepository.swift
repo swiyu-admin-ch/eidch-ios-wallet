@@ -1,9 +1,9 @@
-import Factory
+import FactoryKit
 import Spyable
 
 // MARK: - PushTokenRepositoryProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol PushTokenRepositoryProtocol: Sendable {
   func get() async throws -> String
   func getCurrent() async -> String?

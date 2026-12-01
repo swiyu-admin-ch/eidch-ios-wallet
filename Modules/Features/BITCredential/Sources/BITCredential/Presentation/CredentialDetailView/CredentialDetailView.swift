@@ -1,12 +1,13 @@
 import BITActivity
+import BITCore
 import BITCredentialShared
 import BITL10n
 import BITNavigation
+import BITNonCompliance
 import BITTheming
-import Factory
+import FactoryKit
 import Foundation
 import NavigatorUI
-import Refresher
 import SwiftUI
 
 // MARK: - CredentialDetailView
@@ -21,17 +22,6 @@ struct CredentialDetailView: View {
 
   // MARK: Internal
 
-  enum AccessibilityIdentifier: String {
-    case content = "credentialDetailContent"
-    case closeButton
-    case menuButton
-    case refreshButton
-    case batchPrivacyWarning
-    case batchPrivacyWarningButton
-    case deleteButton
-    case card
-  }
-
   var body: some View {
     content
       .alert(isPresented: $viewModel.isDeleteCredentialAlertPresented) {
@@ -45,11 +35,14 @@ struct CredentialDetailView: View {
           }),
           secondaryButton: .cancel(Text(L10n.tkGlobalCancel)))
       }
-      .background(ThemingAssets.Background.secondary.swiftUIColor)
+      .loadingOverlay(isPresented: viewModel.isLoading)
       .navigationBar(.secondaryScroll, scrollEdgeAppearance: .secondary)
       .toast($viewModel.toast, position: .top)
       .navigationCheckpoint(CredentialDetailCheckpoints.refreshedCredential) { refreshedCredential in
         viewModel.handleCredentialRefreshed(refreshedCredential)
+      }
+      .navigationCheckpoint(NonComplianceCheckpoints.reportSubmitted) { submitted in
+        viewModel.handleNonComplianceReport(submitted: submitted)
       }
       .navigationBarBackButtonHidden()
       .navigationTitle(viewModel.credentialViewModel?.credentialDisplay?.name ?? "")
@@ -74,8 +67,16 @@ struct CredentialDetailView: View {
 
   // MARK: Private
 
-  @Environment(\.colorScheme) private var colorScheme
-  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  private enum AccessibilityIdentifier: String {
+    case content = "credentialDetailContent"
+    case closeButton
+    case menuButton
+    case refreshButton
+    case deleteButton
+    case card
+    case reportIssuerButton
+  }
+
   @Environment(\.navigator) private var navigator
 
   @State private var viewModel: CredentialDetailViewModel
@@ -92,7 +93,7 @@ struct CredentialDetailView: View {
     }
 
     ToolbarItem(placement: .navigationBarTrailing) {
-      Button(action: { navigator.returnToHomeSafely() }, label: {
+      Button(action: { navigator.dismiss() }, label: {
         Image(systemName: "xmark")
       })
       .accessibilityLabel(L10n.tkGlobalClosedetailsAlt)
@@ -102,10 +103,8 @@ struct CredentialDetailView: View {
 
   @ViewBuilder
   private var content: some View {
-    if viewModel.isLoading {
-      loadingView
-    } else if let error = viewModel.error {
-      errorView(error)
+    if let errorEvent = viewModel.errorEvent {
+      EmptyStateView(.errorEvent(errorEvent)) {}
     } else if orientation.isPortrait {
       portraitLayout
     } else {
@@ -113,119 +112,83 @@ struct CredentialDetailView: View {
     }
   }
 
-  private var loadingView: some View {
-    VStack {
-      Spacer()
-      ProgressView()
-        .controlSize(.large)
-      Spacer()
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-  }
-
-  private func errorView(_ error: Error) -> some View {
-    EmptyStateView(.error(error: error)) {}
-  }
-
-}
-
-// MARK: - Portrait layout
-
-extension CredentialDetailView {
   private var portraitLayout: some View {
-    ScrollView(showsIndicators: false) {
-      LazyVStack(spacing: .x6) {
-        header
+    List {
+      if let credentialViewModel = viewModel.credentialViewModel {
+        if viewModel.isBatchPrivacyWarningVisible {
+          SectionView {
+            BatchCredentialPrivacyWarning(credentialId: credentialViewModel.credential.id)
+              .listRowInsets(EdgeInsets())
+          }
+          .listRowBackground(Color.clear)
+        }
 
-        contentSection(containsBatchPrivacyWarning: false)
+        SectionView {
+          CredentialCard(credentialViewModel)
+            .accessibilityIdentifier(AccessibilityIdentifier.card.rawValue)
+            .controlSize(.large)
+            .listRowInsets(EdgeInsets())
+        }
+        .listRowBackground(Color.clear)
       }
-      .padding(.top, .defaultVertical)
+
+      contentSection()
     }
-    .refresher {
+    .refreshable {
       await viewModel.refresh()
     }
+    .listSectionSpacing(.x4)
+    .contentMargins(.top, .x2, for: .scrollContent)
+    .scrollContentBackground(.hidden)
+    .background(ThemingAssets.Background.secondary.swiftUIColor.ignoresSafeArea())
+    .accessibilityPriorityFocus()
   }
 
-  @ViewBuilder
-  private var header: some View {
-    if let credentialViewModel = viewModel.credentialViewModel {
-      if viewModel.isBatchPrivacyWarningVisible {
-        batchWarningHeader(credentialViewModel)
-      } else {
-        credentialCardHeader(credentialViewModel)
-          .accessibilityPriorityFocus()
-      }
-    }
-  }
-
-  @ViewBuilder
-  private func batchWarningHeader(_ credentialViewModel: any CredentialViewModelProtocol & CredentialCardViewModelProtocol) -> some View {
-    batchPrivacyWarningSection(credentialViewModel.credential.id)
-      .accessibilityPriorityFocus()
-      .accessibilitySortPriority(AccessibilityPriority.x1.rawValue)
-
-    credentialCardHeader(credentialViewModel)
-  }
-
-  private func credentialCardHeader(_ credentialViewModel: any CredentialViewModelProtocol & CredentialCardViewModelProtocol) -> some View {
-    credentialCard(credentialViewModel)
-      .frame(maxWidth: .infinity)
-      .padding(.horizontal, .x4)
-  }
-}
-
-// MARK: - Landscape layout
-
-extension CredentialDetailView {
   private var landscapeLayout: some View {
     HStack(alignment: .top, spacing: .x6) {
       if let credentialViewModel = viewModel.credentialViewModel {
-        credentialCard(credentialViewModel)
-          .frame(maxWidth: .infinity)
-          .accessibilityPriorityFocus()
+        CredentialCard(credentialViewModel)
+          .accessibilityIdentifier(AccessibilityIdentifier.card.rawValue)
+          .controlSize(.large)
       }
 
-      ScrollView(showsIndicators: false) {
+      List {
+        if let credential = viewModel.credentialViewModel?.credential, viewModel.isBatchPrivacyWarningVisible {
+          SectionView {
+            BatchCredentialPrivacyWarning(credentialId: credential.id)
+              .listRowInsets(EdgeInsets())
+          }
+          .listRowBackground(Color.clear)
+        }
+
         contentSection()
       }
-      .refresher {
+      .refreshable {
         await viewModel.refresh()
       }
+      .listSectionSpacing(.x4)
+      .scrollContentBackground(.hidden)
+      .accessibilityPriorityFocus()
     }
-    .safeAreaPadding(.top, .x4)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    .background(ThemingAssets.Background.secondary.swiftUIColor.ignoresSafeArea())
   }
 }
 
 // MARK: - Components
 
 extension CredentialDetailView {
-
   @ViewBuilder
-  private func contentSection(containsBatchPrivacyWarning: Bool = true) -> some View {
+  private func contentSection() -> some View {
     switch viewModel.credentialViewModel {
     case let verifiableCredential as VerifiableCredentialViewModel:
-      verifiableCredentialContent(verifiableCredential, containsBatchPrivacyWarning: containsBatchPrivacyWarning)
+      verifiableCredentialContent(verifiableCredential)
     case let deferredCredential as DeferredCredentialViewModel:
-      deferredCredentialContent(deferredCredential)
+      DeferredCredentialDetailContent(
+        progressionState: deferredCredential.credential.progressionState,
+        deleteAction: { viewModel.isDeleteCredentialAlertPresented.toggle() })
     default: EmptyView()
     }
-  }
-
-  private func credentialCard(_ credentialViewModel: CredentialCardViewModelProtocol) -> some View {
-    CredentialCard(
-      name: credentialViewModel.credentialDisplay?.name,
-      summary: credentialViewModel.credentialDisplay?.summary,
-      background: credentialViewModel.credentialDisplay?.backgroundColor,
-      logoBase64: credentialViewModel.credentialDisplay?.logoBase64,
-      environment: credentialViewModel.environment,
-      statusBadgeLabel: credentialViewModel.statusText,
-      statusBadgeImage: credentialViewModel.statusImage,
-      statusBadgeStyle: credentialViewModel.statusBadgeStyle,
-      style: credentialViewModel.cardStyle)
-      .accessibilityElement(children: .combine)
-      .accessibilityIdentifier(AccessibilityIdentifier.card.rawValue)
-      .controlSize(.large)
   }
 
   private func menu(_ credentialViewModel: CredentialCardViewModelProtocol) -> some View {
@@ -278,229 +241,44 @@ extension CredentialDetailView {
 // MARK: - Verifiable Credential
 
 extension CredentialDetailView {
-
-  private func batchPrivacyWarningSection(_ credentialId: UUID) -> some View {
-    VStack(alignment: .leading, spacing: .x4) {
-      batchPrivacyWarningHeader {
-        Image(systemName: "exclamationmark.triangle")
-          .foregroundStyle(ThemingAssets.Component.Callout.Alert.symbol.swiftUIColor)
-          .accessibilityHidden(true)
-
-        VStack(alignment: .leading, spacing: 0) {
-          Text(L10n.tkDisplaybatchPrivacyWarningTitle)
-            .font(.custom.bodyEmphasized)
-            .foregroundStyle(ThemingAssets.Label.primary.swiftUIColor)
-
-          Text(L10n.tkDisplaybatchPrivacyWarningBody)
-            .font(.custom.body)
-            .foregroundStyle(ThemingAssets.Label.secondary.swiftUIColor)
-            .multilineTextAlignment(.leading)
-        }
-      }
-
-      Button(action: {
-        navigator.navigate(to: CredentialDestinations.issuanceType(credentialId))
-      }) {
-        Text(L10n.tkDisplaybatchPrivacyWarningButton)
-          .font(.custom.body)
-          .foregroundStyle(ThemingAssets.Brand.Core.navyBlueLabel.swiftUIColor)
-          .frame(maxWidth: .infinity)
-          .frame(minHeight: .x8)
-      }
-      .background(ThemingAssets.Brand.Core.navyBlue.swiftUIColor)
-      .clipShape(.capsule)
-      .accessibilityIdentifier(AccessibilityIdentifier.batchPrivacyWarningButton.rawValue)
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(.x4)
-    .background(ThemingAssets.Background.groupedRow.swiftUIColor)
-    .clipShape(RoundedRectangle(cornerRadius: .x5))
-    .contentShape(.accessibility, .rect(cornerRadius: .x5))
-    .padding(.horizontal, .x4)
-    .accessibilityElement(children: .combine)
-    .accessibilityIdentifier(AccessibilityIdentifier.batchPrivacyWarning.rawValue)
-  }
-
   @ViewBuilder
-  private func issuerSection(_ verifiableCredentialViewModel: VerifiableCredentialViewModel) -> some View {
+  private func verifiableCredentialContent(_ verifiableCredentialViewModel: VerifiableCredentialViewModel) -> some View {
+    SectionView(title: L10n.tkActivityLatestActivitiesTitle) {
+      RecentActivitiesWidget(
+        viewModel.activities,
+        credentialId: verifiableCredentialViewModel.credential.id,
+        isActivityHistoryEnabled: viewModel.isActivityHistoryEnabled)
+    }
+    .groupedRowBackground()
+
+    ClaimClusterSections(verifiableCredentialViewModel.credential.resolvedClusters)
+
     if let issuer = verifiableCredentialViewModel.issuerDisplay {
-      SectionView(title: L10n.tkDisplaydeleteDisplaycredential1Title5) {
-        HStack(alignment: .center, spacing: .x3) {
-          if !dynamicTypeSize.isAccessibilitySize {
-            NormalizedLogoCircular(issuer.image)
-              .controlSize(.mini)
-          }
-          Text(issuer.name ?? L10n.tkErrorNotregisteredTitle)
-            .font(.custom.body)
-            .foregroundColor(ThemingAssets.Label.primary.swiftUIColor)
-            .accessibilityLabel(issuer.name ?? L10n.tkErrorNotregisteredTitle)
-            .multilineTextAlignment(.leading)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, .x6)
-        .padding(.vertical, .x2)
-
-        Divider()
-          .padding(.leading, .x6)
-        issuanceTypeView(
+      SectionView(title: L10n.credentialIssuanceSectionTitle) {
+        IssuerSection(
+          issuer: issuer,
+          credentialId: verifiableCredentialViewModel.credential.id,
+          isBatchPrivacyWarningVisible: viewModel.isBatchPrivacyWarningVisible,
           title: verifiableCredentialViewModel.issuanceTypeTitle,
-          credential: verifiableCredentialViewModel.credential)
+          issuanceDate: verifiableCredentialViewModel.issuanceDate)
       }
+      .groupedRowBackground()
     }
-  }
 
-  @ViewBuilder
-  private func batchPrivacyWarningHeader(@ViewBuilder content: () -> some View) -> some View {
-    if dynamicTypeSize.isAccessibilitySize {
-      VStack(alignment: .leading, spacing: .x2, content: content)
-    } else {
-      HStack(alignment: .top, spacing: .x2, content: content)
-    }
-  }
-
-  private func verifiableCredentialContent(
-    _ verifiableCredentialViewModel: VerifiableCredentialViewModel,
-    containsBatchPrivacyWarning: Bool = true)
-    -> some View
-  {
-    VStack(alignment: .leading, spacing: .x6) {
-      if containsBatchPrivacyWarning {
-        batchPrivacyWarningSection(verifiableCredentialViewModel.credential.id)
-      }
-      RecentActivitiesWidget(viewModel.activities, credentialId: verifiableCredentialViewModel.credential.id, isActivityHistoryEnabled: viewModel.isActivityHistoryEnabled)
-      ClaimClusterList(verifiableCredentialViewModel.credential.resolvedClusters)
-      issuerSection(verifiableCredentialViewModel)
-    }
-  }
-
-  private func issuanceTypeView(title: String, credential: VerifiableCredential) -> some View {
-    Button(action: { navigator.navigate(to: CredentialDestinations.issuanceType(credential.id)) }) {
-      KeyValueCell(key: L10n.tkCredentialIssuanceTypeTitle, value: title) {
-        HStack(spacing: .x4) {
-          if viewModel.isBatchPrivacyWarningVisible {
-            Image(systemName: "exclamationmark.triangle")
-              .foregroundStyle(ThemingAssets.Component.Callout.Alert.symbol.swiftUIColor)
-          }
-
-          Image(systemName: "chevron.right")
-            .font(.system(size: 14))
+    if let destination = viewModel.destination {
+      SectionView {
+        ButtonCell(icon: ThemingAssets.flag.swiftUIImage, title: L10n.credentialReportIssuerButton, role: .destructive) {
+          navigator.navigate(to: CredentialDestinations.external(destination))
         }
-        .accessibilityHidden(true)
+        .accessibilityIdentifier(AccessibilityIdentifier.reportIssuerButton.rawValue)
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(.horizontal, .x6)
+      .groupedRowBackground()
     }
   }
-}
-
-// MARK: - Deferred Credential
-
-extension CredentialDetailView {
-
-  private var inProgressContent: some View {
-    SectionView {
-      VStack(alignment: .leading) {
-        Text(L10n.tkDeferredCredentialDetailsInProgressContentTitle)
-          .font(.custom.bodyBold)
-          .foregroundStyle(ThemingAssets.Label.primary.swiftUIColor)
-          .accessibilityAddTraits(.isHeader)
-        Text(L10n.tkDeferredCredentialDetailsInProgressContentBody)
-          .font(.custom.body)
-          .foregroundStyle(ThemingAssets.Label.primary.swiftUIColor)
-          .multilineTextAlignment(.leading)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .fixedSize(horizontal: false, vertical: true)
-      }
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(.horizontal, .x6)
-      .padding(.vertical, .x4)
-    }
-  }
-
-  private var invalidContent: some View {
-    SectionView {
-      VStack(alignment: .leading) {
-        VStack(alignment: .leading) {
-          Text(L10n.tkDeferredCredentialDetailsInvalidContentTitle)
-            .font(.custom.bodyBold)
-            .foregroundStyle(ThemingAssets.Label.primary.swiftUIColor)
-            .accessibilityAddTraits(.isHeader)
-          Text(L10n.tkDeferredCredentialDetailsInvalidContentBody)
-            .font(.custom.body)
-            .foregroundStyle(ThemingAssets.Label.primary.swiftUIColor)
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-
-        VStack(alignment: .leading) {
-          Text(L10n.tkDeferredCredentialDetailsInvalidContentTitle2)
-            .font(.custom.bodyBold)
-            .foregroundStyle(ThemingAssets.Label.primary.swiftUIColor)
-            .accessibilityAddTraits(.isHeader)
-          Text(L10n.tkDeferredCredentialDetailsInvalidContentBody2)
-            .font(.custom.body)
-            .foregroundStyle(ThemingAssets.Label.primary.swiftUIColor)
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, .x2)
-
-        Button(action: { viewModel.isDeleteCredentialAlertPresented.toggle() }) {
-          Text(L10n.tkDeferredCredentialDetailsInvalidButton)
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.tertiary)
-        .controlSize(.regular)
-        .padding(.top, .x2)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-      }
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(.horizontal, .x6)
-      .padding(.vertical, .x4)
-    }
-  }
-
-  private var issuanceFailedContent: some View {
-    SectionView {
-      VStack(alignment: .leading) {
-        Text(L10n.tkDeferredCredentialDetailsIssuanceFailedContentTitle)
-          .font(.custom.bodyBold)
-          .foregroundStyle(ThemingAssets.Label.primary.swiftUIColor)
-          .accessibilityAddTraits(.isHeader)
-        Text(L10n.tkDeferredCredentialDetailsIssuanceFailedContentBody)
-          .font(.custom.body)
-          .foregroundStyle(ThemingAssets.Label.primary.swiftUIColor)
-          .multilineTextAlignment(.leading)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .fixedSize(horizontal: false, vertical: true)
-      }
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(.horizontal, .x6)
-      .padding(.vertical, .x4)
-    }
-  }
-
-  @ViewBuilder
-  private func deferredCredentialContent(_ deferredCredentialViewModel: DeferredCredentialViewModel) -> some View {
-    switch deferredCredentialViewModel.credential.progressionState {
-    case .inProgress:
-      inProgressContent
-    case .invalid:
-      invalidContent
-    case .issuanceFailed:
-      issuanceFailedContent
-    }
-  }
-
 }
 
 #if DEBUG
 #Preview {
-  CredentialDetailView(credentialId: DeferredCredential.Mock.sample.id)
+  CredentialDetailView(credentialId: VerifiableCredential.Mock.sample.id)
 }
 #endif

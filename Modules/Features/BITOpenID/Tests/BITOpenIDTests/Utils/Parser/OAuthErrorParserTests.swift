@@ -17,7 +17,7 @@ final class OAuthErrorParserTests: XCTestCase {
 
       let parsed = parser.parse(error)
 
-      XCTAssertEqual(parsed as? OpenIdRepositoryError, expectedError)
+      XCTAssertEqual(parsed as? OpenID4VCIRepositoryError, expectedError)
     }
   }
 
@@ -26,7 +26,7 @@ final class OAuthErrorParserTests: XCTestCase {
 
     let parsed = parser.parse(error)
 
-    XCTAssertEqual(parsed as? OpenIdRepositoryError, .invalidClient("invalid_client"))
+    XCTAssertEqual(parsed as? OpenID4VCIRepositoryError, .invalidClient("invalid_client"))
   }
 
   func testParse_useDPoPNonce_returnsUseDPoPNonceRepositoryErrorWithHeaderNonce() throws {
@@ -37,7 +37,7 @@ final class OAuthErrorParserTests: XCTestCase {
 
     let parsed = parser.parse(error)
 
-    XCTAssertEqual(parsed as? OpenIdRepositoryError, .useDPoPNonce("use_dpop_nonce", "auth-server-nonce"))
+    XCTAssertEqual(parsed as? OpenID4VCIRepositoryError, .useDPoPNonce("use_dpop_nonce", "auth-server-nonce"))
   }
 
   func testParse_unknownOAuthError_returnsOriginalNetworkError() throws {
@@ -59,7 +59,7 @@ final class OAuthErrorParserTests: XCTestCase {
 
   private let parser = OAuthErrorParser()
 
-  private let oAuthErrorCodesToError: [String: OpenIdRepositoryError] = [
+  private let oAuthErrorCodesToError: [String: OpenID4VCIRepositoryError] = [
     "invalid_request": .invalidRequest("invalid_request"),
     "invalid_client": .invalidClient("invalid_client"),
     "invalid_grant": .invalidGrant("invalid_grant"),
@@ -67,6 +67,7 @@ final class OAuthErrorParserTests: XCTestCase {
     "unsupported_grant_type": .unsupportedGrantType("unsupported_grant_type"),
     "invalid_scope": .invalidScope("invalid_scope"),
     "invalid_dpop_proof": .invalidDPoPProof("invalid_dpop_proof"),
+    "invalid_tx_code": .invalidTransactionCode("invalid_tx_code"),
   ]
 
   private func makeNetworkError(statusCode: Int, data: Data, headers: [String: String]? = nil) throws -> NetworkError {

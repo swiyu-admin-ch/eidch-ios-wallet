@@ -66,14 +66,6 @@ public struct CredentialCard: View {
               style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
         }
       }
-      .overlay {
-        if environment == .swiyuInt {
-          (controlSize < .regular ? Assets.credentialDemoPatternSmall.swiftUIImage : Assets.credentialDemoPattern.swiftUIImage)
-            .opacity(0.5)
-            .clipped()
-            .accessibilityHidden(true)
-        }
-      }
       content()
         .foregroundStyle(cardColorScheme.standardColor())
         .if(style == .verifiable, transform: {
@@ -93,6 +85,7 @@ public struct CredentialCard: View {
 
   @Environment(\.sizeCategory) private var sizeCategory
   @Environment(\.controlSize) private var controlSize
+  @Environment(\.colorScheme) private var colorScheme
   @State private var size = CGSize.zero
 
   private var name: String?
@@ -259,18 +252,14 @@ public struct CredentialCard: View {
       .scaleEffect(x: 0.8, y: 0.5, anchor: .bottomLeading)
   }
 
-  @ViewBuilder
   private func badges() -> some View {
-    if environment == .swiyuInt {
-      Badge(label: L10n.tkCredentialStatusDemo)
-        .badgeType(.filled(.info))
-        .colorScheme(cardColorScheme == .dark ? .light : .dark)
-        .accessibilityLabel(L10n.tkCredentialStatusDemoAlt)
+    Group {
+      if let statusBadgeLabel, let statusBadgeImage, let statusBadgeStyle {
+        CredentialStatusBadge(label: statusBadgeLabel, image: statusBadgeImage)
+          .badgeType(.filled(statusBadgeStyle))
+      }
     }
-    if let statusBadgeLabel, let statusBadgeImage, let statusBadgeStyle {
-      CredentialStatusBadge(label: statusBadgeLabel, image: statusBadgeImage)
-        .badgeType(.filled(statusBadgeStyle))
-    }
+    .colorScheme(colorScheme)
   }
 
 }

@@ -1,19 +1,26 @@
 import BITCore
 import BITCrypto
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - OCABundleServiceError
 
-enum OCABundleServiceError: Error {
-  case invalidOCAUrl
-  case invalidOCABundle
+enum OCABundleServiceError: String, AppError {
+  case invalidOCAUrl = "OC400"
+  case invalidOCABundle = "OC401"
+
+  var failureReason: String? {
+    switch self {
+    case .invalidOCAUrl: "OCA URL in VC type metadata rendering is invalid"
+    case .invalidOCABundle: "OCA bundle does not pass SRI validation"
+    }
+  }
 }
 
 // MARK: - OCABundleServiceProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol OCABundleServiceProtocol: Sendable {
   func fetchVcSdJwtOcaBundle(from ocaRendering: VcSdJwtOcaRendering) async throws -> RawOcaBundle?
 }
@@ -63,7 +70,6 @@ struct OCABundleService: OCABundleServiceProtocol {
   private func fetchDataRawOcaBundle(from url: URL, with ocaRendering: VcSdJwtOcaRendering) async throws -> RawOcaBundle {
     guard
       url.isValidOCADataFormat,
-      let urlData = url.absoluteString.data(using: .utf8),
       let base64String = url.absoluteString.split(separator: ",").last,
       let rawOcaBundle = Data(base64Encoded: String(base64String))
     else {
@@ -74,6 +80,7 @@ struct OCABundleService: OCABundleServiceProtocol {
       return rawOcaBundle
     }
 
+    let urlData = Data(url.absoluteString.utf8)
     guard try sriValidator.validate(urlData, with: uriIntegrity) else {
       throw OCABundleServiceError.invalidOCABundle
     }

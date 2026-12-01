@@ -33,7 +33,7 @@ public struct ActorInformationView: View {
     guard !actorInformation.isNonCompliant else {
       return L10n.tkBadgeInformationNonCompliantPrimary(actorInformation.actorName)
     }
-    return actorInformation.identity.getPrimaryText(actorName: actorInformation.actorName)
+    return actorInformation.identityTrust.getPrimaryText(actorName: actorInformation.actorName)
   }
 
   private var indentedParagraphTitleText: String? {
@@ -43,9 +43,9 @@ public struct ActorInformationView: View {
 
   private var secondaryText: String? {
     guard !actorInformation.isNonCompliant else {
-      return L10n.tkBadgeInformationNonCompliantHint(actorInformation.actorName, actorInformation.actorName)
+      return L10n.tkBadgeInformationNonCompliantHint
     }
-    return actorInformation.identity.getSecondaryText(actorName: actorInformation.actorName)
+    return actorInformation.identityTrust.getSecondaryText(actorName: actorInformation.actorName)
   }
 
   private var actorImage: some View {
@@ -90,6 +90,6 @@ extension IdentityTrust {
 
 #if DEBUG
 #Preview {
-  ActorInformationView(actorInformation: ActorInformation(identity: .trusted, actorName: "Actor name"))
+  ActorInformationView(actorInformation: ActorInformation(identityTrust: .trusted, actorName: "Actor name"))
 }
 #endif

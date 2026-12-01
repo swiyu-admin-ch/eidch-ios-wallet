@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Foundation
 import XCTest
 @testable import BITEIDRequest
@@ -13,7 +13,7 @@ final class SaveEIDRequestFilesUseCaseTests: XCTestCase {
 
     let repository = EIDRequestCaseRepositoryProtocolSpy()
     self.repository = repository
-    Container.shared.eIDRequestCaseRepository.register { @MainActor in repository }
+    Container.shared.eIDRequestCaseRepository.register { repository }
     useCase = SaveEIDRequestFilesUseCase()
   }
 

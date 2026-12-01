@@ -1,11 +1,11 @@
 import BITVault
-import Factory
+import FactoryKit
 import Security
 import Spyable
 
 // MARK: - AppPepperKeyRepositoryProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol AppPepperKeyRepositoryProtocol: Sendable {
   func create() throws -> VaultKeyPair
   func get() throws -> VaultKeyPair

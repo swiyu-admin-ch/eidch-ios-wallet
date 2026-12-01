@@ -3,7 +3,7 @@ import Foundation
 
 // MARK: - Version
 
-public struct Version: Equatable, Comparable, Sendable {
+public struct Version: Equatable, Hashable, Comparable, Sendable {
 
   // MARK: Lifecycle
 

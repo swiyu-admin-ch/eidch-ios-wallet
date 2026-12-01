@@ -3,7 +3,7 @@ import Spyable
 
 // MARK: - AnyStatus
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol AnyStatus {
   var type: AnyStatusType { get }
 }

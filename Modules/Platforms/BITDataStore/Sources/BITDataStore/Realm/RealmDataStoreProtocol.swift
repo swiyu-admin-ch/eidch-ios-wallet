@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Foundation
 import Realm
 import RealmSwift
@@ -6,6 +6,8 @@ import RealmSwift
 // MARK: - RealmDataStoreProtocol
 
 public protocol RealmDataStoreProtocol: Sendable {
+  func warmDatabase(using configuration: Realm.Configuration) throws
+
   func get<T: RealmFetchable>(_ type: T.Type, configuration: Realm.Configuration) throws -> Results<T>
   func get<T: RealmSwiftObject>(_ type: T.Type, forPrimaryKey: some Any, configuration: Realm.Configuration) throws -> T?
 
@@ -18,9 +20,15 @@ public protocol RealmDataStoreProtocol: Sendable {
 
   @discardableResult
   func write<Result>(configuration: Realm.Configuration, _ block: () throws -> Result) throws -> Result
+  @discardableResult
+  func write<Result>(configuration: Realm.Configuration, _ block: (Realm) throws -> Result) throws -> Result
 }
 
 extension RealmDataStoreProtocol {
+
+  public func warmDatabase() throws {
+    try warmDatabase(using: Container.shared.realmDataStoreConfiguration())
+  }
 
   public func get<T: RealmFetchable>(_ type: T.Type) throws -> Results<T> {
     try get(type, configuration: Container.shared.realmDataStoreConfiguration())
@@ -52,6 +60,11 @@ extension RealmDataStoreProtocol {
 
   @discardableResult
   public func write<Result>(_ block: () throws -> Result) throws -> Result {
+    try write(configuration: Container.shared.realmDataStoreConfiguration(), block)
+  }
+
+  @discardableResult
+  public func write<Result>(_ block: (Realm) throws -> Result) throws -> Result {
     try write(configuration: Container.shared.realmDataStoreConfiguration(), block)
   }
 

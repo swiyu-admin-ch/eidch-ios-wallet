@@ -8,7 +8,7 @@ public typealias VpToken = String
 
 // MARK: - AnyVpTokenGeneratorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol AnyVpTokenGeneratorProtocol: Sendable {
-  func generate(requestObject: RequestObject, credential: any AnyCredential, keyPair: VaultKeyPair?, paths: [ClaimsPathPointer], withOrigin: String?) throws -> VpToken
+  func generate(authorizationRequest: AuthorizationRequest, credential: any AnyCredential, keyPair: VaultKeyPair?, paths: [ClaimsPathPointer], withOrigin: String?) throws -> VpToken
 }

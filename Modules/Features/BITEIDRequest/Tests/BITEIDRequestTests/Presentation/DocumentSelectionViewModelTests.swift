@@ -1,39 +1,74 @@
-import AVFoundation
-import Factory
-import XCTest
+import FactoryKit
+import FactoryTesting
+import Testing
 @testable import BITEIDRequest
 @testable import BITEIDRequestShared
 
-// swiftlint:disable implicitly_unwrapped_optional force_unwrapping force_try
-@MainActor
-class DocumentSelectionViewModelTests: XCTestCase {
+@Suite(.container) @MainActor
+struct DocumentSelectionViewModelTests {
 
-  // MARK: Internal
+  // MARK: Lifecycle
 
-  override func setUp() async throws {
-    try await super.setUp()
+  init() {
     let context = EIDRequestContext()
+    Container.shared.eidRequestContext.register { context }
     self.context = context
-    Container.shared.eidRequestContext.register { @MainActor in context }
     viewModel = DocumentSelectionViewModel()
   }
 
-  override func tearDown() async throws {
-    Container.shared.reset()
-    try await super.tearDown()
+  // MARK: Internal
+
+  @Test
+  func passportSkipsChipConfirmation() {
+    viewModel.didSelect(.passport)
+
+    #expect(viewModel.destination == .dataPrivacyView)
+    #expect(context.identityType == .passport)
   }
 
-  func testOpenScanner() {
+  @Test
+  func identityCardAsksForChipConfirmation() {
     viewModel.didSelect(.identityCard)
 
-    XCTAssertEqual(viewModel.destination, .scanDocumentInformation(isBackEnabled: true))
-    XCTAssertEqual(context.identityType, .identityCard)
+    #expect(viewModel.destination == .chipSymbolConfirmation(.identityCard))
+    #expect(context.identityType == .identityCard)
+  }
+
+  @Test
+  func nonEuEftaPermitAsksForChipConfirmation() {
+    viewModel.didSelect(.nonEuEftaResidentPermit)
+
+    #expect(viewModel.destination == .chipSymbolConfirmation(.nonEuEftaResidentPermit))
+    #expect(context.identityType == .foreignerPermit)
+  }
+
+  @Test
+  func euEftaPermitGoesToOnSiteProcess() {
+    viewModel.didSelect(.euEftaResidentPermit)
+
+    #expect(viewModel.destination == .onSiteProcess(.euEftaResidentPermit))
+    #expect(context.identityType == .foreignerPermit)
+  }
+
+  @Test
+  func legitimationCardGoesToOnSiteProcess() {
+    viewModel.didSelect(.legitimationCard)
+
+    #expect(viewModel.destination == .onSiteProcess(.legitimationCard))
+    #expect(context.identityType == .foreignerPermit)
+  }
+
+  @Test
+  func reselectingOverridesPreviousIdentityType() {
+    viewModel.didSelect(.identityCard)
+    viewModel.didSelect(.passport)
+
+    #expect(viewModel.destination == .dataPrivacyView)
+    #expect(context.identityType == .passport)
   }
 
   // MARK: Private
 
-  private var viewModel: DocumentSelectionViewModel!
-  private var context: EIDRequestContext!
+  private let context: EIDRequestContext
+  private let viewModel: DocumentSelectionViewModel
 }
-
-// swiftlint:enable implicitly_unwrapped_optional force_unwrapping force_try

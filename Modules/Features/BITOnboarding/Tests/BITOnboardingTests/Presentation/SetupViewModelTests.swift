@@ -1,119 +1,133 @@
-// swiftlint:disable force_unwrapping implicitly_unwrapped_optional
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
-import SwiftUI
-import XCTest
+import Testing
 @testable import BITActivity
 @testable import BITAppAuth
 @testable import BITCore
+@testable import BITDataStore
 @testable import BITOnboarding
 @testable import BITSettings
 @testable import BITTestingCore
 
+// MARK: - SetupViewModelTests
+
+@Suite(.container)
 @MainActor
-final class SetupViewModelTests: XCTestCase {
+struct SetupViewModelTests {
+
+  // MARK: Lifecycle
+
+  init() {
+    let registerPinCodeUseCase = RegisterPinCodeUseCaseProtocolSpy()
+    let updateAnalyticsStatusUseCase = UpdateAnalyticStatusUseCaseProtocolSpy()
+    let setActivityHistoryEnabledUseCase = SetActivityHistoryEnabledUseCaseProtocolSpy()
+    let warmDatabaseUseCase = WarmDatabaseUseCaseProtocolSpy()
+
+    Container.shared.registerPinCodeUseCase.register { registerPinCodeUseCase }
+    Container.shared.updateAnalyticsStatusUseCase.register { updateAnalyticsStatusUseCase }
+    Container.shared.setActivityHistoryEnabledUseCase.register { setActivityHistoryEnabledUseCase }
+    Container.shared.warmDatabaseUseCase.register { warmDatabaseUseCase }
+
+    self.registerPinCodeUseCase = registerPinCodeUseCase
+    self.updateAnalyticsStatusUseCase = updateAnalyticsStatusUseCase
+    self.setActivityHistoryEnabledUseCase = setActivityHistoryEnabledUseCase
+    self.warmDatabaseUseCase = warmDatabaseUseCase
+
+    UserDefaults.standard.set(true, forKey: UserDefaultsKey.rootOnboardingIsEnabled.rawValue)
+
+    let context = OnboardingContext()
+    Container.shared.onboardingContext.register { context }
+    self.context = context
+    viewModel = SetupViewModel()
+  }
 
   // MARK: Internal
 
-  @AppStorage(UserDefaultsKey.rootOnboardingIsEnabled.rawValue) var isOnboardingEnabled = true
-
-  override func setUp() async throws {
-    try await super.setUp()
-    registerMocks()
-    isOnboardingEnabled = true
-    router = MockOnboardingInternalRoutes()
-    viewModel = SetupViewModel(router: router)
-  }
-
-  override func tearDown() async throws {
-    Container.shared.reset()
-    try await super.tearDown()
-  }
-
-  func testRunSetup() async {
-    router.context.pincode = "123456"
-    router.context.analyticsOptIn = true
+  @Test
+  func run_whenPinCodeIsAvailable_registersPinCodeAndCompletes() async {
+    context.pincode = "123456"
+    context.analyticsOptIn = true
 
     await viewModel.run()
 
-    XCTAssertEqual(registerPinCodeUseCase.callAsFunctionPinCodeCallsCount, 1)
-    XCTAssertEqual(registerPinCodeUseCase.callAsFunctionPinCodeReceivedPinCode, router.context.pincode)
+    #expect(registerPinCodeUseCase.callAsFunctionPinCodeCallsCount == 1)
+    #expect(registerPinCodeUseCase.callAsFunctionPinCodeReceivedPinCode == context.pincode)
 
-    XCTAssertEqual(updateAnalyticsStatusUseCase.callAsFunctionIsAllowedCallsCount, 1)
-    XCTAssertEqual(updateAnalyticsStatusUseCase.callAsFunctionIsAllowedReceivedIsAllowed, router.context.analyticsOptIn)
+    #expect(updateAnalyticsStatusUseCase.callAsFunctionIsAllowedCallsCount == 1)
+    #expect(updateAnalyticsStatusUseCase.callAsFunctionIsAllowedReceivedIsAllowed == context.analyticsOptIn)
 
-    XCTAssertEqual(setActivityHistoryEnabledUseCase.callAsFunctionCallsCount, 1)
-    XCTAssertEqual(setActivityHistoryEnabledUseCase.callAsFunctionReceivedIsEnabled, true)
+    #expect(setActivityHistoryEnabledUseCase.callAsFunctionCallsCount == 1)
+    #expect(setActivityHistoryEnabledUseCase.callAsFunctionReceivedIsEnabled == true)
 
-    XCTAssertTrue(router.completedCalled)
-    XCTAssertFalse(viewModel.isOnboardingEnabled)
+    #expect(warmDatabaseUseCase.callAsFunctionCalled)
+
+    #expect(viewModel.destination == .completed)
+    #expect(!viewModel.isOnboardingEnabled)
   }
 
-  func testRunSetupWithoutPin() async {
-    router.context.pincode = nil
+  @Test
+  func run_whenPinCodeIsMissing_reportsSetupError() async {
+    context.pincode = nil
 
     await viewModel.run()
 
-    XCTAssertFalse(registerPinCodeUseCase.callAsFunctionPinCodeCalled)
-    XCTAssertFalse(updateAnalyticsStatusUseCase.callAsFunctionIsAllowedCalled)
-    XCTAssertFalse(setActivityHistoryEnabledUseCase.callAsFunctionCalled)
+    #expect(!registerPinCodeUseCase.callAsFunctionPinCodeCalled)
+    #expect(!updateAnalyticsStatusUseCase.callAsFunctionIsAllowedCalled)
+    #expect(!setActivityHistoryEnabledUseCase.callAsFunctionCalled)
+    #expect(!warmDatabaseUseCase.callAsFunctionCalled)
 
-    XCTAssertFalse(router.completedCalled)
-    XCTAssertTrue(router.setupErrorCalled)
-    XCTAssertTrue(viewModel.isOnboardingEnabled)
+    #expect(viewModel.destination?.isSetupError == true)
+    #expect(viewModel.isOnboardingEnabled)
   }
 
-  func testRunSetupError() async {
+  @Test
+  func run_whenPinCodeRegistrationFails_reportsSetupError() async {
     registerPinCodeUseCase.callAsFunctionPinCodeThrowableError = TestingError.error
-    router.context.pincode = "123456"
+    context.pincode = "123456"
 
     await viewModel.run()
 
-    XCTAssertTrue(registerPinCodeUseCase.callAsFunctionPinCodeCalled)
-    XCTAssertEqual(registerPinCodeUseCase.callAsFunctionPinCodeCallsCount, 1)
-    XCTAssertFalse(updateAnalyticsStatusUseCase.callAsFunctionIsAllowedCalled)
-    XCTAssertFalse(setActivityHistoryEnabledUseCase.callAsFunctionCalled)
-    XCTAssertFalse(router.completedCalled)
-    XCTAssertTrue(router.setupErrorCalled)
-    XCTAssertTrue(viewModel.isOnboardingEnabled)
+    #expect(registerPinCodeUseCase.callAsFunctionPinCodeCallsCount == 1)
+    #expect(!updateAnalyticsStatusUseCase.callAsFunctionIsAllowedCalled)
+    #expect(!setActivityHistoryEnabledUseCase.callAsFunctionCalled)
+    #expect(!warmDatabaseUseCase.callAsFunctionCalled)
+
+    #expect(viewModel.destination?.isSetupError == true)
+    #expect(viewModel.isOnboardingEnabled)
   }
 
-  func testRestartSetup() async {
-    router.context.pincode = "123456"
+  @Test
+  func restartSetup_runsTheSetupAgain() async {
+    context.pincode = "123456"
 
-    viewModel.restartSetup()
+    await viewModel.restartSetup()
 
-    try? await Task.sleep(nanoseconds: 3_000_000_000)
+    #expect(registerPinCodeUseCase.callAsFunctionPinCodeCalled)
+    #expect(updateAnalyticsStatusUseCase.callAsFunctionIsAllowedCalled)
+    #expect(setActivityHistoryEnabledUseCase.callAsFunctionCalled)
+    #expect(warmDatabaseUseCase.callAsFunctionCalled)
 
-    XCTAssertTrue(registerPinCodeUseCase.callAsFunctionPinCodeCalled)
-    XCTAssertTrue(updateAnalyticsStatusUseCase.callAsFunctionIsAllowedCalled)
-    XCTAssertTrue(setActivityHistoryEnabledUseCase.callAsFunctionCalled)
-
-    XCTAssertFalse(viewModel.isOnboardingEnabled)
-
-    try? await Task.sleep(nanoseconds: 2_100_000_000)
-    XCTAssertTrue(router.completedCalled)
+    #expect(!viewModel.isOnboardingEnabled)
+    #expect(viewModel.destination == .completed)
   }
 
   // MARK: Private
 
-  private var viewModel: SetupViewModel!
-  private var router: MockOnboardingInternalRoutes!
-  private var registerPinCodeUseCase: RegisterPinCodeUseCaseProtocolSpy!
-  private var updateAnalyticsStatusUseCase: UpdateAnalyticStatusUseCaseProtocolSpy!
-  private var setActivityHistoryEnabledUseCase: SetActivityHistoryEnabledUseCaseProtocolSpy!
+  private let viewModel: SetupViewModel
+  private let context: OnboardingContext
+  private let registerPinCodeUseCase: RegisterPinCodeUseCaseProtocolSpy
+  private let updateAnalyticsStatusUseCase: UpdateAnalyticStatusUseCaseProtocolSpy
+  private let setActivityHistoryEnabledUseCase: SetActivityHistoryEnabledUseCaseProtocolSpy
+  private let warmDatabaseUseCase: WarmDatabaseUseCaseProtocolSpy
 
-  private func registerMocks() {
-    let registerPinCodeUseCase = RegisterPinCodeUseCaseProtocolSpy()
-    self.registerPinCodeUseCase = registerPinCodeUseCase
-    let updateAnalyticsStatusUseCase = UpdateAnalyticStatusUseCaseProtocolSpy()
-    self.updateAnalyticsStatusUseCase = updateAnalyticsStatusUseCase
-    let setActivityHistoryEnabledUseCase = SetActivityHistoryEnabledUseCaseProtocolSpy()
-    self.setActivityHistoryEnabledUseCase = setActivityHistoryEnabledUseCase
+}
 
-    Container.shared.registerPinCodeUseCase.register { @MainActor in registerPinCodeUseCase }
-    Container.shared.updateAnalyticsStatusUseCase.register { @MainActor in updateAnalyticsStatusUseCase }
-    Container.shared.setActivityHistoryEnabledUseCase.register { @MainActor in setActivityHistoryEnabledUseCase }
+// MARK: - OnboardingDestinations + isSetupError
+
+extension OnboardingDestinations {
+  fileprivate var isSetupError: Bool {
+    if case .setupError = self { return true }
+    return false
   }
 }

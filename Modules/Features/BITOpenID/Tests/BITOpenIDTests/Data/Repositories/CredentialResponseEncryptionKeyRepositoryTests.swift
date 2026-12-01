@@ -1,5 +1,5 @@
 // swiftlint: disable implicitly_unwrapped_optional force_unwrapping
-import Factory
+import FactoryKit
 import Foundation
 import XCTest
 @testable import BITCore
@@ -46,7 +46,7 @@ final class CredentialResponseEncryptionKeyRepositoryTests: XCTestCase {
   func testCreate_unsupportedAlgorithm_throws() throws {
     let responseEncryptionMock = CredentialIssuerMetadata.CredentialResponseEncryption(
       supportedAlgorithmValues: [],
-      supportedEncryptionAlgorithms: [.A128GCM],
+      supportedEncryptionAlgorithms: [.A256GCM],
       supportedZipValues: nil,
       encryptionRequired: false)
 
@@ -61,7 +61,7 @@ final class CredentialResponseEncryptionKeyRepositoryTests: XCTestCase {
   private let keyPairMock = VaultKeyPair.Mock.ES256
   private let responseEncryptionMock = CredentialIssuerMetadata.CredentialResponseEncryption(
     supportedAlgorithmValues: [.ECDH_ES],
-    supportedEncryptionAlgorithms: [.A128GCM],
+    supportedEncryptionAlgorithms: [.A256GCM],
     supportedZipValues: [.deflate],
     encryptionRequired: false)
 

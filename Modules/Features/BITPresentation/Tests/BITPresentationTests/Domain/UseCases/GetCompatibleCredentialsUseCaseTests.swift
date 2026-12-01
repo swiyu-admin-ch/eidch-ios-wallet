@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import FactoryTesting
 import Testing
 @testable import BITAnyCredentialFormat
@@ -46,13 +46,13 @@ struct GetCompatibleCredentialsUseCaseTests {
 
   @Test
   func callAsFunction_matchingCredentials_returnsCompatibleCredentials() async throws {
-    let requestObject = RequestObjectJWS.Mock.sample.payload
+    let authorizationRequest = AuthorizationRequestJWS.Mock.sample.payload
     let expectedCredentials = [
       CompatibleCredential(credential: mockCredentials[0], presentingPaths: mockMatchingPaths, dcqlQueryId: "pid"),
     ]
     dcqlCredentialMatcherSpy.matchCredentialsWithReturnValue = expectedCredentials
 
-    let credentials = try await useCase(using: requestObject)
+    let credentials = try await useCase(using: authorizationRequest)
 
     #expect(credentials == expectedCredentials)
     #expect(credentialRepository.getAllAcceptedVerifiableCredentialsCalled)
@@ -64,7 +64,7 @@ struct GetCompatibleCredentialsUseCaseTests {
   func callAsFunction_noMatchingCredentials_returnsEmpty() async throws {
     dcqlCredentialMatcherSpy.matchCredentialsWithReturnValue = []
 
-    let credentials = try await useCase(using: RequestObjectJWS.Mock.sample.payload)
+    let credentials = try await useCase(using: AuthorizationRequestJWS.Mock.sample.payload)
 
     #expect(credentials.isEmpty)
     #expect(credentialRepository.getAllAcceptedVerifiableCredentialsCalled)
@@ -75,7 +75,7 @@ struct GetCompatibleCredentialsUseCaseTests {
   func callAsFunction_emptyWallet() async throws {
     credentialRepository.getAllAcceptedVerifiableCredentialsReturnValue = []
 
-    let credentials = try await useCase(using: RequestObjectJWS.Mock.sample.payload)
+    let credentials = try await useCase(using: AuthorizationRequestJWS.Mock.sample.payload)
 
     #expect(credentials.isEmpty)
     #expect(credentialRepository.getAllAcceptedVerifiableCredentialsCalled)
@@ -87,7 +87,7 @@ struct GetCompatibleCredentialsUseCaseTests {
     dcqlCredentialMatcherSpy.matchCredentialsWithThrowableError = TestingError.error
 
     await #expect(throws: TestingError.error) {
-      try await useCase(using: RequestObjectJWS.Mock.sample.payload)
+      try await useCase(using: AuthorizationRequestJWS.Mock.sample.payload)
     }
   }
 
@@ -100,7 +100,7 @@ struct GetCompatibleCredentialsUseCaseTests {
       CompatibleCredential(credential: $0, presentingPaths: mockMatchingPaths, dcqlQueryId: "vct")
     }
 
-    let matchedCredentials = try await useCase(using: RequestObjectJWS.Mock.sample.payload)
+    let matchedCredentials = try await useCase(using: AuthorizationRequestJWS.Mock.sample.payload)
     let returnedStatuses = try matchedCredentials.map { try selectCredentialBundleItemUseCaseSpy($0.credential).status }
 
     let expectedOrderedStatuses: [CredentialStatus] = [.valid, .unsupported, .unknown, .suspended, .businessExpired]
@@ -112,7 +112,7 @@ struct GetCompatibleCredentialsUseCaseTests {
     let statuses: [CredentialStatus] = [.revoked, .expired, .notYetValid]
     credentialRepository.getAllAcceptedVerifiableCredentialsReturnValue = statuses.map { makeCredential(status: $0) }
 
-    let credentials = try await useCase(using: RequestObjectJWS.Mock.sample.payload)
+    let credentials = try await useCase(using: AuthorizationRequestJWS.Mock.sample.payload)
 
     #expect(credentials.isEmpty)
   }

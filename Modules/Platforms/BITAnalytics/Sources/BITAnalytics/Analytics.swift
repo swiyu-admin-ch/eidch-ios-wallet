@@ -1,8 +1,18 @@
 import Foundation
+import Spyable
 
-// MARK: - Analytics
+// MARK: - AnalyticsProtocol
 
-public typealias AnalyticsProtocol = Loggable & PrivacySettable & ProviderRegisterable
+@Spyable(behindPreprocessorFlag: "DEBUG")
+public protocol AnalyticsProtocol: Sendable {
+  var providers: [AnalyticsProviderProtocol] { get }
+  func register(_ provider: any AnalyticsProviderProtocol)
+  func applyUserPrivacyPolicy(_ isEnabled: Bool) async
+
+  func log(event: AnalyticsEventProtocol)
+  func log(errorEvent: AnalyticsErrorEventProtocol)
+  func log(error: Error)
+}
 
 // MARK: - Analytics
 
@@ -11,7 +21,7 @@ final class Analytics: AnalyticsProtocol, @unchecked Sendable {
   private(set) var isAnalyticsEnabled = false
   private(set) var providers = [AnalyticsProviderProtocol]()
 
-  func log(_ event: AnalyticsEventProtocol) {
+  func log(event: AnalyticsEventProtocol) {
     guard isAnalyticsEnabled else {
       return
     }
@@ -21,7 +31,7 @@ final class Analytics: AnalyticsProtocol, @unchecked Sendable {
     }
   }
 
-  func log(_ errorEvent: AnalyticsErrorEventProtocol) {
+  func log(errorEvent: AnalyticsErrorEventProtocol) {
     guard isAnalyticsEnabled else {
       return
     }
@@ -31,7 +41,7 @@ final class Analytics: AnalyticsProtocol, @unchecked Sendable {
     }
   }
 
-  func log(_ error: Error) {
+  func log(error: Error) {
     guard isAnalyticsEnabled else {
       return
     }

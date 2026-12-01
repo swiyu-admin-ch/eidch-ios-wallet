@@ -2,7 +2,7 @@ import BITCredentialShared
 import BITL10n
 import BITOpenID
 import BITTheming
-import Factory
+import FactoryKit
 import Foundation
 import SwiftUI
 

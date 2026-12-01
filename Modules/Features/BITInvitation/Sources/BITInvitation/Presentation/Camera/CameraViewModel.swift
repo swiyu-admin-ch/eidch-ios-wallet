@@ -1,43 +1,30 @@
 import AVFoundation
-import BITAnalytics
 import BITCore
-import BITCredential
-import BITCredentialShared
-import BITOpenID
 import BITQRCode
 import BITTheming
-import Combine
-import CoreBluetooth
-import Factory
+import FactoryKit
 import NavigatorUI
 
 // MARK: - CameraViewModel
 
 @MainActor
 @Observable
-public class CameraViewModel: Vibrating {
+public class CameraViewModel: ViewModel, Vibrating {
 
   // MARK: Lifecycle
 
-  public init() {
-    errorDestinationStyle = .managedSheet
-    configureBindings()
-  }
-
-  public init(url: URL) {
-    errorDestinationStyle = .push
-    scannerDelay = 0
-    invitationURL = url
+  public override init() {
+    super.init()
   }
 
   isolated deinit {
     cameraManager.stop()
-    proximityTask?.cancel()
+    resetCurrentUrlTask?.cancel()
+    openLoadingScreenTask?.cancel()
   }
 
   // MARK: Public
 
-  public var isLoading = false
   @ObservationIgnored public var cameraManager = CameraManager()
   public var destination: InvitationDestinations?
 
@@ -45,29 +32,26 @@ public class CameraViewModel: Vibrating {
     error
   }
 
-  public var currentInvitationURL: URL? {
-    invitationURL
-  }
-
   public func onAppear() async {
-    if let url = invitationURL, !hasProcessedInitialURL { // Deeplink case
-      hasProcessedInitialURL = true
-      return await setMetadataUrl(url)
-    }
+    guard state == .stopped, cameraPermissionStatus == .authorized else { return }
+    startScanning()
 
-    guard isCameraReady else { return }
-
-    try? cameraManager.configure()
-    cameraManager.start()
-    accessibilityFeedback.announceCameraDidStartRunning()
-
-    guard await (try? getCredentialsCountUseCase() == 0) ?? true else { return }
+    guard await (try? getCredentialsCountUseCase() == 0) ?? true, isScanning else { return }
     notificationState = .tip
   }
 
   public func onCameraPermissionChange(_ permission: AVAuthorizationStatus) async {
-    isCameraReady = permission == .authorized
+    cameraPermissionStatus = permission
+    guard permission == .authorized else {
+      stopScanning()
+      return
+    }
     await onAppear()
+  }
+
+  public func stopScanning() {
+    openLoadingScreenTask?.cancel()
+    state = .stopped
   }
 
   // MARK: Internal
@@ -88,11 +72,18 @@ public class CameraViewModel: Vibrating {
   }
 
   var notificationState: NotificationState?
-  var isScanEnabled = true
-  var onDismiss = false
-  var isBluetoothPermissionRequired = false
 
   private(set) var error: Error?
+  private(set) var errorCode: String?
+
+  var isScanning: Bool {
+    state == .scanning
+  }
+
+  var isLoading: Bool {
+    if case .detected = state { return true }
+    return false
+  }
 
   var isTorchEnabled = false {
     didSet {
@@ -100,256 +91,126 @@ public class CameraViewModel: Vibrating {
     }
   }
 
-  func setMetadataUrl(_ url: URL) async {
-    accessibilityFeedback.announceQRCodeDetected()
-    defer {
-      accessibilityFeedback.stopQRCodeLoadingAnnouncements()
+  var state = State.stopped {
+    didSet {
+      switch state {
+      case .scanning:
+        setCameraRunning(true)
+        if oldValue != .scanning {
+          accessibilityFeedback.announceCameraDidStartRunning()
+        }
+      case .detected:
+        accessibilityFeedback.announceQRCodeDetected()
+      case .completed:
+        setCameraRunning(false)
+      case .stopped:
+        setCameraRunning(false)
+        if !oldValue.hasDetectedCode {
+          accessibilityFeedback.announceCameraDidStopRunning()
+        }
+      }
     }
+  }
+
+  func onCodeDetected(_ urlString: String) async {
+    guard isScanning, urlString != currentUrl, let url = URL(string: urlString) else { return }
+
+    currentUrl = urlString
+    error = nil
+    errorCode = nil
+    notificationState = nil
 
     do {
-      isLoading = true
-      isScanEnabled = false
-      invitationURL = url
-
-      try? await Task.sleep(nanoseconds: scannerDelay)
-      let invitationType = try checkInvitationTypeUseCase.execute(url: url)
-
-      switch invitationType {
-      case .credentialOffer:
-        try await processCredentialOffer(url: url)
-      case .presentation:
-        try await processPresentation(url: url)
-      case .proximityEngagement:
-        try await processProximityEngagement(url: url)
-      }
+      _ = try parseInvitationUseCase(url: url)
+      vibrate(.success)
+      state = .detected(url)
+      await openLoadingScreen(for: url)
     } catch {
+      resetCurrentUrl()
       handleError(error)
     }
   }
 
-  func resetProximityEngagementIfNeeded() {
-    proximityTask?.cancel()
-    proximityTask = nil
-  }
-
   // MARK: Private
 
-  private var invitationURL: URL?
-  private var bag = Set<AnyCancellable>()
-  private let errorDestinationStyle: ErrorDestinationStyle
+  @ObservationIgnored private var resetCurrentUrlTask: Task<Void, Never>?
+  @ObservationIgnored private var openLoadingScreenTask: Task<Void, Never>?
+  private var currentUrl: String?
+  private var cameraPermissionStatus = AVAuthorizationStatus.notDetermined
 
-  private var credential: VerifiableCredential?
-  private var qrCodeObject: AVMetadataMachineReadableCodeObject?
+  @ObservationIgnored @Injected(\.parseInvitationUseCase) private var parseInvitationUseCase
+  @ObservationIgnored @Injected(\.getCredentialsCountUseCase) private var getCredentialsCountUseCase
+  @ObservationIgnored @Injected(\.accessibilityFeedback) private var accessibilityFeedback
+  @ObservationIgnored @Injected(\.repeatedCodeIgnoreInterval) private var repeatedCodeIgnoreInterval
+  @ObservationIgnored @Injected(\.scannerDelay) private var scannerDelay
 
-  @ObservationIgnored private var proximityTask: Task<Void, Never>?
-  private var previousUrl: String?
-  private var hasProcessedInitialURL = false
-  private var isCameraReady = false
-
-  @ObservationIgnored @Injected(\.scannerDelay) private var scannerDelay: UInt64
-  @ObservationIgnored @Injected(\.analytics) private var analytics: AnalyticsProtocol
-  @ObservationIgnored @Injected(\.fetchCredentialUseCase) private var fetchCredentialUseCase: FetchCredentialUseCaseProtocol
-  @ObservationIgnored @Injected(\.fetchPresentationRequestUseCase) private var fetchPresentationRequestUseCase: FetchPresentationRequestUseCaseProtocol
-  @ObservationIgnored @Injected(\.getCredentialsCountUseCase) private var getCredentialsCountUseCase: GetCredentialsCountUseCaseProtocol
-  @ObservationIgnored @Injected(\.checkInvitationTypeUseCase) private var checkInvitationTypeUseCase: CheckInvitationTypeUseCaseProtocol
-  @ObservationIgnored @Injected(\.validateCredentialOfferInvitationUrlUseCase) private var validateCredentialOfferInvitationUrlUseCase: ValidateCredentialOfferInvitationUrlUseCaseProtocol
-  @ObservationIgnored @Injected(\.saveDeferredCredentialUseCase) private var saveDeferredCredentialUseCase: SaveDeferredCredentialUseCaseProtocol
-  @ObservationIgnored @Injected(\.invitationErrorMapper) private var invitationErrorMapper: InvitationErrorMapping
-  @ObservationIgnored @Injected(\.startProximityEngagementUseCase) private var startProximityEngagementUseCase: StartProximityEngagementUseCaseProtocol
-  @ObservationIgnored @Injected(\.isProximityEnabled) private var isProximityEnabled: Bool
-  @ObservationIgnored @Injected(\.accessibilityFeedback) private var accessibilityFeedback: CameraAccessibilityFeedbackProtocol
-
-  private func configureBindings() {
-    observeCapturedObject()
+  private func resetCurrentUrl() {
+    resetCurrentUrlTask?.cancel()
+    guard let url = currentUrl else { return }
+    resetCurrentUrlTask = Task { [weak self, delay = repeatedCodeIgnoreInterval] in
+      try? await Task.sleep(for: delay)
+      guard let self, !Task.isCancelled, currentUrl == url else { return }
+      currentUrl = nil
+    }
   }
 
-  private func observeCapturedObject() {
-    withObservationTracking {
-      _ = cameraManager.capturedObject
-    } onChange: { [weak self] in
-      Task { @MainActor [weak self] in
-        guard let self else { return }
+  private func openLoadingScreen(for url: URL) async {
+    let task = Task { [weak self, delay = scannerDelay] in
+      try? await Task.sleep(for: delay)
+      guard let self, !Task.isCancelled else { return }
+      state = .completed(url)
+      destination = .loading(url, origin: .scan)
+    }
+    openLoadingScreenTask = task
+    await task.value
+  }
 
-        defer { observeCapturedObject() }
-
-        guard
-          !isLoading && isScanEnabled,
-          let qrcode = cameraManager.capturedObject,
-          qrcode != qrCodeObject
-        else { return }
-
-        qrCodeObject = qrcode
+  private func setCameraRunning(_ shouldRun: Bool) {
+    if shouldRun {
+      guard cameraPermissionStatus == .authorized else { return }
+      if !cameraManager.session.isRunning {
+        try? cameraManager.configure()
       }
-    }
-  }
-
-  private func processPresentation(url: URL) async throws {
-    let context = try await fetchPresentationRequestUseCase(url: url)
-
-    isTorchEnabled = false
-    cameraManager.stop()
-    accessibilityFeedback.announceCameraDidStopRunning()
-
-    destination = .external(.presentation(context))
-  }
-
-  private func processCredentialOffer(url: URL) async throws {
-    let credentialOffer = try validateCredentialOfferInvitationUrlUseCase.execute(url)
-    let credential = try await fetchCredentialUseCase.execute(from: credentialOffer)
-
-    if let verifiableCredential = credential as? VerifiableCredential {
-      openCredentialOffer(credential: verifiableCredential)
-    } else if let deferredCredential = credential as? DeferredCredential {
-      try await saveDeferredCredential(deferredCredential)
-    }
-  }
-
-  private func resetTorchAndInvitation() {
-    isTorchEnabled = false
-    invitationURL = nil
-    hasProcessedInitialURL = false
-  }
-
-  private func processProximityEngagement(url: URL) async throws {
-    isTorchEnabled = false
-    cameraManager.stop()
-
-    if CBManager.authorization != .allowedAlways {
-      isScanEnabled = false
-      isBluetoothPermissionRequired = true
-
-      await MainActor.run {
-        isLoading = false
-      }
-      return
-    }
-
-    startObservingProximityState()
-  }
-
-  private func startObservingProximityState() {
-    proximityTask?.cancel()
-    proximityTask = Task { [weak self] in
-      guard
-        let url = self?.invitationURL?.absoluteString,
-        let stream = self?.startProximityEngagementUseCase(qrCode: url) else { return }
-
-      do {
-        for try await event in stream {
-          try self?.handleProximityEvent(event)
-        }
-      } catch is CancellationError {
-        // ignore
-      } catch {
-        self?.handleError(error)
-      }
-    }
-  }
-
-  private func handleProximityEvent(_ event: ProximityEngagementEvent) throws {
-    switch event {
-    case .qrCode:
-      break
-    case .request(let context):
-      isLoading = false
-      destination = .external(.presentation(context))
+      cameraManager.start()
+    } else {
+      isTorchEnabled = false
+      cameraManager.stop()
     }
   }
 
   private func handleError(_ error: Error) {
-    let presentationResponse = (error as? FetchPresentationRequestUseCaseError)?.presentationResponse
+    if error as? ProcessInvitationUseCaseError == .wrongScheme {
+      errorCode = nil
+    } else {
+      errorCode = "\n(\(log(error).displayCode))"
+    }
 
+    let invalidQRCode = InvitationError.invalidQRCode(error)
+    self.error = invalidQRCode
     vibrate(.error)
-    if error as? CheckInvitationTypeError != .wrongScheme {
-      analytics.log(error)
-    }
-    let mappedError = invitationErrorMapper(error) as? InvitationError ?? .invalidQRCode()
-    self.error = mappedError
-
-    isLoading = false
-    isScanEnabled = true
-
-    // full screen error or toast
-    if let errorDataset = mappedError.errorDataset {
-      destination = errorDestination(errorDataset, presentationResponse: presentationResponse)
-    } else {
-      notificationState = .failure(error: mappedError)
-    }
-
-    if mappedError == .invalidQRCode() {
-      invitationURL = nil // Keep the torch enabled
-    } else {
-      resetTorchAndInvitation()
-    }
-  }
-
-  private func errorDestination(_ errorDataset: ErrorDataset, presentationResponse: PresentationResponse?) -> InvitationDestinations {
-    let onClose = Callback<Void> { [weak self] in
-      Task { @MainActor [weak self] in
-        self?.closeErrorView()
-      }
-    }
-
-    switch errorDestinationStyle {
-    case .managedSheet:
-      return .error(errorDataset, onClose, presentationResponse)
-    case .push:
-      return .deeplinkError(errorDataset, onClose, presentationResponse)
-    }
-  }
-
-  private func openCredentialOffer(credential: VerifiableCredential) {
-    isTorchEnabled = false
-    cameraManager.stop()
-    accessibilityFeedback.announceCameraDidStopRunning()
-    vibrate(.success)
-    destination = .offer(credential)
-  }
-
-  private func saveDeferredCredential(_ deferredCredential: DeferredCredential) async throws {
-    try await saveDeferredCredentialUseCase.execute(for: deferredCredential)
-    onDismiss = true
+    notificationState = .failure(error: invalidQRCode)
+    state = cameraPermissionStatus == .authorized ? .scanning : .stopped
   }
 }
-
-// MARK: - QR Scanner
 
 extension CameraViewModel {
 
   public func didMoveFocusArea(to object: AVMetadataMachineReadableCodeObject) {
-    guard
-      isScanEnabled,
-      !isLoading,
-      let urlString = object.stringValue,
-      urlString != previousUrl,
-      let url = URL(string: urlString)
-    else { return }
-
-    previousUrl = urlString
-    vibrate(.success)
-    notificationState = nil
-
-    Timer.scheduledTimer(withTimeInterval: 5, repeats: false) { [weak self] _ in
-      DispatchQueue.main.async { [weak self] in
-        self?.previousUrl = nil
-      }
-    }
-
-    Task {
-      await self.setMetadataUrl(url)
-    }
+    guard isScanning, let urlString = object.stringValue else { return }
+    Task { await onCodeDetected(urlString) }
   }
 }
 
 // MARK: - Navigation || User actions
 
 extension CameraViewModel {
-  func closeErrorView() {
+  func startScanning() {
     error = nil
+    errorCode = nil
     notificationState = nil
     destination = nil
-    isScanEnabled = true
-    cameraManager.start()
+    resetCurrentUrl()
+    state = cameraPermissionStatus == .authorized ? .scanning : .stopped
   }
 
   func closeTipView() {
@@ -361,11 +222,24 @@ extension CameraViewModel {
   }
 }
 
-// MARK: CameraViewModel.ErrorDestinationStyle
+// MARK: CameraViewModel.State
 
 extension CameraViewModel {
-  fileprivate enum ErrorDestinationStyle {
-    case managedSheet
-    case push
+  enum State: Equatable {
+    case stopped
+    case scanning
+    case detected(URL)
+    case completed(URL)
+
+    var hasDetectedCode: Bool {
+      switch self {
+      case .completed,
+           .detected:
+        true
+      case .scanning,
+           .stopped:
+        false
+      }
+    }
   }
 }

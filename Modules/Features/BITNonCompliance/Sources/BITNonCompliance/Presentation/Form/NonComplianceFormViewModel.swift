@@ -1,42 +1,44 @@
-import BITActivity
-import BITL10n
-import BITTheming
-import Factory
+import BITCore
+import FactoryKit
 import SwiftUI
-
-// MARK: - NonComplianceFormViewModelError
-
-enum NonComplianceFormViewModelError: Error, Equatable {
-  case actorDisplayNotFound
-}
-
-// MARK: - NonComplianceFormViewModel
 
 @MainActor
 @Observable
-final class NonComplianceFormViewModel {
+final class NonComplianceFormViewModel: ViewModel {
 
   // MARK: Lifecycle
 
-  init(category: NonComplianceCategory, activityId: UUID) {
-    self.category = category
-    self.activityId = activityId
+  init(reportType: NonComplianceReportType, subject: NonComplianceReportSubject) {
+    self.reportType = reportType
+    self.subject = subject
+    state = .result(NonComplianceFormViewState.Result(
+      actorImage: subject.actorDisplay?.image,
+      actorName: subject.actorDisplay?.name,
+      isSendingEnabled: false,
+      validations: [:]))
+    super.init()
+    validateAllFields()
   }
 
   // MARK: Internal
 
   enum Event {
-    case fetchActorDisplay
     case updateForm(NonComplianceFormCheckpointUpdate)
     case sendReport
   }
 
-  private(set) var state = NonComplianceFormViewState.loading
+  private(set) var state: NonComplianceFormViewState
   var destination: NonComplianceInternalDestinations?
 
   var description = "" {
     didSet {
       validate(.description, value: description)
+    }
+  }
+
+  var reference = "" {
+    didSet {
+      validate(.reference, value: reference)
     }
   }
 
@@ -47,14 +49,15 @@ final class NonComplianceFormViewModel {
   }
 
   var title: String {
-    switch category {
-    case .excessiveDataRequest: L10n.tkNonComplianceReportExcessiveDataTitle
-    }
+    reportType.title
+  }
+
+  var sensitiveDataWarning: String? {
+    reportType.sensitiveDataWarning
   }
 
   func send(_ event: Event) async {
     switch event {
-    case .fetchActorDisplay: await fetchActorDisplay()
     case .updateForm(let update): updateForm(update)
     case .sendReport: await sendReport()
     }
@@ -62,60 +65,57 @@ final class NonComplianceFormViewModel {
 
   // MARK: Private
 
-  private let category: NonComplianceCategory
-  private let activityId: UUID
-  private var actorDisplay: ActivityActorDisplay?
+  private let reportType: NonComplianceReportType
+  private let subject: NonComplianceReportSubject
 
-  @ObservationIgnored @Injected(\.getActivityActorDisplayUseCase) private var getActivityActorDisplayUseCase
   @ObservationIgnored @Injected(\.nonComplianceFormValidator) private var nonComplianceFormValidator
   @ObservationIgnored @Injected(\.submitNonComplianceReportUseCase) private var submitNonComplianceReportUseCase
 
   private func updateForm(_ update: NonComplianceFormCheckpointUpdate) {
     switch update.field {
     case .description: description = update.value
+    case .reference: reference = update.value
     case .email: email = update.value
     }
   }
 
   private func sendReport() async {
     do {
-      try await submitNonComplianceReportUseCase.execute(
-        category: category,
+      try await submitNonComplianceReportUseCase(
+        type: reportType,
         description: description,
-        email: email.isEmpty ? nil : email,
-        activityId: activityId)
+        context: reference,
+        email: email,
+        subject: subject)
       state = .final
     } catch {
-      onError(error)
+      let event = log(error)
+      onError(event)
     }
   }
 
-  private func fetchActorDisplay() async {
-    if case .result = state { return }
-    do {
-      actorDisplay = try getActivityActorDisplayUseCase(activityId)
-      let resultState = NonComplianceFormViewState.Result(actorImage: actorDisplay?.image, actorName: actorDisplay?.name, isSendingEnabled: false, validations: [:])
-      state = .result(resultState)
-    } catch {
-      state = .error(.actorDisplayNotFound)
-    }
-  }
-
-  private func onError(_ error: Error) {
-    destination = .error(dataset: .retry(error, { navigator in
+  private func onError(_ errorEvent: AppErrorEvent) {
+    destination = .error(NonComplianceErrorType.retry(errorEvent, { navigator in
       navigator.pop()
     }))
   }
 
+  private func validateAllFields() {
+    validate(.description, value: description)
+    validate(.email, value: email)
+  }
+
   private func validate(_ field: NonComplianceFormField, value: String) {
-    if case .result(var resultState) = state {
-      var validations = resultState.validations
-      validations[field] = nonComplianceFormValidator.validate(value, for: field)
-      resultState = resultState.changing(\.validations, to: validations)
-      resultState = resultState.changing(
-        \.isSendingEnabled,
-        to: resultState.validations.map(\.key).contains(NonComplianceFormField.mandatoryFields) && resultState.validations.allSatisfy { $0.value == .valid })
-      state = .result(resultState)
-    }
+    guard case .result(var resultState) = state else { return }
+
+    var validations = resultState.validations
+    validations[field] = nonComplianceFormValidator.validate(value, for: field)
+    resultState = resultState.changing(\.validations, to: validations)
+    resultState = resultState.changing(\.isSendingEnabled, to: isSendingEnabled(with: validations))
+    state = .result(resultState)
+  }
+
+  private func isSendingEnabled(with validations: [NonComplianceFormField: NonComplianceFormFieldValidation]) -> Bool {
+    validations.map(\.key).contains(NonComplianceFormField.mandatoryFields) && validations.allSatisfy(\.value.isAccepted)
   }
 }

@@ -1,5 +1,5 @@
 import BITL10n
-import Factory
+import FactoryKit
 import FactoryTesting
 import Foundation
 import Spyable

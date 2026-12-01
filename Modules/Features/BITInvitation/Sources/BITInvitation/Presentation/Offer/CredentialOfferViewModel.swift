@@ -1,20 +1,23 @@
+import BITCore
 import BITCredential
 import BITCredentialShared
 import BITNavigation
 import BITNonCompliance
-import Factory
+import BITTheming
+import FactoryKit
 import NavigatorUI
 import SwiftUI
 
+// MARK: - CredentialOfferViewModel
+
 @MainActor
 @Observable
-final class CredentialOfferViewModel {
+final class CredentialOfferViewModel: ViewModel {
 
   // MARK: Lifecycle
 
-  init(credential: VerifiableCredential, state: CredentialOfferViewModel.State = .loading) {
+  init(credential: VerifiableCredential) {
     self.credential = credential
-    self.state = state
   }
 
   // MARK: Internal
@@ -23,32 +26,32 @@ final class CredentialOfferViewModel {
     case result
     case loading
     case decline
-    case error
   }
 
   let credential: VerifiableCredential
-  var trustInformation: TrustInformation?
-  var actorCompliance = ActorCompliance.compliant
+  var actorCompliance: ActorCompliance?
 
-  var state: State
+  var state = State.loading
   var credentialViewModel: VerifiableCredentialViewModel?
   var alert: CredentialOfferAlert?
   var destination: InvitationDestinations?
 
   var isOfferAccepted = false
   var isOfferDeclined = false
+  var shouldReturnHomeAfterError = false
+
+  var isIssuerReportAllowed: Bool {
+    isNonComplianceReportEnabled
+  }
 
   func onAppear() async {
     do {
-      if trustInformation == nil {
-        let (trustInformation, actorCompliance) = try await fetchIssuanceTrustInformationUseCase(for: credential)
-        self.trustInformation = trustInformation
-        self.actorCompliance = actorCompliance
+      if actorCompliance == nil {
+        actorCompliance = try await checkIdentityTrustAndActorComplianceUseCase(for: credential)
       }
-
       state = .result
     } catch {
-      state = .error
+      handleError(error)
     }
   }
 
@@ -57,26 +60,26 @@ final class CredentialOfferViewModel {
   }
 
   func confirmAccept() async {
-    guard let trustInformation else {
-      state = .error
-      return
-    }
+    guard let actorCompliance else { return }
     do {
-      state = .loading
-
-      try await acceptCredentialUseCase(credential, trustInformation: trustInformation, actorCompliance: actorCompliance)
+      try await acceptCredentialUseCase(credential, actorCompliance: actorCompliance)
       isOfferAccepted = true
     } catch {
-      state = .error
+      handleError(error)
     }
   }
 
   func confirmDecline() async {
-    do {
-      try await deleteCredentialUseCase.execute(credential)
-      isOfferDeclined = true
-    } catch {
-      state = .error
+    await declineOffer { isOfferDeclined = true }
+  }
+
+  func confirmDeclineAndReportIssuer() async {
+    await declineOffer {
+      destination = .external(.declinedOfferReport(
+        evidence: NonComplianceIssuerEvidence(credential: credential),
+        actor: credential.issuerDisplays
+          .findDisplayWithFallback()
+          .map { NonComplianceActorDisplay(name: $0.name, image: $0.image) }))
     }
   }
 
@@ -85,10 +88,8 @@ final class CredentialOfferViewModel {
 
     if !force, case .notCompliant = actorCompliance {
       alert = .nonCompliantActor
-    } else if force || trustInformation?.identity != .unknown {
-      await confirmAccept()
     } else {
-      alert = .unknownIssuer
+      await confirmAccept()
     }
   }
 
@@ -104,6 +105,24 @@ final class CredentialOfferViewModel {
 
   @ObservationIgnored @Injected(\.deleteCredentialUseCase) private var deleteCredentialUseCase: DeleteCredentialUseCaseProtocol
   @ObservationIgnored @Injected(\.acceptCredentialUseCase) private var acceptCredentialUseCase: AcceptCredentialUseCaseProtocol
-  @ObservationIgnored @Injected(\.fetchIssuanceTrustInformationUseCase) private var fetchIssuanceTrustInformationUseCase: FetchIssuanceTrustInformationUseCaseProtocol
+  @ObservationIgnored @Injected(\.checkIdentityTrustAndActorComplianceUseCase) private var checkIdentityTrustAndActorComplianceUseCase: CheckIdentityTrustAndActorComplianceUseCaseProtocol
+  @ObservationIgnored @Injected(\.isNonComplianceReportEnabled) private var isNonComplianceReportEnabled: Bool
 
+  private func declineOffer(onSuccess: () -> Void) async {
+    do {
+      try await deleteCredentialUseCase.execute(credential)
+      onSuccess()
+    } catch {
+      handleError(error)
+    }
+  }
+
+  private func handleError(_ error: Error) {
+    let errorEvent = log(error)
+    destination = .offerError(ErrorDataset(errorEvent), Callback<Void> { [weak self] in
+      Task { @MainActor in
+        self?.shouldReturnHomeAfterError = true
+      }
+    }, nil)
+  }
 }

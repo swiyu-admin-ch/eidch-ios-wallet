@@ -1,5 +1,5 @@
 // swiftlint:disable implicitly_unwrapped_optional
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITEIDRequest
 @testable import BITEIDRequestShared
@@ -16,7 +16,7 @@ class UnknownStateViewModelTests: XCTestCase {
     let updateEIDRequestCaseStatusUseCase = UpdateEIDRequestCaseStatusUseCaseProtocolSpy()
     self.updateEIDRequestCaseStatusUseCase = updateEIDRequestCaseStatusUseCase
 
-    Container.shared.updateEIDRequestCaseStatusUseCase.register { @MainActor in updateEIDRequestCaseStatusUseCase }
+    Container.shared.updateEIDRequestCaseStatusUseCase.register { updateEIDRequestCaseStatusUseCase }
   }
 
   override func tearDown() async throws {

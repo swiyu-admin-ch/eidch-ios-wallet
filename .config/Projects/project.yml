@@ -4,14 +4,13 @@ options:
   developmentLanguage: en
   deploymentTarget: [iOS]
   generateEmptyDirectories: true
+  preGenCommand: mise run upstream-frameworks
   
 settings:
   base:
     SWIFT_VERSION: 6.0
 
 configs:
-  Dev (debug): debug
-  Dev (release): release
   Test (debug): debug
   Test (release): release
   Ref (debug): debug

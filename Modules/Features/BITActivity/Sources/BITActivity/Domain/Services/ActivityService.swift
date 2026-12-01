@@ -1,10 +1,10 @@
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - ActivityServiceProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol ActivityServiceProtocol: Sendable {
   func create(_ activity: Activity, credentialId: UUID) throws
 }

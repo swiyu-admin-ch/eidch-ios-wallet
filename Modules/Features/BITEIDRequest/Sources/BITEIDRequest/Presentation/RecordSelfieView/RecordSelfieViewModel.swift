@@ -1,10 +1,10 @@
-import BITAnalytics
 import BITAVWrapper
+import BITCore
 import BITL10n
 import BITNavigation
 import BITNetworking
 import BITTheming
-import Factory
+import FactoryKit
 import Foundation
 import NavigatorUI
 import SwiftUI
@@ -13,11 +13,12 @@ import SwiftUI
 
 @MainActor
 @Observable
-final class RecordSelfieViewModel {
+final class RecordSelfieViewModel: ViewModel {
 
   // MARK: Lifecycle
 
-  init() {
+  override init() {
+    super.init()
     avBeam.messageDelegate = self
     avBeam.captureFaceDelegate = self
     recordingStateManager.delegate = self
@@ -30,9 +31,9 @@ final class RecordSelfieViewModel {
     case camera
   }
 
+  var toast: Toast?
   var state = StateView.loading
   var recordingState = RecordingState.initial
-  var isNotificationPresented = false
   var notification: AVBeamNotification?
 
   @ObservationIgnored @Injected(\.avBeam) var avBeam: AVBeamProtocol
@@ -98,9 +99,6 @@ final class RecordSelfieViewModel {
       Task.detached { [weak self] in
         do {
           try avBeam.startCaptureFace(config: config)
-          await MainActor.run {
-            self?.state = .camera
-          }
         } catch {
           await MainActor.run {
             self?.handleError(error)
@@ -130,7 +128,7 @@ final class RecordSelfieViewModel {
 
   // MARK: Private
 
-  @ObservationIgnored @Injected(\.analytics) private var analytics: AnalyticsProtocol
+  @ObservationIgnored @Injected(\.cameraAccessibilityFeedback) private var cameraAccessibilityFeedback
   @ObservationIgnored @Injected(\.eidRequestContext) private var context
 
   @ObservationIgnored @Injected(\.saveEIDRequestFilesUseCase) private var saveEIDRequestFilesUseCase
@@ -142,7 +140,7 @@ final class RecordSelfieViewModel {
   @ObservationIgnored @Injected(\.recordingStateManager) private var recordingStateManager
 
   private func reset() {
-    isNotificationPresented = false
+    toast = nil
     notification = nil
     recordingStateManager.stopRecording()
   }
@@ -157,27 +155,22 @@ final class RecordSelfieViewModel {
 
 extension RecordSelfieViewModel: AVBeamMessageDelegate {
 
-  nonisolated func didReceiveError(error: AVBeamError) {
-    Task { @MainActor in
-      analytics.log(error)
-    }
+  func didReceiveError(error: AVBeamError) {
+    log(error)
   }
 
-  nonisolated func didReceiveNotification(notification: AVBeamNotification) {
-    nonisolated(unsafe) let notification = notification
-    Task { @MainActor in
-      switch notification {
-      case .initialized:
-        self.startCamera()
-      case .faceCapturingStopped:
-        self.isNotificationPresented = false
-        self.notification = nil
-      case .faceCapturingStarted:
-        recordingStateManager.startRecording()
-      default:
-        self.isNotificationPresented = true
-        self.notification = notification
-      }
+  func didReceiveNotification(notification: AVBeamNotification) {
+    switch notification {
+    case .initialized:
+      startCamera()
+    case .faceCapturingStopped:
+      toast = nil
+      self.notification = nil
+    case .faceCapturingStarted:
+      recordingStateManager.startRecording()
+    default:
+      toast = Toast(notification.localizedDescription)
+      self.notification = notification
     }
   }
 }
@@ -185,28 +178,28 @@ extension RecordSelfieViewModel: AVBeamMessageDelegate {
 // MARK: AVBeamCaptureFaceDelegate
 
 extension RecordSelfieViewModel: AVBeamCaptureFaceDelegate {
-  nonisolated func didCompleteCaptureFace(packageResult: AVBeamPackageResult) {
-    nonisolated(unsafe) let packageResult = packageResult
-    Task { @MainActor in
-      guard packageResult.data.errorCode == .none else {
-        return self.handleError(packageResult.data.errorCode)
-      }
+  func didCompleteCaptureFace(packageResult: AVBeamPackageResult) {
+    guard packageResult.data.errorCode == .none else {
+      return handleError(packageResult.data.errorCode)
+    }
 
-      recordingStateManager.startProcessing()
+    recordingStateManager.startProcessing()
 
+    Task {
       do {
-        guard let caseId = self.context.caseId else { throw EIDRequestError.missingCaseId }
+        guard let caseId = context.caseId else { throw EIDRequestError.missingCaseId }
         let output = RecordSelfieOutput(packageResult)
-        try await self.saveEIDRequestFilesUseCase.execute(output.files, forRequestCaseId: caseId)
+        try await saveEIDRequestFilesUseCase.execute(output.files, forRequestCaseId: caseId)
 
         try? await Task.sleep(nanoseconds: scanDelay)
         recordingStateManager.finishProcessingSuccessfully()
         try? await Task.sleep(nanoseconds: scanDelay)
 
         try stopCamera()
-        self.destination = .submitEidRequest
+        await cameraAccessibilityFeedback.announceCameraDidStopRunning(afterProcessingFinished: false)
+        destination = .submitEidRequest
       } catch {
-        self.handleError(error)
+        handleError(error)
       }
     }
   }
@@ -217,36 +210,19 @@ extension RecordSelfieViewModel: AVBeamCaptureFaceDelegate {
 extension RecordSelfieViewModel {
 
   private func handleError(_ error: Error) {
-    analytics.log(error)
     stop()
-    destination = .error(errorDataset(for: error))
+
+    guard let avBeamError = error as? AVBeamError else {
+      return destination = .error(.retry(log(error), retryAction))
+    }
+
+    log(avBeamError)
+    destination = .error(.avBeam(avBeamError, retryAction: retryAction))
   }
 
   private func retryAction(_ navigator: Navigator) {
     reset()
-    startCamera()
-    navigator.pop()
-  }
-
-  private func errorDataset(for error: Error) -> ErrorDataset {
-    guard let avBeamError = error as? AVBeamError else {
-      return ErrorDataset.retry(error, retryHandler())
-    }
-
-    return .avBeamError(avBeamError, retryAction: retryHandler(), closeAction: closeHandler())
-  }
-
-  private func closeHandler() -> VoidAction {
-    { [weak self] in
-      self?.coordinator.cleanup()
-    }
-  }
-
-  private func retryHandler() -> NavigatorAction {
-    { [weak self] navigator in
-      self?.reset()
-      navigator.returnToCheckpointSafely(EIDRequestCheckpoints.recordSelfieInformation)
-    }
+    navigator.returnToCheckpointSafely(EIDRequestCheckpoints.recordSelfieInformation)
   }
 }
 

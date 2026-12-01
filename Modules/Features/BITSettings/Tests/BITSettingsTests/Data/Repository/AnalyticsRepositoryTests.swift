@@ -1,7 +1,8 @@
 
-import Factory
+import FactoryKit
 import FactoryTesting
 import Foundation
+import Spyable
 import Testing
 @testable import BITAnalytics
 @testable import BITSettings
@@ -15,7 +16,7 @@ struct AnalyticsRepositoryTests {
     Container.shared.reset()
     UserDefaults.standard.removeObject(forKey: analyticsEnabledKey)
 
-    let analytics = AnalyticsSpy()
+    let analytics = AnalyticsProtocolSpy()
     Container.shared.analytics.register { analytics }
 
     self.analytics = analytics
@@ -31,10 +32,10 @@ struct AnalyticsRepositoryTests {
     #expect(repository.isAnalyticsAllowed() == true)
 
     #expect(analytics.registerCallsCount == 1)
-    #expect(analytics.registerReceivedArguments?.provider is DynatraceProvider)
+    #expect(analytics.registerReceivedProvider is DynatraceProvider)
 
     #expect(analytics.applyUserPrivacyPolicyCallsCount == 1)
-    #expect(analytics.applyUserPrivacyPolicyReceivedArguments?.isEnabled == true)
+    #expect(analytics.applyUserPrivacyPolicyReceivedIsEnabled == true)
   }
 
   @Test
@@ -46,7 +47,7 @@ struct AnalyticsRepositoryTests {
     #expect(!analytics.registerCalled)
 
     #expect(analytics.applyUserPrivacyPolicyCallsCount == 1)
-    #expect(analytics.applyUserPrivacyPolicyReceivedArguments?.isEnabled == false)
+    #expect(analytics.applyUserPrivacyPolicyReceivedIsEnabled == false)
   }
 
   @Test(arguments: [true, false])
@@ -58,7 +59,7 @@ struct AnalyticsRepositoryTests {
 
   // MARK: Private
 
-  private let analytics: AnalyticsSpy
+  private let analytics: AnalyticsProtocolSpy
   private let repository: AnalyticsRepository
 
   private let analyticsEnabledKey = "isAnalyticsUsageAllowed"

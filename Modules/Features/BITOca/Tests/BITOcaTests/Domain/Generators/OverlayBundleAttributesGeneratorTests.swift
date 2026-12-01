@@ -76,18 +76,6 @@ final class OverlayBundleAttributesGeneratorTests: XCTestCase {
     XCTAssertTrue(otherAttribute.dataSources.isEmpty)
   }
 
-  func testGenerate_twoDataSources_returnsAttributeWithLatestDataSources() throws {
-    let dataSources = ["format": [ClaimsPathPointerElement.string("key")]]
-    let overlays = createDataSourceOverlays(for: dataSources)
-    let overlays1x0 = createDataSourceOverlays1x0(for: ["format": [.string("otherKey")]])
-    let ocaBundle = try OcaBundle(captureBases: [rootCaptureBaseMock], overlays: overlays + overlays1x0)
-
-    let attributes = generator.generate(from: ocaBundle)
-
-    let attribute = try XCTUnwrap(attributes.first { $0.name == Self.attributeMock })
-    XCTAssertEqual(attribute.dataSources, dataSources)
-  }
-
   func testGenerate_entries_returnsAttributeWithEntries() throws {
     let code = "code"
     let entries = ["en": [code: "entry_en"], "de": [code: "entry_de"]]
@@ -193,12 +181,6 @@ final class OverlayBundleAttributesGeneratorTests: XCTestCase {
 
   private var generator = OverlayBundleAttributesGenerator()
 
-  private func createDataSourceOverlays1x0(for dataSources: [String: ClaimsPathPointer]) -> [DataSourceOverlay1x0] {
-    dataSources.map { format, dataSource in
-      DataSourceOverlay1x0(captureBaseDigest: Self.rootCaptureBaseDigest, format: format, attributeSources: [Self.attributeMock: dataSource])
-    }
-  }
-
   private func createDataSourceOverlays(for dataSources: [String: ClaimsPathPointer]) -> [DataSourceOverlay2x0] {
     dataSources.map { format, dataSource in
       DataSourceOverlay2x0(captureBaseDigest: Self.rootCaptureBaseDigest, format: format, attributeSources: [Self.attributeMock: dataSource])
@@ -213,9 +195,9 @@ final class OverlayBundleAttributesGeneratorTests: XCTestCase {
     return overlays + [entryCodeOverlay]
   }
 
-  private func createLabelOverlays(for labels: [String: String]) -> [LabelOverlay1x0] {
+  private func createLabelOverlays(for labels: [String: String]) -> [LabelOverlay1x1] {
     labels.map { language, label in
-      LabelOverlay1x0(captureBaseDigest: Self.rootCaptureBaseDigest, language: language, attributeLabels: [Self.attributeMock: label], attributeCategories: nil, categoryLabels: nil)
+      LabelOverlay1x1(captureBaseDigest: Self.rootCaptureBaseDigest, language: language, attributeLabels: [Self.attributeMock: label], attributeCategories: nil, categoryLabels: nil)
     }
   }
 }

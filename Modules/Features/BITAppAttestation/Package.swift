@@ -22,14 +22,14 @@ let package = Package(
     .package(path: "../../Platforms/BITCrypto"),
     .package(path: "../../Platforms/BITDataStore"),
     .package(path: "../../Platforms/BITNetworking"),
-    .package(url: "https://github.com/hmlongco/Factory", exact: "2.5.3"),
+    .package(url: "https://github.com/hmlongco/Factory", exact: "3.4.0"),
   ],
   targets: [
     .target(
       name: "BITAppAttestation",
       dependencies: [
         .product(name: "BITJWT", package: "BITJWT"),
-        .product(name: "Factory", package: "Factory"),
+        .product(name: "FactoryKit", package: "Factory"),
         .product(name: "BITCrypto", package: "BITCrypto"),
         .product(name: "BITCore", package: "BITCore"),
         .product(name: "BITEntities", package: "BITEntities"),

@@ -1,15 +1,16 @@
 import BITAnyCredentialFormat
+import BITCore
 import BITCredentialShared
 import BITCrypto
 import BITSdJWT
 import BITVault
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - MapCredentialsToKeyBindingsUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol MapCredentialsToKeyBindingsUseCaseProtocol: Sendable {
   func callAsFunction(credentials: [AnyCredential], keyPairs: [VaultKeyPair]) throws -> [CredentialWithKeyBinding]
   func callAsFunction(credentials: [AnyCredential], keyBindings: [KeyBinding]) throws -> [CredentialWithKeyBinding]
@@ -69,8 +70,10 @@ struct MapCredentialsToKeyBindingsUseCase: MapCredentialsToKeyBindingsUseCasePro
         throw MapCredentialsToKeyBindingsUseCaseError.invalidKeyBindingAlgorithm
       }
 
-      let options: VaultOptions = keyBinding.bindingType == .hardware ? .secureEnclave : .none
-      return try keyManager.getKeyPair(withIdentifier: keyBinding.id.uuidString, algorithm: algorithm, options: options)
+      return try keyManager.getKeyPair(
+        withIdentifier: keyBinding.id.uuidString,
+        algorithm: algorithm,
+        options: keyBinding.vaultOptions)
     }
 
     return try callAsFunction(credentials: credentials, keyPairs: keyPairs)
@@ -85,8 +88,16 @@ struct MapCredentialsToKeyBindingsUseCase: MapCredentialsToKeyBindingsUseCasePro
 
 // MARK: - MapCredentialsToKeyBindingsUseCaseError
 
-enum MapCredentialsToKeyBindingsUseCaseError: Error {
-  case invalidCredentialFormat
-  case noMatchingKeyBinding
-  case invalidKeyBindingAlgorithm
+enum MapCredentialsToKeyBindingsUseCaseError: String, AppError {
+  case invalidCredentialFormat = "MC000"
+  case noMatchingKeyBinding = "MC400"
+  case invalidKeyBindingAlgorithm = "MC401"
+
+  var failureReason: String? {
+    switch self {
+    case .invalidCredentialFormat: "Credential format is not supported"
+    case .noMatchingKeyBinding: "No matching credential key binding found on credential response"
+    case .invalidKeyBindingAlgorithm: "Credential key binding algorithm is not supported"
+    }
+  }
 }

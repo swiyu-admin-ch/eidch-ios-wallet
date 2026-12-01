@@ -1,25 +1,27 @@
+import BITCore
 import BITL10n
 import BITLocalAuthentication
-import Factory
+import FactoryKit
 import Foundation
 import LocalAuthentication
 import Spyable
 
 // MARK: - ChangeBiometricStatusUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol ChangeBiometricStatusUseCaseProtocol: Sendable {
   func callAsFunction(with uniquePassphrase: Data) async throws
 }
 
 // MARK: - ChangeBiometricStatusError
 
-enum ChangeBiometricStatusError: String, Error, CustomStringConvertible {
-  case userCancel
-  case biometricRetry
+enum ChangeBiometricStatusError: String, AppError {
+  case userCancel = "CB400"
 
-  var description: String {
-    rawValue
+  var failureReason: String? {
+    switch self {
+    case .userCancel: "User cancelled biometric dialog"
+    }
   }
 }
 

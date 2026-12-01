@@ -3,7 +3,7 @@ import Spyable
 
 /// Ensuring the integrity of resources following Subresource Integrity (SRI) specification
 /// https://www.w3.org/TR/SRI
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol SRIValidatorProtocol: Sendable {
 
   /// Validates the provided data against the given integrity hash-expression (e.g. "sha256-abc123").

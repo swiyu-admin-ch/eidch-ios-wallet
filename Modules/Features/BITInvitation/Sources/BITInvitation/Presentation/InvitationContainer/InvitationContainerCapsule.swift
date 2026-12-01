@@ -65,7 +65,7 @@ struct InvitationContainerCapsule: View {
           .accessibilityHidden(true)
         Text(title)
       }
-      .font(.custom.subheadline)
+      .font(isSelected ? .custom.subheadlineBold : .custom.subheadline)
       .foregroundStyle(ThemingAssets.Brand.Core.navyBlue.swiftUIColor)
       .padding(.horizontal, .defaultHorizontal)
       .padding(.vertical, .defaultVertical)

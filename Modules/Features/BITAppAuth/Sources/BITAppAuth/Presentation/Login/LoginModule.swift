@@ -1,5 +1,5 @@
 import BITNavigation
-import Factory
+import FactoryKit
 import Foundation
 import UIKit
 
@@ -12,14 +12,12 @@ public class LoginModule {
 
   public init(router: LoginRouter = Container.shared.loginRouter()) {
     let router = router
-    let viewModel = Container.shared.loginViewModel(router)
-    let viewController = LoginHostingController(rootView: LoginView(viewModel: viewModel))
+    let viewController = LoginHostingController(rootView: LoginView(router: router))
     let navigation = UINavigationController(rootViewController: viewController)
     router.viewController = navigation
 
     self.router = router
     self.viewController = navigation
-    self.viewModel = viewModel
   }
 
   // MARK: Public
@@ -35,7 +33,6 @@ public class LoginModule {
   // MARK: Internal
 
   let router: LoginRouter
-  let viewModel: LoginViewModel
 
 }
 

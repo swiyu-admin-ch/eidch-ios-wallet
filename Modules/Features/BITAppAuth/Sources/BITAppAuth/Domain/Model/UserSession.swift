@@ -1,18 +1,25 @@
+import BITCore
 import BITLocalAuthentication
-import Factory
+import FactoryKit
 import Foundation
 import LocalAuthentication
 import Spyable
 
 // MARK: - UserSessionError
 
-public enum UserSessionError: Error {
-  case notLoggedIn
+public enum UserSessionError: String, AppError {
+  case notLoggedIn = "US000"
+
+  public var failureReason: String? {
+    switch self {
+    case .notLoggedIn: "User is currently not logged in and tries to use LAContext"
+    }
+  }
 }
 
 // MARK: - Session
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol Session: Sendable {
 
   /// Indicates whether the user is currently logged in.

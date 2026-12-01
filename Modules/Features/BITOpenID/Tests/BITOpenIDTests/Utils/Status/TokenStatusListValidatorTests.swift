@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Foundation
 import XCTest
 @testable import BITAnyCredentialFormat
@@ -63,7 +63,7 @@ final class TokenStatusListValidatorTests: XCTestCase {
   }
 
   func testValidate_fetchThrowsError_shouldReturnUnknown() async {
-    openIdRepositorySpy.fetchCredentialStatusFromThrowableError = TestingError.error
+    openID4VCIRepositorySpy.fetchCredentialStatusFromThrowableError = TestingError.error
 
     let result = await validator.validate(mockStatus, issuer: Self.issuerMock)
 
@@ -81,7 +81,7 @@ final class TokenStatusListValidatorTests: XCTestCase {
   func testValidate_statusListWithInvalidSubject_shouldReturnUnknown() async {
     let payload = TokenStatusList(subject: "invalid", issuedAt: jwsMock.payload.issuedAt, statusList: jwsMock.payload.statusList)
     let jws = JWS(payload: payload, rawPayload: jwsMock.rawPayload, rawJWS: jwsMock.rawJWS, header: jwsMock.header)
-    openIdRepositorySpy.fetchCredentialStatusFromReturnValue = jws
+    openID4VCIRepositorySpy.fetchCredentialStatusFromReturnValue = jws
 
     let result = await validator.validate(mockStatus, issuer: Self.issuerMock)
 
@@ -130,7 +130,7 @@ final class TokenStatusListValidatorTests: XCTestCase {
 
   private var mockStatus = VcSdJwtTokenStatus(statusList: VcSdJwtTokenStatus.StatusList(index: indexMock, uri: statusListUriMock))
 
-  private var openIdRepositorySpy: OpenIDRepositoryProtocolSpy!
+  private var openID4VCIRepositorySpy: OpenID4VCIRepositoryProtocolSpy!
   private var tokenStatusListDecoderSpy: TokenStatusListDecoderProtocolSpy!
   private var jwsValidatorMock: JWSValidatorMock<TokenStatusList>!
   private var didResolverSpy: DidResolverHelperProtocolSpy!
@@ -138,8 +138,8 @@ final class TokenStatusListValidatorTests: XCTestCase {
   private var validator: TokenStatusListValidator!
 
   private func registerMocks() {
-    let openIdRepositorySpy = OpenIDRepositoryProtocolSpy()
-    self.openIdRepositorySpy = openIdRepositorySpy
+    let openID4VCIRepositorySpy = OpenID4VCIRepositoryProtocolSpy()
+    self.openID4VCIRepositorySpy = openID4VCIRepositorySpy
     let jwsValidatorMock = JWSValidatorMock<TokenStatusList>()
     self.jwsValidatorMock = jwsValidatorMock
     let didResolverSpy = DidResolverHelperProtocolSpy()
@@ -149,7 +149,7 @@ final class TokenStatusListValidatorTests: XCTestCase {
     let tokenStatusListDecoderSpy = TokenStatusListDecoderProtocolSpy()
     self.tokenStatusListDecoderSpy = tokenStatusListDecoderSpy
 
-    Container.shared.openIDRepository.register { openIdRepositorySpy }
+    Container.shared.openID4VCIRepository.register { openID4VCIRepositorySpy }
     Container.shared.tokenStatusListDecoder.register { tokenStatusListDecoderSpy }
     Container.shared.jwsValidator.register { jwsValidatorMock }
     Container.shared.didResolverHelper.register { didResolverSpy }
@@ -158,7 +158,7 @@ final class TokenStatusListValidatorTests: XCTestCase {
   }
 
   private func success() {
-    openIdRepositorySpy.fetchCredentialStatusFromReturnValue = jwsMock
+    openID4VCIRepositorySpy.fetchCredentialStatusFromReturnValue = jwsMock
     tokenStatusListDecoderSpy.decodeIndexReturnValue = StatusCode(0)
   }
 }

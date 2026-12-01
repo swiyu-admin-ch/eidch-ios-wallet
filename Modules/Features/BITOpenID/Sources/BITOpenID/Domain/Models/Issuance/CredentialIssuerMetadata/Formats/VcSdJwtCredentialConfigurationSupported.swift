@@ -65,11 +65,18 @@ extension CredentialIssuerMetadata {
       credentialSigningAlgValuesSupported = try container.decodeIfPresent([String].self, forKey: .credentialSigningAlgValuesSupported)
 
       var proofTypes = [ProofType]()
-      if let proofTypesContainer = try? container.nestedContainer(keyedBy: ProofType.CodingKeys.self, forKey: .proofTypesSupported) {
-        if let jwt = try proofTypesContainer.decodeIfPresent(JwtProofType.self, forKey: .jwt) {
-          proofTypes.append(.jwt(jwt))
+      if let rawProofTypesContainer = try? container.nestedContainer(keyedBy: DynamicCodingKey.self, forKey: .proofTypesSupported) {
+        if !rawProofTypesContainer.allKeys.isEmpty {
+          let proofTypesContainer = try container.nestedContainer(keyedBy: ProofType.CodingKeys.self, forKey: .proofTypesSupported)
+          if let jwt = try proofTypesContainer.decodeIfPresent(JwtProofType.self, forKey: .jwt) {
+            proofTypes.append(.jwt(jwt))
+          }
+          if proofTypes.isEmpty { throw VcSdJwtCredentialConfigurationSupportedError.invalidProofType }
         }
-        if proofTypes.isEmpty { throw VcSdJwtCredentialConfigurationSupportedError.invalidProofType }
+      } else {
+        guard cryptographicBindingMethods == nil else {
+          throw VcSdJwtCredentialConfigurationSupportedError.invalidProofType
+        }
       }
       proofTypesSupported = proofTypes
 
@@ -88,13 +95,16 @@ extension CredentialIssuerMetadata {
     public let vctIntegrity: String?
     public let vctMetadataUri: String?
     public let vctMetadataUriIntegrity: String?
-    #warning("TODO: is required once TP 2.0 is enforced")
     public let protectedIssuanceAuthorizationTrustStatement: ProtectedIssuanceAuthorizationTrustStatement?
 
     public let proofTypesSupported: [ProofType]
 
     public let credentialMetadata: CredentialMetadata?
     public var credentialRefreshDisabled: Bool
+
+    public var vcSchemaId: String {
+      vct
+    }
 
     // MARK: Internal
 
@@ -113,8 +123,14 @@ extension CredentialIssuerMetadata {
       case credentialRefreshDisabled = "credential_refresh_disabled"
     }
 
-    enum VcSdJwtCredentialConfigurationSupportedError: Error {
-      case invalidProofType
+    enum VcSdJwtCredentialConfigurationSupportedError: String, AppError {
+      case invalidProofType = "VS300"
+
+      var failureReason: String? {
+        switch self {
+        case .invalidProofType: "Credential issuer metdata has invalid proof type"
+        }
+      }
     }
   }
 }

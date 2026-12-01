@@ -1,4 +1,5 @@
-import Factory
+import FactoryKit
+import FactoryTesting
 import Foundation
 import Testing
 @testable import BITAnyCredentialFormat
@@ -14,14 +15,12 @@ import Testing
 
 // MARK: - MetadataCredentialGeneratorTests
 
-@Suite(.serialized)
+@Suite(.container)
 struct MetadataCredentialGeneratorTests {
 
   // MARK: Lifecycle
 
   init() {
-    Container.shared.reset()
-
     let imageValidatorSpy = ImageValidatorProtocolSpy()
     Container.shared.imageValidator.register { imageValidatorSpy }
     Container.shared.valueTypeResolver.register { ValueTypeResolver() }

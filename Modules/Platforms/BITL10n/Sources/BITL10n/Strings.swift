@@ -669,9 +669,376 @@ public enum L10n {
     L10n.tr("Localizable", "biometricSetup_touchid_text", fallback: "TouchID")
   }
 
+  /// Issuance
+  public static var credentialIssuanceSectionTitle: String {
+    L10n.tr("Localizable", "credential_issuance_sectionTitle", fallback: "Issuance")
+  }
+
+  /// Date
+  public static var credentialIssuanceDateCellTitle: String {
+    L10n.tr("Localizable", "credential_issuanceDate_cellTitle", fallback: "Date")
+  }
+
+  /// Issuance date
+  public static var credentialIssuanceDateSectionTitle: String {
+    L10n.tr("Localizable", "credential_issuanceDate_sectionTitle", fallback: "Issuance date")
+  }
+
+  /// Issued on
+  public static var credentialIssuedOnCellTitle: String {
+    L10n.tr("Localizable", "credential_issuedOn_cellTitle", fallback: "Issued on")
+  }
+
+  /// Last update
+  public static var credentialLastUpdateSectionTitle: String {
+    L10n.tr("Localizable", "credential_lastUpdate_sectionTitle", fallback: "Last update")
+  }
+
   /// Refuse
   public static var credentialOfferRefuseButton: String {
     L10n.tr("Localizable", "credential_offer_refuseButton", fallback: "Refuse")
+  }
+
+  /// Report Issuer
+  public static var credentialReportIssuerButton: String {
+    L10n.tr("Localizable", "credential_reportIssuer_button", fallback: "Report Issuer")
+  }
+
+  /// This credential can’t be updated.
+  ///
+  /// If any information is incorrect or out of date, please contact the issuer.
+  public static var credentialUpdateUnavailableBody: String {
+    L10n.tr("Localizable", "credential_update_unavailable_body", fallback: "This credential can’t be updated.\n\nIf any information is incorrect or out of date, please contact the issuer.")
+  }
+
+  /// Update not possible
+  public static var credentialUpdateUnavailableTitle: String {
+    L10n.tr("Localizable", "credential_update_unavailable_title", fallback: "Update not possible")
+  }
+
+  /// Updated on
+  public static var credentialUpdatedOnCellTitle: String {
+    L10n.tr("Localizable", "credential_updatedOn_cellTitle", fallback: "Updated on")
+  }
+
+  /// Invalid transaction code
+  public static var credentialOfferErrorInvalidTransactionCodeBody: String {
+    L10n.tr("Localizable", "credentialOffer_error_invalidTransactionCode_body", fallback: "Invalid transaction code")
+  }
+
+  /// Camera off
+  public static var eidRequestCameraOffAlt: String {
+    L10n.tr("Localizable", "eidRequest_camera_off_alt", fallback: "Camera off")
+  }
+
+  /// Camera running
+  public static var eidRequestCameraOnAlt: String {
+    L10n.tr("Localizable", "eidRequest_camera_on_alt", fallback: "Camera running")
+  }
+
+  /// Also possible
+  public static var eidRequestDocumentSelectionAlsoPossibleSectionTitle: String {
+    L10n.tr("Localizable", "eidRequest_documentSelection_alsoPossible_sectionTitle", fallback: "Also possible")
+  }
+
+  /// EU/EFTA residence permit
+  public static var eidRequestDocumentSelectionEuEftaResidentPermitCellTitle: String {
+    L10n.tr("Localizable", "eidRequest_documentSelection_euEfta_residentPermit_cellTitle", fallback: "EU/EFTA residence permit")
+  }
+
+  /// Can only be used online if it has a chip. The next step shows you how to check.
+  public static var eidRequestDocumentSelectionIdentityCardCellBody: String {
+    L10n.tr("Localizable", "eidRequest_documentSelection_identityCard_cellBody", fallback: "Can only be used online if it has a chip. The next step shows you how to check.")
+  }
+
+  /// Swiss identity card
+  public static var eidRequestDocumentSelectionIdentityCardCellTitle: String {
+    L10n.tr("Localizable", "eidRequest_documentSelection_identityCard_cellTitle", fallback: "Swiss identity card")
+  }
+
+  /// You will scan it in the next steps.
+  public static var eidRequestDocumentSelectionInfoCardCellBody: String {
+    L10n.tr("Localizable", "eidRequest_documentSelection_infoCard_cellBody", fallback: "You will scan it in the next steps.")
+  }
+
+  /// Which document do you want to use?
+  public static var eidRequestDocumentSelectionInfoCardCellTitle: String {
+    L10n.tr("Localizable", "eidRequest_documentSelection_infoCard_cellTitle", fallback: "Which document do you want to use?")
+  }
+
+  /// Legitimation cards
+  public static var eidRequestDocumentSelectionLegitimationCardCellTitle: String {
+    L10n.tr("Localizable", "eidRequest_documentSelection_legitimationCard_cellTitle", fallback: "Legitimation cards")
+  }
+
+  /// Non-EU/EFTA residence permit
+  public static var eidRequestDocumentSelectionNonEuEftaResidentPermit: String {
+    L10n.tr("Localizable", "eidRequest_documentSelection_nonEuEfta_residentPermit", fallback: "Non-EU/EFTA residence permit")
+  }
+
+  /// Has the chip needed to order your e-ID online.
+  public static var eidRequestDocumentSelectionPassportCellBody: String {
+    L10n.tr("Localizable", "eidRequest_documentSelection_passport_cellBody", fallback: "Has the chip needed to order your e-ID online.")
+  }
+
+  /// Swiss passport
+  public static var eidRequestDocumentSelectionPassportCellTitle: String {
+    L10n.tr("Localizable", "eidRequest_documentSelection_passport_cellTitle", fallback: "Swiss passport")
+  }
+
+  /// Residence permits
+  public static var eidRequestDocumentSelectionPermitSectionTitle: String {
+    L10n.tr("Localizable", "eidRequest_documentSelection_permit_sectionTitle", fallback: "Residence permits")
+  }
+
+  /// Choose your ID
+  public static var eidRequestDocumentSelectionTitle: String {
+    L10n.tr("Localizable", "eidRequest_documentSelection_title", fallback: "Choose your ID")
+  }
+
+  /// Scan your passport
+  public static var eidRequestMrzScannerPassportScreenTitle: String {
+    L10n.tr("Localizable", "eidRequest_mrzScanner_passport_screenTitle", fallback: "Scan your passport")
+  }
+
+  /// Look for this symbol on the front of your card, as shown below.
+  public static var eidRequestNfcLogoInfoInfoCardCellBody: String {
+    L10n.tr("Localizable", "eidRequest_nfcLogoInfo_infoCard_cellBody", fallback: "Look for this symbol on the front of your card, as shown below.")
+  }
+
+  /// Does your ID card have the symbol for data chip?
+  public static var eidRequestNfcLogoInfoInfoCardCellTitle: String {
+    L10n.tr("Localizable", "eidRequest_nfcLogoInfo_infoCard_cellTitle", fallback: "Does your ID card have the symbol for data chip?")
+  }
+
+  /// Example ID card showing the NFC chip symbol on the front
+  public static var eidRequestNfcLogoInfoInfoCardImageAlt: String {
+    L10n.tr("Localizable", "eidRequest_nfcLogoInfo_infoCard_image_alt", fallback: "Example ID card showing the NFC chip symbol on the front")
+  }
+
+  /// Not sure if your document has a chip? Tap 'Yes', we will check it for you when you scan your document.
+  public static var eidRequestNfcLogoInfoInfoCardNote: String {
+    L10n.tr("Localizable", "eidRequest_nfcLogoInfo_infoCard_note", fallback: "Not sure if your document has a chip? Tap 'Yes', we will check it for you when you scan your document.")
+  }
+
+  /// No
+  public static var eidRequestNfcLogoInfoNegativeButton: String {
+    L10n.tr("Localizable", "eidRequest_nfcLogoInfo_negative_button", fallback: "No")
+  }
+
+  /// Yes
+  public static var eidRequestNfcLogoInfoPositiveButton: String {
+    L10n.tr("Localizable", "eidRequest_nfcLogoInfo_positive_button", fallback: "Yes")
+  }
+
+  /// Chip symbol
+  public static var eidRequestNfcLogoInfoTitle: String {
+    L10n.tr("Localizable", "eidRequest_nfcLogoInfo_title", fallback: "Chip symbol")
+  }
+
+  /// Adjust the position and try again
+  public static var eidRequestNfcScanAdjustPositionBody: String {
+    L10n.tr("Localizable", "eidRequest_nfcScan_adjustPosition_body", fallback: "Adjust the position and try again")
+  }
+
+  /// The document could not be read. Hold your document steady against the phone and try again.
+  public static var eidRequestNfcScanFailedBody: String {
+    L10n.tr("Localizable", "eidRequest_nfcScan_failed_body", fallback: "The document could not be read. Hold your document steady against the phone and try again.")
+  }
+
+  /// Document scan not completed
+  public static var eidRequestNfcScanFailedTitle: String {
+    L10n.tr("Localizable", "eidRequest_nfcScan_failed_title", fallback: "Document scan not completed")
+  }
+
+  /// Keep still until the process finishes
+  public static var eidRequestNfcScanKeepStillBody: String {
+    L10n.tr("Localizable", "eidRequest_nfcScan_keepStill_body", fallback: "Keep still until the process finishes")
+  }
+
+  /// Move slowly until a signal is detected
+  public static var eidRequestNfcScanMoveSlowlyBody: String {
+    L10n.tr("Localizable", "eidRequest_nfcScan_moveSlowly_body", fallback: "Move slowly until a signal is detected")
+  }
+
+  /// Hold passport against the back of your device
+  public static var eidRequestNfcScanPassportHoldBody: String {
+    L10n.tr("Localizable", "eidRequest_nfcScan_passport_hold_body", fallback: "Hold passport against the back of your device")
+  }
+
+  /// How your phone reads the passport
+  public static var eidRequestNfcScanPassportTitle: String {
+    L10n.tr("Localizable", "eidRequest_nfcScan_passport_title", fallback: "How your phone reads the passport")
+  }
+
+  /// Remove your phone case
+  public static var eidRequestNfcScanRemoveCaseBody: String {
+    L10n.tr("Localizable", "eidRequest_nfcScan_removeCase_body", fallback: "Remove your phone case")
+  }
+
+  /// Hold residence permit against the back of your device
+  public static var eidRequestNfcScanResidentPermitHoldBody: String {
+    L10n.tr("Localizable", "eidRequest_nfcScan_residentPermit_hold_body", fallback: "Hold residence permit against the back of your device")
+  }
+
+  /// How your phone reads the residence permit
+  public static var eidRequestNfcScanResidentPermitTitle: String {
+    L10n.tr("Localizable", "eidRequest_nfcScan_residentPermit_title", fallback: "How your phone reads the residence permit")
+  }
+
+  /// Hold Swiss identity card against the back of your device
+  public static var eidRequestNfcScanSwissIdHoldBody: String {
+    L10n.tr("Localizable", "eidRequest_nfcScan_swissId_hold_body", fallback: "Hold Swiss identity card against the back of your device")
+  }
+
+  /// How your phone reads the Swiss identity card
+  public static var eidRequestNfcScanSwissIdTitle: String {
+    L10n.tr("Localizable", "eidRequest_nfcScan_swissId_title", fallback: "How your phone reads the Swiss identity card")
+  }
+
+  /// If it doesn’t work:
+  public static var eidRequestNfcScanTroubleshootingTitle: String {
+    L10n.tr("Localizable", "eidRequest_nfcScan_troubleshooting_title", fallback: "If it doesn’t work:")
+  }
+
+  /// To order your e-ID online, you need an identity document with a chip. Your residence permit does not have one, but you can order your e-ID in person at an office.
+  public static var eidRequestNoChipDocumentResidentPermitBody: String {
+    L10n.tr("Localizable", "eidRequest_noChipDocument_residentPermit_body", fallback: "To order your e-ID online, you need an identity document with a chip. Your residence permit does not have one, but you can order your e-ID in person at an office.")
+  }
+
+  /// Order on-site
+  public static var eidRequestNoChipDocumentResidentPermitOnSiteButton: String {
+    L10n.tr("Localizable", "eidRequest_noChipDocument_residentPermit_onSite_button", fallback: "Order on-site")
+  }
+
+  /// Not now
+  public static var eidRequestNoChipDocumentResidentPermitSkipButton: String {
+    L10n.tr("Localizable", "eidRequest_noChipDocument_residentPermit_skip_button", fallback: "Not now")
+  }
+
+  /// To order your e-ID online, you need an identity document with a chip. Your Swiss identity card doesn’t have one, but you can use your Swiss passport or order your e-ID in person at an office.
+  public static var eidRequestNoChipDocumentSwissIdBody: String {
+    L10n.tr("Localizable", "eidRequest_noChipDocument_swissId_body", fallback: "To order your e-ID online, you need an identity document with a chip. Your Swiss identity card doesn’t have one, but you can use your Swiss passport or order your e-ID in person at an office.")
+  }
+
+  /// Order on-site
+  public static var eidRequestNoChipDocumentSwissIdOnSiteButton: String {
+    L10n.tr("Localizable", "eidRequest_noChipDocument_swissId_onSite_button", fallback: "Order on-site")
+  }
+
+  /// Use Swiss passport
+  public static var eidRequestNoChipDocumentSwissIdUsePassportButton: String {
+    L10n.tr("Localizable", "eidRequest_noChipDocument_swissId_usePassport_button", fallback: "Use Swiss passport")
+  }
+
+  /// This document has no chip
+  public static var eidRequestNoChipDocumentTitle: String {
+    L10n.tr("Localizable", "eidRequest_noChipDocument_title", fallback: "This document has no chip")
+  }
+
+  /// Your e-ID has been added to your wallet.
+  public static var eidRequestNotificationClosedBody: String {
+    L10n.tr("Localizable", "eidRequest_notification_closed_body", fallback: "Your e-ID has been added to your wallet.")
+  }
+
+  /// Choose a date and time that suits you.
+  public static var eidRequestOnSiteProcessBookAppointmentCellBody: String {
+    L10n.tr("Localizable", "eidRequest_onSiteProcess_bookAppointment_cellBody", fallback: "Choose a date and time that suits you.")
+  }
+
+  /// Book an appointment
+  public static var eidRequestOnSiteProcessBookAppointmentCellTitle: String {
+    L10n.tr("Localizable", "eidRequest_onSiteProcess_bookAppointment_cellTitle", fallback: "Book an appointment")
+  }
+
+  /// Enter your details in the request form.
+  public static var eidRequestOnSiteProcessFillFormCellBody: String {
+    L10n.tr("Localizable", "eidRequest_onSiteProcess_fillForm_cellBody", fallback: "Enter your details in the request form.")
+  }
+
+  /// Fill in the form
+  public static var eidRequestOnSiteProcessFillFormCellTitle: String {
+    L10n.tr("Localizable", "eidRequest_onSiteProcess_fillForm_cellTitle", fallback: "Fill in the form")
+  }
+
+  /// How it works
+  public static var eidRequestOnSiteProcessHowItWorksSectionTitle: String {
+    L10n.tr("Localizable", "eidRequest_onSiteProcess_howItWorks_sectionTitle", fallback: "How it works")
+  }
+
+  /// Book an appointment online and visit the office in person. The office checks your identity there.
+  public static var eidRequestOnSiteProcessInfoCardCellBody: String {
+    L10n.tr("Localizable", "eidRequest_onSiteProcess_infoCard_cellBody", fallback: "Book an appointment online and visit the office in person. The office checks your identity there.")
+  }
+
+  /// Order your e-ID at an office
+  public static var eidRequestOnSiteProcessInfoCardCellTitle: String {
+    L10n.tr("Localizable", "eidRequest_onSiteProcess_infoCard_cellTitle", fallback: "Order your e-ID at an office")
+  }
+
+  /// Open request form
+  public static var eidRequestOnSiteProcessOnSiteRequestButton: String {
+    L10n.tr("Localizable", "eidRequest_onSiteProcess_onSiteRequest_button", fallback: "Open request form")
+  }
+
+  /// https://swiyu.admin.ch/en
+  public static var eidRequestOnSiteProcessOnSiteRequestLinkValue: String {
+    L10n.tr("Localizable", "eidRequest_onSiteProcess_onSiteRequest_linkValue", fallback: "https://swiyu.admin.ch/en")
+  }
+
+  /// Receive e-ID in swiyu wallet
+  public static var eidRequestOnSiteProcessReceiveEidCellTitle: String {
+    L10n.tr("Localizable", "eidRequest_onSiteProcess_receiveEid_cellTitle", fallback: "Receive e-ID in swiyu wallet")
+  }
+
+  /// Order on-site
+  public static var eidRequestOnSiteProcessTitle: String {
+    L10n.tr("Localizable", "eidRequest_onSiteProcess_title", fallback: "Order on-site")
+  }
+
+  /// Use Swiss passport
+  public static var eidRequestOnSiteProcessUsePassportButton: String {
+    L10n.tr("Localizable", "eidRequest_onSiteProcess_usePassport_button", fallback: "Use Swiss passport")
+  }
+
+  /// Your identity is checked and your e-ID is issued.
+  public static var eidRequestOnSiteProcessVisitOfficeCellBody: String {
+    L10n.tr("Localizable", "eidRequest_onSiteProcess_visitOffice_cellBody", fallback: "Your identity is checked and your e-ID is issued.")
+  }
+
+  /// Visit the office
+  public static var eidRequestOnSiteProcessVisitOfficeCellTitle: String {
+    L10n.tr("Localizable", "eidRequest_onSiteProcess_visitOffice_cellTitle", fallback: "Visit the office")
+  }
+
+  /// Choose one of the following. Your answer decides which documents you can use.
+  public static var eidRequestResidenceStatusSelectionInfoCardCellBody: String {
+    L10n.tr("Localizable", "eidRequest_residenceStatusSelection_infoCard_cellBody", fallback: "Choose one of the following. Your answer decides which documents you can use.")
+  }
+
+  /// Which applies to you?
+  public static var eidRequestResidenceStatusSelectionInfoCardCellTitle: String {
+    L10n.tr("Localizable", "eidRequest_residenceStatusSelection_infoCard_cellTitle", fallback: "Which applies to you?")
+  }
+
+  /// EU/EFTA or non-EU/EFTA
+  public static var eidRequestResidenceStatusSelectionResidencePermitCellBody: String {
+    L10n.tr("Localizable", "eidRequest_residenceStatusSelection_residencePermit_cellBody", fallback: "EU/EFTA or non-EU/EFTA")
+  }
+
+  /// I have a residence permit
+  public static var eidRequestResidenceStatusSelectionResidencePermitCellTitle: String {
+    L10n.tr("Localizable", "eidRequest_residenceStatusSelection_residencePermit_cellTitle", fallback: "I have a residence permit")
+  }
+
+  /// Swiss passport or identity card
+  public static var eidRequestResidenceStatusSelectionSwissCitizenCellBody: String {
+    L10n.tr("Localizable", "eidRequest_residenceStatusSelection_swissCitizen_cellBody", fallback: "Swiss passport or identity card")
+  }
+
+  /// I am a Swiss citizen
+  public static var eidRequestResidenceStatusSelectionSwissCitizenCellTitle: String {
+    L10n.tr("Localizable", "eidRequest_residenceStatusSelection_swissCitizen_cellTitle", fallback: "I am a Swiss citizen")
   }
 
   /// No data found…
@@ -721,6 +1088,31 @@ public enum L10n {
     L10n.tr("Localizable", "global_cancel", fallback: "Cancel")
   }
 
+  /// Continue
+  public static var globalContinueBody: String {
+    L10n.tr("Localizable", "global_continue_body", fallback: "Continue")
+  }
+
+  /// Password
+  public static var globalPasswordBody: String {
+    L10n.tr("Localizable", "global_password_body", fallback: "Password")
+  }
+
+  /// Recommended
+  public static var globalRecommended: String {
+    L10n.tr("Localizable", "global_recommended", fallback: "Recommended")
+  }
+
+  /// Please wait while we verify the details.
+  public static var invitationProcessingBody: String {
+    L10n.tr("Localizable", "invitation_processing_body", fallback: "Please wait while we verify the details.")
+  }
+
+  /// Checking the request…
+  public static var invitationProcessingTitle: String {
+    L10n.tr("Localizable", "invitation_processing_title", fallback: "Checking the request…")
+  }
+
   /// Help & Contact
   public static var menuHelpBody: String {
     L10n.tr("Localizable", "menu_help_body", fallback: "Help & Contact")
@@ -741,9 +1133,214 @@ public enum L10n {
     L10n.tr("Localizable", "menu_settings_body", fallback: "Settings")
   }
 
-  /// Continue
-  public static var onboardingContinue: String {
-    L10n.tr("Localizable", "onboarding_continue", fallback: "Continue")
+  /// Your text is within the allowed length.
+  public static var nonComplianceReportFormDescriptionBelowMaximumNote: String {
+    L10n.tr("Localizable", "nonCompliance_reportForm_description_belowMaximum_note", fallback: "Your text is within the allowed length.")
+  }
+
+  /// Maximum number of characters reached.
+  public static var nonComplianceReportFormDescriptionMaximumReachedNote: String {
+    L10n.tr("Localizable", "nonCompliance_reportForm_description_maximumReached_note", fallback: "Maximum number of characters reached.")
+  }
+
+  /// Minimum number of characters reached.
+  public static var nonComplianceReportFormDescriptionMinimumReachedNote: String {
+    L10n.tr("Localizable", "nonCompliance_reportForm_description_minimumReached_note", fallback: "Minimum number of characters reached.")
+  }
+
+  /// Provide a URL, location, product name, or other reference related to the reported issue.
+  public static var nonComplianceReportFormReferenceCellBody: String {
+    L10n.tr("Localizable", "nonCompliance_reportForm_reference_cellBody", fallback: "Provide a URL, location, product name, or other reference related to the reported issue.")
+  }
+
+  /// Reference (optional)
+  public static var nonComplianceReportFormReferenceCellTitle: String {
+    L10n.tr("Localizable", "nonCompliance_reportForm_reference_cellTitle", fallback: "Reference (optional)")
+  }
+
+  /// Send report
+  public static var nonComplianceReportFormSendButton: String {
+    L10n.tr("Localizable", "nonCompliance_reportForm_send_button", fallback: "Send report")
+  }
+
+  /// The associated credential and its metadata will be attached automatically to help investigate your report. This information may contain personal or sensitive data. Visit our Privacy Statement for more information.
+  public static var nonComplianceReportFormSensitiveDataWarningBody: String {
+    L10n.tr("Localizable", "nonCompliance_reportForm_sensitiveDataWarning_body", fallback: "The associated credential and its metadata will be attached automatically to help investigate your report. This information may contain personal or sensitive data. Visit our Privacy Statement for more information.")
+  }
+
+  /// Help us investigate a potential compliance issue. We will only transmit the information needed to process your report, including technical data from your wallet.
+  public static var nonComplianceReportIntroBody: String {
+    L10n.tr("Localizable", "nonCompliance_reportIntro_body", fallback: "Help us investigate a potential compliance issue. We will only transmit the information needed to process your report, including technical data from your wallet.")
+  }
+
+  /// Privacy Statement
+  public static var nonComplianceReportIntroPrivacyStatementLinkText: String {
+    L10n.tr("Localizable", "nonCompliance_reportIntro_privacyStatement_linkText", fallback: "Privacy Statement")
+  }
+
+  /// https://swiyu.admin.ch/en/swiyu-wallet-privacy-statement
+  public static var nonComplianceReportIntroPrivacyStatementLinkValue: String {
+    L10n.tr("Localizable", "nonCompliance_reportIntro_privacyStatement_linkValue", fallback: "https://swiyu.admin.ch/en/swiyu-wallet-privacy-statement")
+  }
+
+  /// Report a compliance concern
+  public static var nonComplianceReportIntroTitle: String {
+    L10n.tr("Localizable", "nonCompliance_reportIntro_title", fallback: "Report a compliance concern")
+  }
+
+  /// Report successfully transmitted
+  public static var nonComplianceReportSentNotification: String {
+    L10n.tr("Localizable", "nonCompliance_reportSent_notification", fallback: "Report successfully transmitted")
+  }
+
+  /// The issuer issued credentials they should not have issued.
+  public static var nonComplianceReportTypeDubiousCredentialIssuanceBody: String {
+    L10n.tr("Localizable", "nonCompliance_reportType_dubiousCredentialIssuance_body", fallback: "The issuer issued credentials they should not have issued.")
+  }
+
+  /// Improper credential issuance
+  public static var nonComplianceReportTypeDubiousCredentialIssuanceTitle: String {
+    L10n.tr("Localizable", "nonCompliance_reportType_dubiousCredentialIssuance_title", fallback: "Improper credential issuance")
+  }
+
+  /// False identity
+  public static var nonComplianceReportTypeFalseIdentityTitle: String {
+    L10n.tr("Localizable", "nonCompliance_reportType_falseIdentity_title", fallback: "False identity")
+  }
+
+  /// The issuer is not who they claim to be.
+  public static var nonComplianceReportTypeFalseIdentityIssuerBody: String {
+    L10n.tr("Localizable", "nonCompliance_reportType_falseIdentityIssuer_body", fallback: "The issuer is not who they claim to be.")
+  }
+
+  /// The verifier is not who they claim to be.
+  public static var nonComplianceReportTypeFalseIdentityVerifierBody: String {
+    L10n.tr("Localizable", "nonCompliance_reportType_falseIdentityVerifier_body", fallback: "The verifier is not who they claim to be.")
+  }
+
+  /// The credential contains illegal content or is intended for an illegal purpose.
+  public static var nonComplianceReportTypeIllegalContentOrPurposeBody: String {
+    L10n.tr("Localizable", "nonCompliance_reportType_illegalContentOrPurpose_body", fallback: "The credential contains illegal content or is intended for an illegal purpose.")
+  }
+
+  /// Illegal or harmful content
+  public static var nonComplianceReportTypeIllegalContentOrPurposeTitle: String {
+    L10n.tr("Localizable", "nonCompliance_reportType_illegalContentOrPurpose_title", fallback: "Illegal or harmful content")
+  }
+
+  /// I would like to report another case.
+  public static var nonComplianceReportTypeOtherBody: String {
+    L10n.tr("Localizable", "nonCompliance_reportType_other_body", fallback: "I would like to report another case.")
+  }
+
+  /// Other
+  public static var nonComplianceReportTypeOtherTitle: String {
+    L10n.tr("Localizable", "nonCompliance_reportType_other_title", fallback: "Other")
+  }
+
+  /// The credential contains sensitive information that is not marked as sensitive.
+  public static var nonComplianceReportTypeSensitiveDataNotDeclaredBody: String {
+    L10n.tr("Localizable", "nonCompliance_reportType_sensitiveDataNotDeclared_body", fallback: "The credential contains sensitive information that is not marked as sensitive.")
+  }
+
+  /// Sensitive data not marked
+  public static var nonComplianceReportTypeSensitiveDataNotDeclaredTitle: String {
+    L10n.tr("Localizable", "nonCompliance_reportType_sensitiveDataNotDeclared_title", fallback: "Sensitive data not marked")
+  }
+
+  /// The verifier is not registered in the trust register.
+  public static var nonComplianceReportTypeVerificationNotRegisteredBody: String {
+    L10n.tr("Localizable", "nonCompliance_reportType_verificationNotRegistered_body", fallback: "The verifier is not registered in the trust register.")
+  }
+
+  /// Verification not registered
+  public static var nonComplianceReportTypeVerificationNotRegisteredTitle: String {
+    L10n.tr("Localizable", "nonCompliance_reportType_verificationNotRegistered_title", fallback: "Verification not registered")
+  }
+
+  /// • Include uppercase and lowercase letters, numbers, and special characters
+  public static var passwordRecommendationsCharactersBody: String {
+    L10n.tr("Localizable", "password_recommendations_characters_body", fallback: "• Include uppercase and lowercase letters, numbers, and special characters")
+  }
+
+  /// • Make it long
+  public static var passwordRecommendationsLengthBody: String {
+    L10n.tr("Localizable", "password_recommendations_length_body", fallback: "• Make it long")
+  }
+
+  /// • Use a password manager
+  public static var passwordRecommendationsPasswordManagerBody: String {
+    L10n.tr("Localizable", "password_recommendations_passwordManager_body", fallback: "• Use a password manager")
+  }
+
+  /// Password recommendations
+  public static var passwordRecommendationsTitle: String {
+    L10n.tr("Localizable", "password_recommendations_title", fallback: "Password recommendations")
+  }
+
+  /// Make sure you remember your password. It cannot be reset. If you forget it, you’ll permanently lose access to all your credentials.
+  public static var passwordWarningBody: String {
+    L10n.tr("Localizable", "password_warning_body", fallback: "Make sure you remember your password. It cannot be reset. If you forget it, you’ll permanently lose access to all your credentials.")
+  }
+
+  /// Empty
+  public static var passwordMeterStrengthEmpty: String {
+    L10n.tr("Localizable", "passwordMeter_strength_empty", fallback: "Empty")
+  }
+
+  /// Moderate
+  public static var passwordMeterStrengthModerate: String {
+    L10n.tr("Localizable", "passwordMeter_strength_moderate", fallback: "Moderate")
+  }
+
+  /// Strong
+  public static var passwordMeterStrengthStrong: String {
+    L10n.tr("Localizable", "passwordMeter_strength_strong", fallback: "Strong")
+  }
+
+  /// Weak
+  public static var passwordMeterStrengthWeak: String {
+    L10n.tr("Localizable", "passwordMeter_strength_weak", fallback: "Weak")
+  }
+
+  /// Report this request
+  public static var presentResultDeclinedReportButton: String {
+    L10n.tr("Localizable", "present_result_declined_report_button", fallback: "Report this request")
+  }
+
+  /// Decline and report
+  public static var receiveDeclineOfferDeclineAndReportButton: String {
+    L10n.tr("Localizable", "receive_declineOffer_declineAndReport_button", fallback: "Decline and report")
+  }
+
+  /// The code is incorrect. Please try again.
+  public static var receiveTransactionCodeErrorNote: String {
+    L10n.tr("Localizable", "receive_transactionCode_error_note", fallback: "The code is incorrect. Please try again.")
+  }
+
+  /// Enter the code you received from the issuer to add this credential.
+  public static var receiveTransactionCodeNote: String {
+    L10n.tr("Localizable", "receive_transactionCode_note", fallback: "Enter the code you received from the issuer to add this credential.")
+  }
+
+  /// Code
+  public static var receiveTransactionCodePlaceholder: String {
+    L10n.tr("Localizable", "receive_transactionCode_placeholder", fallback: "Code")
+  }
+
+  /// Enter code
+  public static var receiveTransactionCodeTitle: String {
+    L10n.tr("Localizable", "receive_transactionCode_title", fallback: "Enter code")
+  }
+
+  /// Give feedback
+  public static var settingsGeneralFeedbackLinkText: String {
+    L10n.tr("Localizable", "settings_general_feedback_linkText", fallback: "Give feedback")
+  }
+
+  /// https://findmind.ch/c/feedback_public_beta_en
+  public static var settingsGeneralFeedbackLinkValue: String {
+    L10n.tr("Localizable", "settings_general_feedback_linkValue", fallback: "https://findmind.ch/c/feedback_public_beta_en")
   }
 
   /// Language
@@ -756,9 +1353,146 @@ public enum L10n {
     L10n.tr("Localizable", "settings_general_sectionTitle", fallback: "Wallet")
   }
 
+  /// Please enter your password:
+  public static var settingsGeneralSecurityPrivacyBiometricsCurrentPasswordNote: String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_biometrics_currentPassword_note", fallback: "Please enter your password:")
+  }
+
   /// Security & data protection
   public static var settingsGeneralSecurityPrivacyBody: String {
     L10n.tr("Localizable", "settings_general_securityPrivacy_body", fallback: "Security & data protection")
+  }
+
+  /// Current password
+  public static var settingsGeneralSecurityPrivacyChangePasswordCurrentPasswordNote: String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_changePassword_currentPassword_note", fallback: "Current password")
+  }
+
+  /// Current password
+  public static var settingsGeneralSecurityPrivacyChangePasswordCurrentPasswordPlaceholder: String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_changePassword_currentPassword_placeholder", fallback: "Current password")
+  }
+
+  /// Enter the new password again
+  public static var settingsGeneralSecurityPrivacyChangePasswordNewPasswordConfirmationNote: String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_changePassword_newPassword_confirmation_note", fallback: "Enter the new password again")
+  }
+
+  /// Confirm new password
+  public static var settingsGeneralSecurityPrivacyChangePasswordNewPasswordConfirmationPlaceholder: String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_changePassword_newPassword_confirmation_placeholder", fallback: "Confirm new password")
+  }
+
+  /// The password must be at least 6 characters long
+  public static var settingsGeneralSecurityPrivacyChangePasswordNewPasswordLengthNote: String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_changePassword_newPassword_length_note", fallback: "The password must be at least 6 characters long")
+  }
+
+  /// Enter new password
+  public static var settingsGeneralSecurityPrivacyChangePasswordNewPasswordPlaceholder: String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_changePassword_newPassword_placeholder", fallback: "Enter new password")
+  }
+
+  /// New password
+  public static var settingsGeneralSecurityPrivacyChangePasswordNewPasswordScreenTitle: String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_changePassword_newPassword_screenTitle", fallback: "New password")
+  }
+
+  /// Confirm new password
+  public static var settingsGeneralSecurityPrivacyChangePasswordNewPasswordTitle: String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_changePassword_newPassword_title", fallback: "Confirm new password")
+  }
+
+  /// Change password
+  public static var settingsGeneralSecurityPrivacyChangePasswordScreenTitle: String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_changePassword_screenTitle", fallback: "Change password")
+  }
+
+  /// Password successfully changed
+  public static var settingsGeneralSecurityPrivacyChangePasswordSuccessfulBody: String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_changePassword_successful_body", fallback: "Password successfully changed")
+  }
+
+  /// Activity history
+  public static var settingsGeneralSecurityPrivacyDataProtectionActivityHistoryBody: String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_dataProtection_activityHistory_body", fallback: "Activity history")
+  }
+
+  /// History Settings
+  public static var settingsGeneralSecurityPrivacyDataProtectionActivityHistoryScreenTitle: String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_dataProtection_activityHistory_screenTitle", fallback: "History Settings")
+  }
+
+  /// Diagnostic data
+  public static var settingsGeneralSecurityPrivacyDataProtectionDiagnosticDataBody: String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_dataProtection_diagnosticData_body", fallback: "Diagnostic data")
+  }
+
+  /// Diagnostic data
+  public static var settingsGeneralSecurityPrivacyDataProtectionDiagnosticDataScreenTitle: String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_dataProtection_diagnosticData_screenTitle", fallback: "Diagnostic data")
+  }
+
+  /// App crashes
+  public static var settingsGeneralSecurityPrivacyDataProtectionDiagnosticDataInfoAppCrashBody: String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_dataProtection_diagnosticDataInfo_appCrash_body", fallback: "App crashes")
+  }
+
+  /// When sharing diagnostic data, swiyu occasionally sends anonymous, non-personal information. This helps us continuously improve the app and fix errors more quickly. It is not possible to draw any conclusions about your identity.
+  ///
+  /// The anonymised information includes:
+  public static var settingsGeneralSecurityPrivacyDataProtectionDiagnosticDataInfoBody: String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_dataProtection_diagnosticDataInfo_body", fallback: "When sharing diagnostic data, swiyu occasionally sends anonymous, non-personal information. This helps us continuously improve the app and fix errors more quickly. It is not possible to draw any conclusions about your identity.\n\nThe anonymised information includes:")
+  }
+
+  /// Communication error
+  public static var settingsGeneralSecurityPrivacyDataProtectionDiagnosticDataInfoCommunicationErrorBody: String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_dataProtection_diagnosticDataInfo_communicationError_body", fallback: "Communication error")
+  }
+
+  /// General error messages
+  public static var settingsGeneralSecurityPrivacyDataProtectionDiagnosticDataInfoGeneralErrorBody: String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_dataProtection_diagnosticDataInfo_generalError_body", fallback: "General error messages")
+  }
+
+  /// Privacy Statement
+  public static var settingsGeneralSecurityPrivacyDataProtectionPrivacyPolicyLinkText: String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_dataProtection_privacyPolicy_linkText", fallback: "Privacy Statement")
+  }
+
+  /// https://swiyu.admin.ch/en/swiyu-wallet-privacy-statement
+  public static var settingsGeneralSecurityPrivacyDataProtectionPrivacyPolicyLinkValue: String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_dataProtection_privacyPolicy_linkValue", fallback: "https://swiyu.admin.ch/en/swiyu-wallet-privacy-statement")
+  }
+
+  /// Data protection & privacy
+  public static var settingsGeneralSecurityPrivacyDataProtectionSectionTitle: String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_dataProtection_sectionTitle", fallback: "Data protection & privacy")
+  }
+
+  /// Share diagnostic data
+  public static var settingsGeneralSecurityPrivacyDataProtectionShareDataBody: String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_dataProtection_shareData_body", fallback: "Share diagnostic data")
+  }
+
+  /// To create an e-ID, we require your consent to the privacy policy.
+  public static var settingsGeneralSecurityPrivacyDataProtectionShareDataNote: String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_dataProtection_shareData_note", fallback: "To create an e-ID, we require your consent to the privacy policy.")
+  }
+
+  /// Security & data protection
+  public static var settingsGeneralSecurityPrivacyScreenTitle: String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_screenTitle", fallback: "Security & data protection")
+  }
+
+  /// Change password
+  public static var settingsGeneralSecurityPrivacySecurityChangePasswordBody: String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_security_changePassword_body", fallback: "Change password")
+  }
+
+  /// Security
+  public static var settingsGeneralSecurityPrivacySecuritySectionTitle: String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_security_sectionTitle", fallback: "Security")
   }
 
   /// Help & Contact
@@ -766,14 +1500,14 @@ public enum L10n {
     L10n.tr("Localizable", "settings_help_contact_linkText", fallback: "Help & Contact")
   }
 
-  /// https://www.eid.admin.ch/en/hilfe-e
+  /// https://swiyu.admin.ch/en/help
   public static var settingsHelpContactLinkValue: String {
-    L10n.tr("Localizable", "settings_help_contact_linkValue", fallback: "https://www.eid.admin.ch/en/hilfe-e")
+    L10n.tr("Localizable", "settings_help_contact_linkValue", fallback: "https://swiyu.admin.ch/en/help")
   }
 
-  /// Feedback and support
+  /// Feedback & support
   public static var settingsHelpSectionTitle: String {
-    L10n.tr("Localizable", "settings_help_sectionTitle", fallback: "Feedback and support")
+    L10n.tr("Localizable", "settings_help_sectionTitle", fallback: "Feedback & support")
   }
 
   /// Accessibility
@@ -896,11 +1630,6 @@ public enum L10n {
     L10n.tr("Localizable", "tk_activity_activityList_entryDeleted_title", fallback: "Activity deleted")
   }
 
-  /// Report successfully transmitted
-  public static var tkActivityActivityListNonComplianceReportSentTitle: String {
-    L10n.tr("Localizable", "tk_activity_activityList_nonCompliance_reportSent_title", fallback: "Report successfully transmitted")
-  }
-
   /// History
   public static var tkActivityActivityListTitle: String {
     L10n.tr("Localizable", "tk_activity_activityList_title", fallback: "History")
@@ -961,14 +1690,110 @@ public enum L10n {
     L10n.tr("Localizable", "tk_actor_nonCompliant_button", fallback: "This actor has been reported")
   }
 
+  /// With this step you confirm your recovery key.
+  public static var tkBackupConfirmRecoveryKeyBody: String {
+    L10n.tr("Localizable", "tk_backup_confirmRecoveryKey_body", fallback: "With this step you confirm your recovery key.")
+  }
+
+  /// Enter recovery key
+  public static var tkBackupConfirmRecoveryKeyLabel: String {
+    L10n.tr("Localizable", "tk_backup_confirmRecoveryKey_label", fallback: "Enter recovery key")
+  }
+
+  /// Confirm your recovery key
+  public static var tkBackupConfirmRecoveryKeyTitle: String {
+    L10n.tr("Localizable", "tk_backup_confirmRecoveryKey_title", fallback: "Confirm your recovery key")
+  }
+
+  /// Confirm recovery key
+  public static var tkBackupRecoveryKeyConfirm: String {
+    L10n.tr("Localizable", "tk_backup_recoveryKey_confirm", fallback: "Confirm recovery key")
+  }
+
+  /// Copied.
+  public static var tkBackupRecoveryKeyCopied: String {
+    L10n.tr("Localizable", "tk_backup_recoveryKey_copied", fallback: "Copied.")
+  }
+
+  /// Copy
+  public static var tkBackupRecoveryKeyCopy: String {
+    L10n.tr("Localizable", "tk_backup_recoveryKey_copy", fallback: "Copy")
+  }
+
+  /// A new key only works for new backups. Keep your current key to restore earlier backups.
+  public static var tkBackupRecoveryKeyFooter: String {
+    L10n.tr("Localizable", "tk_backup_recoveryKey_footer", fallback: "A new key only works for new backups. Keep your current key to restore earlier backups.")
+  }
+
+  /// Show more
+  public static var tkBackupRecoveryKeyMoreInformationLinkText: String {
+    L10n.tr("Localizable", "tk_backup_recoveryKey_moreInformation_link_text", fallback: "Show more")
+  }
+
+  /// https://swiyu.admin.ch/en
+  public static var tkBackupRecoveryKeyMoreInformationLinkValue: String {
+    L10n.tr("Localizable", "tk_backup_recoveryKey_moreInformation_link_value", fallback: "https://swiyu.admin.ch/en")
+  }
+
+  /// Your recovery key
+  public static var tkBackupRecoveryKeyPrimary: String {
+    L10n.tr("Localizable", "tk_backup_recoveryKey_primary", fallback: "Your recovery key")
+  }
+
+  /// Renew recovery key
+  public static var tkBackupRecoveryKeyRenewKey: String {
+    L10n.tr("Localizable", "tk_backup_recoveryKey_renewKey", fallback: "Renew recovery key")
+  }
+
+  /// Save to password manager
+  public static var tkBackupRecoveryKeySaveToPasswordManager: String {
+    L10n.tr("Localizable", "tk_backup_recoveryKey_saveToPasswordManager", fallback: "Save to password manager")
+  }
+
+  /// You need this recovery key to restore your backup. Keep it somewhere safe, such as a password manager, and don't share it with anyone.
+  ///
+  /// Without this key you won’t be able to restore your backup.
+  public static var tkBackupRecoveryKeySecondary: String {
+    L10n.tr("Localizable", "tk_backup_recoveryKey_secondary", fallback: "You need this recovery key to restore your backup. Keep it somewhere safe, such as a password manager, and don't share it with anyone.\n\nWithout this key you won’t be able to restore your backup.")
+  }
+
+  /// Your recovery key
+  public static var tkBackupRecoveryKeyTitle: String {
+    L10n.tr("Localizable", "tk_backup_recoveryKey_title", fallback: "Your recovery key")
+  }
+
+  /// Please enter your swiyu password to view your recovery key.
+  public static var tkBackupShowRecoveryKeySwiyuPasswordPassphraseBody: String {
+    L10n.tr("Localizable", "tk_backup_showRecoveryKey_swiyuPassword_passphrase_body", fallback: "Please enter your swiyu password to view your recovery key.")
+  }
+
+  /// Please enter your swiyu password to start creating your backup.
+  public static var tkBackupSwiyuPasswordPassphraseBody: String {
+    L10n.tr("Localizable", "tk_backup_swiyuPassword_passphrase_body", fallback: "Please enter your swiyu password to start creating your backup.")
+  }
+
+  /// Confirm swiyu password
+  public static var tkBackupSwiyuPasswordPassphraseTitle: String {
+    L10n.tr("Localizable", "tk_backup_swiyuPassword_passphrase_title", fallback: "Confirm swiyu password")
+  }
+
   /// Further information
   public static var tkBadgeInformationFurtherInformationLinkText: String {
     L10n.tr("Localizable", "tk_badgeInformation_furtherInformation_link_text", fallback: "Further information")
   }
 
-  /// https://www.eid.admin.ch/en/swiyu-informs-signals-and-alerts
+  /// https://swiyu.admin.ch/en/20250902-swiyu-informs-signals-and-alerts
   public static var tkBadgeInformationFurtherInformationLinkValue: String {
-    L10n.tr("Localizable", "tk_badgeInformation_furtherInformation_link_value", fallback: "https://www.eid.admin.ch/en/swiyu-informs-signals-and-alerts")
+    L10n.tr("Localizable", "tk_badgeInformation_furtherInformation_link_value", fallback: "https://swiyu.admin.ch/en/20250902-swiyu-informs-signals-and-alerts")
+  }
+
+  /// Only share your data if you trust this actor.
+  ///
+  /// If you believe that this actor is requesting too much data, you may file a report.
+  ///
+  /// The Federal Office of Justice will then initiate a review procedure and, if necessary, take further measures.
+  public static var tkBadgeInformationNonCompliantHint: String {
+    L10n.tr("Localizable", "tk_badgeInformation_nonCompliant_hint", fallback: "Only share your data if you trust this actor. \n\nIf you believe that this actor is requesting too much data, you may file a report.\n\nThe Federal Office of Justice will then initiate a review procedure and, if necessary, take further measures.")
   }
 
   /// Reasoning:
@@ -1026,26 +1851,6 @@ public enum L10n {
     L10n.tr("Localizable", "tk_badgeInformation_trustedCheckApp_secondary", fallback: "Only share your data if you trust this verifier. If you believe too much data is being requested, you may file a report.")
   }
 
-  /// Incorrect password entered too many times. Please set a new password.
-  public static var tkChangepasswordError4Notification: String {
-    L10n.tr("Localizable", "tk_changepassword_error4_notification", fallback: "Incorrect password entered too many times. Please set a new password.\t")
-  }
-
-  /// Current password
-  public static var tkChangepasswordStep1Note1: String {
-    L10n.tr("Localizable", "tk_changepassword_step1_note1", fallback: "Current password")
-  }
-
-  /// Confirm new password
-  public static var tkChangepasswordStep3Note1: String {
-    L10n.tr("Localizable", "tk_changepassword_step3_note1", fallback: "Confirm new password")
-  }
-
-  /// Password successfully changed
-  public static var tkChangepasswordSuccessfulNotification: String {
-    L10n.tr("Localizable", "tk_changepassword_successful_notification", fallback: "Password successfully changed")
-  }
-
   /// Credential
   public static var tkCredentialFallbackTitle: String {
     L10n.tr("Localizable", "tk_credential_fallback_title", fallback: "Credential")
@@ -1075,19 +1880,14 @@ public enum L10n {
     L10n.tr("Localizable", "tk_credential_issuanceType_batch_title", fallback: "Batch issuance")
   }
 
-  /// Last updated
-  public static var tkCredentialIssuanceTypeLastRefreshKey: String {
-    L10n.tr("Localizable", "tk_credential_issuanceType_lastRefresh_key", fallback: "Last updated")
-  }
-
   /// Learn more
   public static var tkCredentialIssuanceTypeMoreInformation: String {
     L10n.tr("Localizable", "tk_credential_issuanceType_moreInformation", fallback: "Learn more")
   }
 
-  /// https://www.eid.admin.ch/en/so-wird-die-e-id-unverknuepfbar-e
+  /// https://swiyu.admin.ch/en/20250618-how-to-make-the-e-id-unlinkable
   public static var tkCredentialIssuanceTypeMoreInformationLinkValue: String {
-    L10n.tr("Localizable", "tk_credential_issuanceType_moreInformation_link_value", fallback: "https://www.eid.admin.ch/en/so-wird-die-e-id-unverknuepfbar-e")
+    L10n.tr("Localizable", "tk_credential_issuanceType_moreInformation_link_value", fallback: "https://swiyu.admin.ch/en/20250618-how-to-make-the-e-id-unlinkable")
   }
 
   /// Renew usages
@@ -1140,16 +1940,6 @@ public enum L10n {
   /// Ready to add
   public static var tkCredentialProgressionStateUnaccepted: String {
     L10n.tr("Localizable", "tk_credential_progressionState_unaccepted", fallback: "Ready to add")
-  }
-
-  /// Demo
-  public static var tkCredentialStatusDemo: String {
-    L10n.tr("Localizable", "tk_credential_status_demo", fallback: "Demo")
-  }
-
-  /// Credential demo
-  public static var tkCredentialStatusDemoAlt: String {
-    L10n.tr("Localizable", "tk_credential_status_demo_alt", fallback: "Credential demo")
   }
 
   /// Expired
@@ -1392,11 +2182,6 @@ public enum L10n {
     L10n.tr("Localizable", "tk_displaydelete_credentialmenu_primarybutton", fallback: "Delete credential")
   }
 
-  /// Issued by
-  public static var tkDisplaydeleteDisplaycredential1Title5: String {
-    L10n.tr("Localizable", "tk_displaydelete_displaycredential1_title5", fallback: "Issued by")
-  }
-
   /// Once issued, a credential cannot be changed.
   ///
   /// If you notice an error in your data, please contact the issuer.
@@ -1415,9 +2200,13 @@ public enum L10n {
     L10n.tr("Localizable", "tk_displaydelete_wrongdata_title", fallback: "Report incorrect details")
   }
 
-  /// This credential cannot be updated manually. If you notice incorrect or outdated data, please contact the issuer.
+  /// Keep your credential up to date by updating it whenever the information it contains changes.
+  ///
+  /// Changes and new information from the issuer are applied automatically. You don’t need to request a new credential – your existing credential is updated directly.
+  ///
+  /// Still seeing incorrect information? Please contact the issuer.
   public static var tkDisplayrefreshBody: String {
-    L10n.tr("Localizable", "tk_displayrefresh_body", fallback: "This credential cannot be updated manually. If you notice incorrect or outdated data, please contact the issuer.")
+    L10n.tr("Localizable", "tk_displayrefresh_body", fallback: "Keep your credential up to date by updating it whenever the information it contains changes.\n\nChanges and new information from the issuer are applied automatically. You don’t need to request a new credential – your existing credential is updated directly.\n\nStill seeing incorrect information? Please contact the issuer.")
   }
 
   /// This credential is revoked and cannot be updated.
@@ -1445,26 +2234,9 @@ public enum L10n {
     L10n.tr("Localizable", "tk_displayrefresh_notification_success", fallback: "Credential successfully updated.")
   }
 
-  /// This credential can be updated to get the latest data from the issuer.
-  public static var tkDisplayrefreshRefreshableBody: String {
-    L10n.tr("Localizable", "tk_displayrefresh_refreshable_body", fallback: "This credential can be updated to get the latest data from the issuer.")
-  }
-
-  /// Update credential
-  public static var tkDisplayrefreshRefreshableTitle: String {
-    L10n.tr("Localizable", "tk_displayrefresh_refreshable_title", fallback: "Update credential")
-  }
-
   /// Update credential
   public static var tkDisplayrefreshTitle: String {
     L10n.tr("Localizable", "tk_displayrefresh_title", fallback: "Update credential")
-  }
-
-  /// This credential cannot be updated manually.
-  ///
-  /// If you notice incorrect or outdated data, please contact the issuer.
-  public static var tkDisplayrefreshUnavailableBody: String {
-    L10n.tr("Localizable", "tk_displayrefresh_unavailable_body", fallback: "This credential cannot be updated manually.\n\nIf you notice incorrect or outdated data, please contact the issuer.")
   }
 
   /// Your identity is now being verified
@@ -1533,17 +2305,29 @@ public enum L10n {
     L10n.tr("Localizable", "tk_eidRequest_autoVerificationIdentityCheck_tertiary_tip", fallback: "Tip")
   }
 
+  /// Stand in front of a neutral background
+  public static var tkEidRequestAutoVerificationIntroSelfieVideoBackgroundBody: String {
+    L10n.tr("Localizable", "tk_eidRequest_autoVerificationIntroSelfieVideo_background_body", fallback: "Stand in front of a neutral background")
+  }
+
+  /// Ensure good lighting and a clearly visible face
+  public static var tkEidRequestAutoVerificationIntroSelfieVideoLightingBody: String {
+    L10n.tr("Localizable", "tk_eidRequest_autoVerificationIntroSelfieVideo_lighting_body", fallback: "Ensure good lighting and a clearly visible face")
+  }
+
+  /// Move your head slightly
+  public static var tkEidRequestAutoVerificationIntroSelfieVideoMoveHeadBody: String {
+    L10n.tr("Localizable", "tk_eidRequest_autoVerificationIntroSelfieVideo_moveHead_body", fallback: "Move your head slightly")
+  }
+
   /// Video recording to confirm your identity
   public static var tkEidRequestAutoVerificationIntroSelfieVideoPrimary: String {
     L10n.tr("Localizable", "tk_eidRequest_autoVerificationIntroSelfieVideo_primary", fallback: "Video recording to confirm your identity")
   }
 
-  /// • Stand in front of a neutral background
-  /// • Tap “Record” and look into the camera
-  /// • Move your head slightly
-  /// • Ensure good lighting and a clearly visible face
-  public static var tkEidRequestAutoVerificationIntroSelfieVideoSecondary: String {
-    L10n.tr("Localizable", "tk_eidRequest_autoVerificationIntroSelfieVideo_secondary", fallback: "• Stand in front of a neutral background\n• Tap “Record” and look into the camera\n• Move your head slightly\n• Ensure good lighting and a clearly visible face")
+  /// Tap “Record” and look into the camera
+  public static var tkEidRequestAutoVerificationIntroSelfieVideoRecordBody: String {
+    L10n.tr("Localizable", "tk_eidRequest_autoVerificationIntroSelfieVideo_record_body", fallback: "Tap “Record” and look into the camera")
   }
 
   /// Start
@@ -1621,9 +2405,9 @@ public enum L10n {
     L10n.tr("Localizable", "tk_eidRequest_clientAttestation_service_error_title", fallback: "Something went wrong in the preparation of the e-ID request")
   }
 
-  /// https://www.eid.admin.ch/
+  /// https://swiyu.admin.ch/en
   public static var tkEidRequestClientAttestationErrorHelpLink: String {
-    L10n.tr("Localizable", "tk_eidRequest_clientAttestationError_help_link", fallback: "https://www.eid.admin.ch/")
+    L10n.tr("Localizable", "tk_eidRequest_clientAttestationError_help_link", fallback: "https://swiyu.admin.ch/en")
   }
 
   /// This wallet app is not supported.
@@ -1671,9 +2455,9 @@ public enum L10n {
     L10n.tr("Localizable", "tk_eidRequest_dataPrivacy_link_text", fallback: "Privacy Statement")
   }
 
-  /// https://www.eid.admin.ch/en/swiyu-privacy-e
+  /// https://swiyu.admin.ch/en/swiyu-wallet-privacy-statement
   public static var tkEidRequestDataPrivacyLinkValue: String {
-    L10n.tr("Localizable", "tk_eidRequest_dataPrivacy_link_value", fallback: "https://www.eid.admin.ch/en/swiyu-privacy-e")
+    L10n.tr("Localizable", "tk_eidRequest_dataPrivacy_link_value", fallback: "https://swiyu.admin.ch/en/swiyu-wallet-privacy-statement")
   }
 
   /// Agree and continue
@@ -1704,31 +2488,6 @@ public enum L10n {
   /// Please make sure you scan the same identity document you used to start your application again.
   public static var tkEidRequestDocumentScanWrongDocumentSecondary: String {
     L10n.tr("Localizable", "tk_eidRequest_documentScan_wrongDocument_secondary", fallback: "Please make sure you scan the same identity document you used to start your application again.")
-  }
-
-  /// Swiss ID Card
-  public static var tkEidRequestDocumentSelectionIdCard: String {
-    L10n.tr("Localizable", "tk_eidRequest_documentSelection_idCard", fallback: "Swiss ID Card")
-  }
-
-  /// Swiss Passport
-  public static var tkEidRequestDocumentSelectionPassport: String {
-    L10n.tr("Localizable", "tk_eidRequest_documentSelection_passport", fallback: "Swiss Passport")
-  }
-
-  /// Which identity document would you like to use?
-  public static var tkEidRequestDocumentSelectionPrimary: String {
-    L10n.tr("Localizable", "tk_eidRequest_documentSelection_primary", fallback: "Which identity document would you like to use?")
-  }
-
-  /// Swiss residence permit
-  public static var tkEidRequestDocumentSelectionResidentPermit: String {
-    L10n.tr("Localizable", "tk_eidRequest_documentSelection_residentPermit", fallback: "Swiss residence permit")
-  }
-
-  /// Select one of the listed documents to proof your eligibility. Only original and valid documents will be accepted.
-  public static var tkEidRequestDocumentSelectionSecondary: String {
-    L10n.tr("Localizable", "tk_eidRequest_documentSelection_secondary", fallback: "Select one of the listed documents to proof your eligibility. Only original and valid documents will be accepted.")
   }
 
   /// Finish
@@ -1978,27 +2737,6 @@ public enum L10n {
     L10n.tr("Localizable", "tk_eidRequest_nfcScan_error_secondary", fallback: "We could not read the identity document. Please hold the document steady against the device and try again.")
   }
 
-  /// Continue anyway
-  public static var tkEidRequestNfcScanErrorFailedButtonContinue: String {
-    L10n.tr("Localizable", "tk_eidRequest_nfcScan_errorFailed_button_continue", fallback: "Continue anyway")
-  }
-
-  /// Try again
-  public static var tkEidRequestNfcScanErrorFailedButtonRetry: String {
-    L10n.tr("Localizable", "tk_eidRequest_nfcScan_errorFailed_button_retry", fallback: "Try again")
-  }
-
-  /// Failed to read identity document
-  public static var tkEidRequestNfcScanErrorFailedPrimary: String {
-    L10n.tr("Localizable", "tk_eidRequest_nfcScan_errorFailed_primary", fallback: "Failed to read identity document")
-  }
-
-  /// You can continue without this step.
-  /// You may be asked later to confirm possession of your identity document.
-  public static var tkEidRequestNfcScanErrorFailedSecondary: String {
-    L10n.tr("Localizable", "tk_eidRequest_nfcScan_errorFailed_secondary", fallback: "You can continue without this step.\nYou may be asked later to confirm possession of your identity document.")
-  }
-
   /// How to hold the passport
   public static var tkEidRequestNfcScanHelpPrimary: String {
     L10n.tr("Localizable", "tk_eidRequest_nfcScan_help_primary", fallback: "How to hold the passport")
@@ -2031,11 +2769,6 @@ public enum L10n {
     L10n.tr("Localizable", "tk_eidRequest_nfcScan_helpFailure_title", fallback: "Tips")
   }
 
-  /// Read passport with your phone
-  public static var tkEidRequestNfcScanPrimary: String {
-    L10n.tr("Localizable", "tk_eidRequest_nfcScan_primary", fallback: "Read passport with your phone")
-  }
-
   /// Start reading
   public static var tkEidRequestNfcScanPrimaryButton: String {
     L10n.tr("Localizable", "tk_eidRequest_nfcScan_primaryButton", fallback: "Start reading")
@@ -2054,18 +2787,6 @@ public enum L10n {
   /// Hold the passport against the back of your device and keep it steady
   public static var tkEidRequestNfcScanScannerSearchingHint: String {
     L10n.tr("Localizable", "tk_eidRequest_nfcScan_scanner_searching_hint", fallback: "Hold the passport against the back of your device and keep it steady")
-  }
-
-  /// • Hold your phone over the passport
-  /// • Move the passport slightly
-  /// • Wait for the signal
-  /// • Keep the passport still
-  ///
-  /// If it does not work
-  /// • Adjust the position and try again
-  /// • Remove your phone case
-  public static var tkEidRequestNfcScanSecondary: String {
-    L10n.tr("Localizable", "tk_eidRequest_nfcScan_secondary", fallback: "• Hold your phone over the passport\n• Move the passport slightly\n• Wait for the signal\n• Keep the passport still\n\nIf it does not work\n• Adjust the position and try again\n• Remove your phone case")
   }
 
   /// See tips
@@ -2143,9 +2864,9 @@ public enum L10n {
     L10n.tr("Localizable", "tk_eidRequest_notification_closeAlert_title", fallback: "Close notification")
   }
 
-  /// https://www.eid.admin.ch/en
+  /// https://swiyu.admin.ch/en
   public static var tkEidRequestNotificationDeclinedFaqLink: String {
-    L10n.tr("Localizable", "tk_eidRequest_notification_declined_faqLink", fallback: "https://www.eid.admin.ch/en")
+    L10n.tr("Localizable", "tk_eidRequest_notification_declined_faqLink", fallback: "https://swiyu.admin.ch/en")
   }
 
   /// Go to FAQ
@@ -2398,9 +3119,9 @@ public enum L10n {
     L10n.tr("Localizable", "tk_eidRequest_otp_unavailable_link_text", fallback: "Visit status page")
   }
 
-  /// https://www.eid.admin.ch/en/swiyu-terms-e
+  /// https://swiyu.admin.ch/en/swiyu-wallet-terms-of-use
   public static var tkEidRequestOtpUnavailableLinkValue: String {
-    L10n.tr("Localizable", "tk_eidRequest_otp_unavailable_link_value", fallback: "https://www.eid.admin.ch/en/swiyu-terms-e")
+    L10n.tr("Localizable", "tk_eidRequest_otp_unavailable_link_value", fallback: "https://swiyu.admin.ch/en/swiyu-wallet-terms-of-use")
   }
 
   /// Back to wallet
@@ -2435,9 +3156,29 @@ public enum L10n {
     L10n.tr("Localizable", "tk_eidRequest_recordDocument_buttonRecordingState_alt", fallback: "Tap to stop recording.")
   }
 
+  /// Align it within the frame
+  public static var tkEidRequestRecordDocumentInformationAlignFrameBody: String {
+    L10n.tr("Localizable", "tk_eidRequest_recordDocument_information_alignFrame_body", fallback: "Align it within the frame")
+  }
+
   /// Proceed
   public static var tkEidRequestRecordDocumentInformationButtonPrimary: String {
     L10n.tr("Localizable", "tk_eidRequest_recordDocument_information_button_primary", fallback: "Proceed")
+  }
+
+  /// Avoid direct light and reflections
+  public static var tkEidRequestRecordDocumentInformationDirectLightBody: String {
+    L10n.tr("Localizable", "tk_eidRequest_recordDocument_information_directLight_body", fallback: "Avoid direct light and reflections")
+  }
+
+  /// Keep the identity document ready
+  public static var tkEidRequestRecordDocumentInformationDocumentReadyBody: String {
+    L10n.tr("Localizable", "tk_eidRequest_recordDocument_information_documentReady_body", fallback: "Keep the identity document ready")
+  }
+
+  /// Slightly move and tilt the document
+  public static var tkEidRequestRecordDocumentInformationMoveTiltBody: String {
+    L10n.tr("Localizable", "tk_eidRequest_recordDocument_information_moveTilt_body", fallback: "Slightly move and tilt the document")
   }
 
   /// Record identity document
@@ -2445,14 +3186,14 @@ public enum L10n {
     L10n.tr("Localizable", "tk_eidRequest_recordDocument_information_primary", fallback: "Record identity document")
   }
 
-  /// • Keep the identity document ready
-  /// • Avoid direct light and reflections
-  /// • Align it within the frame
-  /// • Slightly move and tilt the document
-  /// • Repeat for page 2
-  /// • Press the red button
-  public static var tkEidRequestRecordDocumentInformationSecondary: String {
-    L10n.tr("Localizable", "tk_eidRequest_recordDocument_information_secondary", fallback: "• Keep the identity document ready\n• Avoid direct light and reflections\n• Align it within the frame\n• Slightly move and tilt the document\n• Repeat for page 2\n• Press the red button")
+  /// Press the red button
+  public static var tkEidRequestRecordDocumentInformationRedButtonBody: String {
+    L10n.tr("Localizable", "tk_eidRequest_recordDocument_information_redButton_body", fallback: "Press the red button")
+  }
+
+  /// Repeat for page 2
+  public static var tkEidRequestRecordDocumentInformationSecondPageBody: String {
+    L10n.tr("Localizable", "tk_eidRequest_recordDocument_information_secondPage_body", fallback: "Repeat for page 2")
   }
 
   /// Scan the front side of your document
@@ -2555,18 +3296,34 @@ public enum L10n {
     L10n.tr("Localizable", "tk_eidRequest_scanDocument_information_button_primary", fallback: "Continue")
   }
 
+  /// Avoid direct light and reflections
+  public static var tkEidRequestScanDocumentInformationDirectLightBody: String {
+    L10n.tr("Localizable", "tk_eidRequest_scanDocument_information_directLight_body", fallback: "Avoid direct light and reflections")
+  }
+
+  /// Place the identity document on a flat surface
+  public static var tkEidRequestScanDocumentInformationFlatSurfaceBody: String {
+    L10n.tr("Localizable", "tk_eidRequest_scanDocument_information_flatSurface_body", fallback: "Place the identity document on a flat surface")
+  }
+
   /// Now scan your identity document
   public static var tkEidRequestScanDocumentInformationPrimary: String {
     L10n.tr("Localizable", "tk_eidRequest_scanDocument_information_primary", fallback: "Now scan your identity document")
   }
 
-  /// • Place the identity document on a flat surface
-  /// • Avoid direct light and reflections
-  /// • Avoid direct light or reflections
-  /// • Keep the device steady
-  /// • Press the red button
-  public static var tkEidRequestScanDocumentInformationSecondary: String {
-    L10n.tr("Localizable", "tk_eidRequest_scanDocument_information_secondary", fallback: "• Place the identity document on a flat surface\n• Avoid direct light and reflections\n• Avoid direct light or reflections\n• Keep the device steady\n• Press the red button")
+  /// Press the red button
+  public static var tkEidRequestScanDocumentInformationRedButtonBody: String {
+    L10n.tr("Localizable", "tk_eidRequest_scanDocument_information_redButton_body", fallback: "Press the red button")
+  }
+
+  /// Avoid direct light or reflections
+  public static var tkEidRequestScanDocumentInformationReflectionsBody: String {
+    L10n.tr("Localizable", "tk_eidRequest_scanDocument_information_reflections_body", fallback: "Avoid direct light or reflections")
+  }
+
+  /// Keep the device steady
+  public static var tkEidRequestScanDocumentInformationSteadyDeviceBody: String {
+    L10n.tr("Localizable", "tk_eidRequest_scanDocument_information_steadyDevice_body", fallback: "Keep the device steady")
   }
 
   /// Your MRZ data is being prepared and sent for validation.
@@ -2592,16 +3349,6 @@ public enum L10n {
   /// Turn the identity document over and scan the second page.
   public static var tkEidRequestScanDocumentSecondPageIdCardSecondary: String {
     L10n.tr("Localizable", "tk_eidRequest_scanDocument_secondPage_idCard_secondary", fallback: "Turn the identity document over and scan the second page.")
-  }
-
-  /// Scan the page with your signature
-  public static var tkEidRequestScanDocumentSecondPagePassportPrimary: String {
-    L10n.tr("Localizable", "tk_eidRequest_scanDocument_secondPage_passport_primary", fallback: "Scan the page with your signature")
-  }
-
-  /// Scan the 2nd page of your passport with your signature.
-  public static var tkEidRequestScanDocumentSecondPagePassportSecondary: String {
-    L10n.tr("Localizable", "tk_eidRequest_scanDocument_secondPage_passport_secondary", fallback: "Scan the 2nd page of your passport with your signature.")
   }
 
   /// Close
@@ -2679,9 +3426,9 @@ public enum L10n {
     L10n.tr("Localizable", "tk_eidRequest_submitError_tertiary", fallback: "Help & FAQ")
   }
 
-  /// https://www.eid.admin.ch/
+  /// https://swiyu.admin.ch/en
   public static var tkEidRequestSubmitErrorTertiaryLink: String {
-    L10n.tr("Localizable", "tk_eidRequest_submitError_tertiaryLink", fallback: "https://www.eid.admin.ch/")
+    L10n.tr("Localizable", "tk_eidRequest_submitError_tertiaryLink", fallback: "https://swiyu.admin.ch/en")
   }
 
   /// Restart
@@ -2791,9 +3538,9 @@ public enum L10n {
     L10n.tr("Localizable", "tk_eidRequest_walletPairing_offer_rejected_tertiary", fallback: "Help & FAQ")
   }
 
-  /// https://www.eid.admin.ch/en/help-publicbeta-e
+  /// https://swiyu.admin.ch/en/help
   public static var tkEidRequestWalletPairingOfferRejectedTertiaryLink: String {
-    L10n.tr("Localizable", "tk_eidRequest_walletPairing_offer_rejected_tertiary_link", fallback: "https://www.eid.admin.ch/en/help-publicbeta-e")
+    L10n.tr("Localizable", "tk_eidRequest_walletPairing_offer_rejected_tertiary_link", fallback: "https://swiyu.admin.ch/en/help")
   }
 
   /// Where would you like to store your e-ID?
@@ -2826,9 +3573,9 @@ public enum L10n {
     L10n.tr("Localizable", "tk_error_generic_helpLink_label", fallback: "Help & FAQ")
   }
 
-  /// https://www.eid.admin.ch/en/hilfe-e
+  /// https://swiyu.admin.ch/en/help
   public static var tkErrorGenericHelpLinkValue: String {
-    L10n.tr("Localizable", "tk_error_generic_helpLink_value", fallback: "https://www.eid.admin.ch/en/hilfe-e")
+    L10n.tr("Localizable", "tk_error_generic_helpLink_value", fallback: "https://swiyu.admin.ch/en/help")
   }
 
   /// Something went wrong
@@ -2941,11 +3688,6 @@ public enum L10n {
     L10n.tr("Localizable", "tk_global_cancel", fallback: "Cancel")
   }
 
-  /// Change password
-  public static var tkGlobalChangepassword: String {
-    L10n.tr("Localizable", "tk_global_changepassword", fallback: "Change password")
-  }
-
   /// Close
   public static var tkGlobalClose: String {
     L10n.tr("Localizable", "tk_global_close", fallback: "Close")
@@ -2994,11 +3736,6 @@ public enum L10n {
   /// More options
   public static var tkGlobalMoreoptionsAlt: String {
     L10n.tr("Localizable", "tk_global_moreoptions_alt", fallback: "More options")
-  }
-
-  /// New password
-  public static var tkGlobalNewpassword: String {
-    L10n.tr("Localizable", "tk_global_newpassword", fallback: "New password")
   }
 
   /// No thanks
@@ -3069,6 +3806,38 @@ public enum L10n {
   /// DID or StatusList is not hosted on a swiyu registry
   public static var tkGovErrorUnknownRegistryDescription: String {
     L10n.tr("Localizable", "tk_gov_error_unknownRegistry_description", fallback: "DID or StatusList is not hosted on a swiyu registry")
+  }
+
+  /// Close
+  public static var tkHomeAnnouncementCloseButton: String {
+    L10n.tr("Localizable", "tk_home_announcement_close_button", fallback: "Close")
+  }
+
+  /// Get more information
+  public static var tkHomeAnnouncementMoreInfoButton: String {
+    L10n.tr("Localizable", "tk_home_announcement_moreInfo_button", fallback: "Get more information")
+  }
+
+  /// All test credentials, including Beta-IDs, have been removed from swiyu Wallet. Testing is no longer available in this app.
+  public static var tkHomeAnnouncementTestCredentialsRemovedBody: String {
+    L10n.tr("Localizable", "tk_home_announcement_testCredentialsRemoved_body", fallback: "All test credentials, including Beta-IDs, have been removed from swiyu Wallet. Testing is no longer available in this app.")
+  }
+
+  /// All test credentials, including Beta-IDs, have been removed from swiyu Wallet. Testing is no longer available in this app.
+  ///
+  /// For testing purposes, use the dedicated swiyu Sandbox Wallet app.
+  public static var tkHomeAnnouncementTestCredentialsRemovedDetailBody: String {
+    L10n.tr("Localizable", "tk_home_announcement_testCredentialsRemoved_detailBody", fallback: "All test credentials, including Beta-IDs, have been removed from swiyu Wallet. Testing is no longer available in this app.\n\nFor testing purposes, use the dedicated swiyu Sandbox Wallet app.")
+  }
+
+  /// Test credentials removed
+  public static var tkHomeAnnouncementTestCredentialsRemovedDetailTitle: String {
+    L10n.tr("Localizable", "tk_home_announcement_testCredentialsRemoved_detailTitle", fallback: "Test credentials removed")
+  }
+
+  /// Test credentials removed
+  public static var tkHomeAnnouncementTestCredentialsRemovedTitle: String {
+    L10n.tr("Localizable", "tk_home_announcement_testCredentialsRemoved_title", fallback: "Test credentials removed")
   }
 
   /// swiyu Wallet home screen
@@ -3146,9 +3915,9 @@ public enum L10n {
     L10n.tr("Localizable", "tk_login_locked_secondarybutton_text", fallback: "Forgotten your password?")
   }
 
-  /// https://www.eid.admin.ch/en/help-swiyu-safety-e
+  /// https://swiyu.admin.ch/en/help
   public static var tkLoginLockedSecondarybuttonValue: String {
-    L10n.tr("Localizable", "tk_login_locked_secondarybutton_value", fallback: "https://www.eid.admin.ch/en/help-swiyu-safety-e")
+    L10n.tr("Localizable", "tk_login_locked_secondarybutton_value", fallback: "https://swiyu.admin.ch/en/help")
   }
 
   /// The swiyu Wallet is currently not available. Please try again later.
@@ -3159,16 +3928,6 @@ public enum L10n {
   /// Enter swiyu app password
   public static var tkLoginPasswordAlt: String {
     L10n.tr("Localizable", "tk_login_password_alt", fallback: "Enter swiyu app password")
-  }
-
-  /// Please enter your password:
-  public static var tkLoginPasswordBody: String {
-    L10n.tr("Localizable", "tk_login_password_body", fallback: "Please enter your password:")
-  }
-
-  /// Password
-  public static var tkLoginPasswordNote: String {
-    L10n.tr("Localizable", "tk_login_password_note", fallback: "Password")
   }
 
   /// The password is incorrect. Please try again.
@@ -3232,9 +3991,9 @@ public enum L10n {
     L10n.tr("Localizable", "tk_nonCompliance_report_form_contact_validation", fallback: "Please enter a valid email address")
   }
 
-  /// Please write at least 20 characters
+  /// Please write at least 20 characters.
   public static var tkNonComplianceReportFormDescriptionFooter: String {
-    L10n.tr("Localizable", "tk_nonCompliance_report_form_description_footer", fallback: "Please write at least 20 characters")
+    L10n.tr("Localizable", "tk_nonCompliance_report_form_description_footer", fallback: "Please write at least 20 characters.")
   }
 
   /// Please write a maximum of 500 characters.
@@ -3267,35 +4026,14 @@ public enum L10n {
     L10n.tr("Localizable", "tk_nonCompliance_report_form_reportSection_title", fallback: "Report")
   }
 
-  /// Send
-  public static var tkNonComplianceReportFormSendButton: String {
-    L10n.tr("Localizable", "tk_nonCompliance_report_form_send_button", fallback: "Send")
-  }
-
-  /// In the next step, record your report for the responsible authority.
-  /// Please also specify which data was requested without authorization.
-  public static var tkNonComplianceReportInfoBody: String {
-    L10n.tr("Localizable", "tk_nonCompliance_report_info_body", fallback: "In the next step, record your report for the responsible authority. \nPlease also specify which data was requested without authorization.")
-  }
-
   /// Show more tips
   public static var tkNonComplianceReportInfoMoreInformationLinkText: String {
     L10n.tr("Localizable", "tk_nonCompliance_report_info_moreInformation_link_text", fallback: "Show more tips")
   }
 
-  /// https://www.eid.admin.ch/en/swiyu-privacy-e
+  /// https://swiyu.admin.ch/en/swiyu-wallet-privacy-statement
   public static var tkNonComplianceReportInfoMoreInformationLinkValue: String {
-    L10n.tr("Localizable", "tk_nonCompliance_report_info_moreInformation_link_value", fallback: "https://www.eid.admin.ch/en/swiyu-privacy-e")
-  }
-
-  /// Recommended procedure
-  public static var tkNonComplianceReportInfoTitle: String {
-    L10n.tr("Localizable", "tk_nonCompliance_report_info_title", fallback: "Recommended procedure")
-  }
-
-  /// Excessive data request
-  public static var tkNonComplianceReportExcessiveDataTitle: String {
-    L10n.tr("Localizable", "tk_nonCompliance_reportExcessiveData_title", fallback: "Excessive data request")
+    L10n.tr("Localizable", "tk_nonCompliance_report_info_moreInformation_link_value", fallback: "https://swiyu.admin.ch/en/swiyu-wallet-privacy-statement")
   }
 
   /// Allow
@@ -3323,19 +4061,14 @@ public enum L10n {
     L10n.tr("Localizable", "tk_onboarding_analytics_tertiary_link_text", fallback: "Data protection and security")
   }
 
-  /// https://www.eid.admin.ch/en/swiyu-privacy-e
+  /// https://swiyu.admin.ch/en/swiyu-wallet-privacy-statement
   public static var tkOnboardingAnalyticsTertiaryLinkValue: String {
-    L10n.tr("Localizable", "tk_onboarding_analytics_tertiary_link_value", fallback: "https://www.eid.admin.ch/en/swiyu-privacy-e")
+    L10n.tr("Localizable", "tk_onboarding_analytics_tertiary_link_value", fallback: "https://swiyu.admin.ch/en/swiyu-wallet-privacy-statement")
   }
 
   /// You can still use your password if biometric authentication does not work.
   public static var tkOnboardingBiometricsPermissionReason: String {
     L10n.tr("Localizable", "tk_onboarding_biometricsPermission_reason", fallback: "You can still use your password if biometric authentication does not work.")
-  }
-
-  /// Passwort muss mindestens 6 Zeichen lang sein
-  public static var tkOnboardingCharactersSubtitle: String {
-    L10n.tr("Localizable", "tk_onboarding_characters_subtitle", fallback: "Passwort muss mindestens 6 Zeichen lang sein")
   }
 
   /// All set up
@@ -3419,9 +4152,9 @@ public enum L10n {
     L10n.tr("Localizable", "tk_onboarding_introductionStep_yourData_tertiary_link_text", fallback: "More about decentralized data storage")
   }
 
-  /// https://www.eid.admin.ch/en/technology
+  /// https://swiyu.admin.ch/en/security-and-data-protection
   public static var tkOnboardingIntroductionStepYourDataTertiaryLinkValue: String {
-    L10n.tr("Localizable", "tk_onboarding_introductionStep_yourData_tertiary_link_value", fallback: "https://www.eid.admin.ch/en/technology")
+    L10n.tr("Localizable", "tk_onboarding_introductionStep_yourData_tertiary_link_value", fallback: "https://swiyu.admin.ch/en/security-and-data-protection")
   }
 
   /// The passwords do not match. Please try again.
@@ -3464,9 +4197,14 @@ public enum L10n {
     L10n.tr("Localizable", "tk_onboarding_passwordConfirmation_input_error_wrongPassword", fallback: "Incorrect password. Please try again.")
   }
 
-  /// Password
+  /// Confirm the password you just set
+  public static var tkOnboardingPasswordConfirmationInputNote: String {
+    L10n.tr("Localizable", "tk_onboarding_passwordConfirmation_input_note", fallback: "Confirm the password you just set")
+  }
+
+  /// Confirm password
   public static var tkOnboardingPasswordConfirmationInputPlaceholder: String {
-    L10n.tr("Localizable", "tk_onboarding_passwordConfirmation_input_placeholder", fallback: "Password")
+    L10n.tr("Localizable", "tk_onboarding_passwordConfirmation_input_placeholder", fallback: "Confirm password")
   }
 
   /// Confirm password
@@ -3633,16 +4371,6 @@ public enum L10n {
   /// Decline data sharing
   public static var tkPresentReviewConfirmPresentationButtonSecondary: String {
     L10n.tr("Localizable", "tk_present_review_confirmPresentation_button_secondary", fallback: "Decline data sharing")
-  }
-
-  /// You are sharing your data with an unknown organization.
-  public static var tkPresentReviewConfirmPresentationPrimary: String {
-    L10n.tr("Localizable", "tk_present_review_confirmPresentation_primary", fallback: "You are sharing your data with an unknown organization.")
-  }
-
-  /// This organization is not part of the swiyu ecosystem. Its trustworthiness cannot be verified. Do you still want to share this data?
-  public static var tkPresentReviewConfirmPresentationSecondary: String {
-    L10n.tr("Localizable", "tk_present_review_confirmPresentation_secondary", fallback: "This organization is not part of the swiyu ecosystem. Its trustworthiness cannot be verified. Do you still want to share this data?")
   }
 
   /// Requested data
@@ -3940,18 +4668,6 @@ public enum L10n {
     L10n.tr("Localizable", "tk_receive_credentialOffer_confirmIssuance_button_secondary", fallback: "Decline credential")
   }
 
-  /// Are you sure you want to accept a credential from an unknown issuer?
-  public static var tkReceiveCredentialOfferConfirmIssuancePrimary: String {
-    L10n.tr("Localizable", "tk_receive_credentialOffer_confirmIssuance_primary", fallback: "Are you sure you want to accept a credential from an unknown issuer?")
-  }
-
-  /// This issuer is not part of the swiyu ecosystem.
-  /// The trustworthiness can not be ensured.
-  /// Would you like to proceed?
-  public static var tkReceiveCredentialOfferConfirmIssuanceSecondary: String {
-    L10n.tr("Localizable", "tk_receive_credentialOffer_confirmIssuance_secondary", fallback: "This issuer is not part of the swiyu ecosystem. \nThe trustworthiness can not be ensured. \nWould you like to proceed?")
-  }
-
   /// Would like to issue the following credential:
   public static var tkReceiveCredentialOfferHeaderSectionSecondary: String {
     L10n.tr("Localizable", "tk_receive_credentialOffer_headerSection_secondary", fallback: "Would like to issue the following credential:")
@@ -3962,9 +4678,9 @@ public enum L10n {
     L10n.tr("Localizable", "tk_receive_credentialOffer_nonCompliantActorWarning_primary", fallback: "This profile has been reported")
   }
 
-  /// Do you want to add the credential to your wallet anyway.
+  /// Do you want to add the credential to your wallet anyway?
   public static var tkReceiveCredentialOfferNonCompliantActorWarningSecondary: String {
-    L10n.tr("Localizable", "tk_receive_credentialOffer_nonCompliantActorWarning_secondary", fallback: "Do you want to add the credential to your wallet anyway.")
+    L10n.tr("Localizable", "tk_receive_credentialOffer_nonCompliantActorWarning_secondary", fallback: "Do you want to add the credential to your wallet anyway?")
   }
 
   /// Found any incorrect data?
@@ -4001,9 +4717,9 @@ public enum L10n {
     L10n.tr("Localizable", "tk_settings_accessibility_declaration_link_text", fallback: "Accessibility Declaration")
   }
 
-  /// https://www.eid.admin.ch/en/accessibility-in-the-federal-administration
+  /// https://swiyu.admin.ch/en/accessibility-in-the-federal-administration
   public static var tkSettingsAccessibilityDeclarationLinkValue: String {
-    L10n.tr("Localizable", "tk_settings_accessibility_declaration_link_value", fallback: "https://www.eid.admin.ch/en/accessibility-in-the-federal-administration")
+    L10n.tr("Localizable", "tk_settings_accessibility_declaration_link_value", fallback: "https://swiyu.admin.ch/en/accessibility-in-the-federal-administration")
   }
 
   /// Report Accessibility Issue
@@ -4036,11 +4752,6 @@ public enum L10n {
     L10n.tr("Localizable", "tk_settings_activityHistory_deletion_successMessage", fallback: "Activity history deleted")
   }
 
-  /// History Settings
-  public static var tkSettingsActivityHistoryTitle: String {
-    L10n.tr("Localizable", "tk_settings_activityHistory_title", fallback: "History Settings")
-  }
-
   /// Confirm
   public static var tkSettingsActivityHistoryToggleHistoryConfirmationButtonPrimary: String {
     L10n.tr("Localizable", "tk_settings_activityHistory_toggleHistory_confirmationButtonPrimary", fallback: "Confirm")
@@ -4066,42 +4777,64 @@ public enum L10n {
     L10n.tr("Localizable", "tk_settings_activityHistory_toggleHistory_secondary", fallback: "Existing history will be kept unless you delete them.")
   }
 
-  /// The app has been closed unexpectedly
-  public static var tkSettingsDiagnosticDataAppCrash: String {
-    L10n.tr("Localizable", "tk_settings_diagnosticData_appCrash", fallback: "The app has been closed unexpectedly")
+  /// Create backup file
+  public static var tkSettingsBackupCreateBackup: String {
+    L10n.tr("Localizable", "tk_settings_backup_createBackup", fallback: "Create backup file")
   }
 
-  /// When sharing diagnostic data, swiyu occasionally sends anonymous, non-personal information. This helps us continuously improve the app and fix errors more quickly. It is not possible to draw any conclusions about your identity.
-  ///
-  ///
-  ///
-  public static var tkSettingsDiagnosticDataBody: String {
-    L10n.tr("Localizable", "tk_settings_diagnosticData_body", fallback: "When sharing diagnostic data, swiyu occasionally sends anonymous, non-personal information. This helps us continuously improve the app and fix errors more quickly. It is not possible to draw any conclusions about your identity.\n\n\n")
+  /// Backup
+  public static var tkSettingsBackupCreateBackupSectionTitle: String {
+    L10n.tr("Localizable", "tk_settings_backup_createBackup_sectionTitle", fallback: "Backup")
   }
 
-  /// A connection could not be established.
-  public static var tkSettingsDiagnosticDataCommunicationError: String {
-    L10n.tr("Localizable", "tk_settings_diagnosticData_communicationError", fallback: "A connection could not be established.")
+  /// Import backup file
+  public static var tkSettingsBackupImportBackup: String {
+    L10n.tr("Localizable", "tk_settings_backup_importBackup", fallback: "Import backup file")
   }
 
-  /// General error messages
-  public static var tkSettingsDiagnosticDataGeneralError: String {
-    L10n.tr("Localizable", "tk_settings_diagnosticData_generalError", fallback: "General error messages")
+  /// Last backup
+  public static var tkSettingsBackupLastBackupTitle: String {
+    L10n.tr("Localizable", "tk_settings_backup_lastBackup_title", fallback: "Last backup")
   }
 
-  /// Share diagnostic data
-  public static var tkSettingsDiagnosticDataTitle: String {
-    L10n.tr("Localizable", "tk_settings_diagnosticData_title", fallback: "Share diagnostic data")
+  /// Restore
+  public static var tkSettingsBackupRestoreBackupSectionTitle: String {
+    L10n.tr("Localizable", "tk_settings_backup_restoreBackup_sectionTitle", fallback: "Restore")
   }
 
-  /// Send  feedback
-  public static var tkSettingsGeneralFeedbackLinkText: String {
-    L10n.tr("Localizable", "tk_settings_general_feedback_link_text", fallback: "Send  feedback")
+  /// Show recovery key
+  public static var tkSettingsBackupShowRecoveryKeyTitle: String {
+    L10n.tr("Localizable", "tk_settings_backup_showRecoveryKey_title", fallback: "Show recovery key")
   }
 
-  /// https://findmind.ch/c/feedback_public_beta_en
-  public static var tkSettingsGeneralFeedbackLinkValue: String {
-    L10n.tr("Localizable", "tk_settings_general_feedback_link_value", fallback: "https://findmind.ch/c/feedback_public_beta_en")
+  /// Secure your credentials with encryption. Don’t lose your credentials, when you get a new phone or reinstall swiyu.
+  public static var tkSettingsBackupSwiyuBackupBody: String {
+    L10n.tr("Localizable", "tk_settings_backup_swiyuBackup_body", fallback: "Secure your credentials with encryption. Don’t lose your credentials, when you get a new phone or reinstall swiyu.")
+  }
+
+  /// Show more
+  public static var tkSettingsBackupSwiyuBackupMoreInformationLinkText: String {
+    L10n.tr("Localizable", "tk_settings_backup_swiyuBackup_moreInformation_link_text", fallback: "Show more")
+  }
+
+  /// https://swiyu.admin.ch/en
+  public static var tkSettingsBackupSwiyuBackupMoreInformationLinkValue: String {
+    L10n.tr("Localizable", "tk_settings_backup_swiyuBackup_moreInformation_link_value", fallback: "https://swiyu.admin.ch/en")
+  }
+
+  /// swiyu backup
+  public static var tkSettingsBackupSwiyuBackupTitle: String {
+    L10n.tr("Localizable", "tk_settings_backup_swiyuBackup_title", fallback: "swiyu backup")
+  }
+
+  /// Backup & Restore
+  public static var tkSettingsBackupTitle: String {
+    L10n.tr("Localizable", "tk_settings_backup_title", fallback: "Backup & Restore")
+  }
+
+  /// Backup & Restore
+  public static var tkSettingsGeneralBackupBody: String {
+    L10n.tr("Localizable", "tk_settings_general_backup_body", fallback: "Backup & Restore")
   }
 
   /// App Version
@@ -4149,9 +4882,9 @@ public enum L10n {
     L10n.tr("Localizable", "tk_settings_imprint_legal_termsOfUse_link_text", fallback: "Terms of use")
   }
 
-  /// https://www.eid.admin.ch/en/swiyu-terms-e
+  /// https://swiyu.admin.ch/en/swiyu-wallet-terms-of-use
   public static var tkSettingsImprintLegalTermsOfUseLinkValue: String {
-    L10n.tr("Localizable", "tk_settings_imprint_legal_termsOfUse_link_value", fallback: "https://www.eid.admin.ch/en/swiyu-terms-e")
+    L10n.tr("Localizable", "tk_settings_imprint_legal_termsOfUse_link_value", fallback: "https://swiyu.admin.ch/en/swiyu-wallet-terms-of-use")
   }
 
   /// Federal Department of Justice and Police FDJP
@@ -4186,9 +4919,9 @@ public enum L10n {
     L10n.tr("Localizable", "tk_settings_licences_link_text", fallback: "More information")
   }
 
-  /// https://www.eid.admin.ch/en/hilfe-e
+  /// https://swiyu.admin.ch/en/help
   public static var tkSettingsLicencesLinkValue: String {
-    L10n.tr("Localizable", "tk_settings_licences_link_value", fallback: "https://www.eid.admin.ch/en/hilfe-e")
+    L10n.tr("Localizable", "tk_settings_licences_link_value", fallback: "https://swiyu.admin.ch/en/help")
   }
 
   /// -
@@ -4201,59 +4934,9 @@ public enum L10n {
     L10n.tr("Localizable", "tk_settings_licences_title", fallback: "Licences")
   }
 
-  /// Activity history
-  public static var tkSettingsSecurityPrivacyDataProtectionActivityHistory: String {
-    L10n.tr("Localizable", "tk_settings_securityPrivacy_dataProtection_activityHistory", fallback: "Activity history")
-  }
-
-  /// Diagnostic data
-  public static var tkSettingsSecurityPrivacyDataProtectionDiagnosticData: String {
-    L10n.tr("Localizable", "tk_settings_securityPrivacy_dataProtection_diagnosticData", fallback: "Diagnostic data")
-  }
-
-  /// Privacy policy
-  public static var tkSettingsSecurityPrivacyDataProtectionPrivacyPolicyLinkText: String {
-    L10n.tr("Localizable", "tk_settings_securityPrivacy_dataProtection_privacyPolicy_link_text", fallback: "Privacy policy")
-  }
-
-  /// https://www.eid.admin.ch/en/swiyu-privacy-e
-  public static var tkSettingsSecurityPrivacyDataProtectionPrivacyPolicyLinkValue: String {
-    L10n.tr("Localizable", "tk_settings_securityPrivacy_dataProtection_privacyPolicy_link_value", fallback: "https://www.eid.admin.ch/en/swiyu-privacy-e")
-  }
-
-  /// Data protection and privacy
-  public static var tkSettingsSecurityPrivacyDataProtectionSectionTitle: String {
-    L10n.tr("Localizable", "tk_settings_securityPrivacy_dataProtection_sectionTitle", fallback: "Data protection and privacy")
-  }
-
-  /// Share diagnostic data
-  public static var tkSettingsSecurityPrivacyDataProtectionShareDataPrimary: String {
-    L10n.tr("Localizable", "tk_settings_securityPrivacy_dataProtection_shareData_primary", fallback: "Share diagnostic data")
-  }
-
-  /// To create an e-ID, we require your consent to the privacy policy
-  public static var tkSettingsSecurityPrivacyDataProtectionShareDataSecondary: String {
-    L10n.tr("Localizable", "tk_settings_securityPrivacy_dataProtection_shareData_secondary", fallback: "To create an e-ID, we require your consent to the privacy policy")
-  }
-
   /// Biometric authentication is currently disabled for swiyu. Allow Face ID or Touch ID to unlock the app.
   public static var tkSettingsSecurityPrivacySecurityBiometricPermissionDisableDetail: String {
     L10n.tr("Localizable", "tk_settings_securityPrivacy_security_biometricPermission_disable_detail", fallback: "Biometric authentication is currently disabled for swiyu. Allow Face ID or Touch ID to unlock the app.")
-  }
-
-  /// Please change password
-  public static var tkSettingsSecurityPrivacySecurityChangePassword: String {
-    L10n.tr("Localizable", "tk_settings_securityPrivacy_security_changePassword", fallback: "Please change password")
-  }
-
-  /// Security
-  public static var tkSettingsSecurityPrivacySecuritySectionTitle: String {
-    L10n.tr("Localizable", "tk_settings_securityPrivacy_security_sectionTitle", fallback: "Security")
-  }
-
-  /// Security and data protection - Doublete
-  public static var tkSettingsSecurityPrivacyTitle: String {
-    L10n.tr("Localizable", "tk_settings_securityPrivacy_title", fallback: "Security and data protection - Doublete")
   }
 
   /// To settings
@@ -4302,9 +4985,9 @@ public enum L10n {
     L10n.tr("Localizable", "tk_versionEnforcement_blacklisted_title", fallback: "Unsupported device")
   }
 
-  /// Please update app
+  /// Update app
   public static var tkVersionEnforcementButton: String {
-    L10n.tr("Localizable", "tk_versionEnforcement_button", fallback: "Please update app")
+    L10n.tr("Localizable", "tk_versionEnforcement_button", fallback: "Update app")
   }
 
   /// The current swiyu Wallet version is out of date.
@@ -4387,6 +5070,56 @@ public enum L10n {
     L10n.tr("Localizable", "biometricSetup_title", String(describing: p1), fallback: "Use %@")
   }
 
+  /// e-ID request for %@ is completed
+  public static func eidRequestNotificationClosedTitle(_ p1: Any) -> String {
+    L10n.tr("Localizable", "eidRequest_notification_closed_title", String(describing: p1), fallback: "e-ID request for %@ is completed")
+  }
+
+  /// Password must not exceed %@ characters
+  public static func globalPasswordInputErrorTooLong(_ p1: Any) -> String {
+    L10n.tr("Localizable", "global_password_input_error_tooLong", String(describing: p1), fallback: "Password must not exceed %@ characters")
+  }
+
+  /// Deactivate %@
+  public static func settingsGeneralSecurityPrivacyBiometricsDisableScreenTitle(_ p1: Any) -> String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_biometrics_disable_screenTitle", String(describing: p1), fallback: "Deactivate %@")
+  }
+
+  /// %@ successfully disabled
+  public static func settingsGeneralSecurityPrivacyBiometricsDisableSuccessfulBody(_ p1: Any) -> String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_biometrics_disable_successful_body", String(describing: p1), fallback: "%@ successfully disabled")
+  }
+
+  /// %@ successfully activated
+  public static func settingsGeneralSecurityPrivacyBiometricsEnableSuccessfulBody(_ p1: Any) -> String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_biometrics_enable_successful_body", String(describing: p1), fallback: "%@ successfully activated")
+  }
+
+  /// The password is incorrect. You have %@ attempts remaining.
+  public static func settingsGeneralSecurityPrivacyChangePasswordCurrentPasswordErrorNote(_ p1: Any) -> String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_changePassword_currentPassword_error_note", String(describing: p1), fallback: "The password is incorrect. You have %@ attempts remaining.")
+  }
+
+  /// Incorrect password entered too many times. Please set a new password.%@
+  public static func settingsGeneralSecurityPrivacyChangePasswordNewPasswordAttemptsBody(_ p1: Any) -> String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_changePassword_newPassword_attempts_body", String(describing: p1), fallback: "Incorrect password entered too many times. Please set a new password.%@")
+  }
+
+  /// The password is incorrect. You have %@ attempts remaining.%@
+  public static func settingsGeneralSecurityPrivacyChangePasswordNewPasswordErrorNote(_ p1: Any, _ p2: Any) -> String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_changePassword_newPassword_error_note", String(describing: p1), String(describing: p2), fallback: "The password is incorrect. You have %@ attempts remaining.%@")
+  }
+
+  /// Unlock with %@
+  public static func settingsGeneralSecurityPrivacySecurityUnlockBiometricBody(_ p1: Any) -> String {
+    L10n.tr("Localizable", "settings_general_securityPrivacy_security_unlockBiometric_body", String(describing: p1), fallback: "Unlock with %@")
+  }
+
+  /// This recovery key is incorrect. Please try again. (%@)
+  public static func tkBackupConfirmRecoveryKeyInputError(_ p1: Any) -> String {
+    L10n.tr("Localizable", "tk_backup_confirmRecoveryKey_inputError", String(describing: p1), fallback: "This recovery key is incorrect. Please try again. (%@)")
+  }
+
   /// %@ is solely registered in the base registry
   public static func tkBadgeInformationInBaseRegistryPrimary(_ p1: Any) -> String {
     L10n.tr("Localizable", "tk_badgeInformation_inBaseRegistry_primary", String(describing: p1), fallback: "%@ is solely registered in the base registry")
@@ -4421,14 +5154,9 @@ public enum L10n {
     L10n.tr("Localizable", "tk_badgeInformation_legitimateVerifier_primary", String(describing: p1), fallback: "%@ is a legitimate verifier of this credential.")
   }
 
-  /// Hint: Only share your data if you trust %@. For example, if you believe that %@ is requesting too much data, you may file a report. The Federal Office of Justice will then initiate a review procedure and, if necessary, take further measures.
-  public static func tkBadgeInformationNonCompliantHint(_ p1: Any, _ p2: Any) -> String {
-    L10n.tr("Localizable", "tk_badgeInformation_nonCompliant_hint", String(describing: p1), String(describing: p2), fallback: "Hint: Only share your data if you trust %@. For example, if you believe that %@ is requesting too much data, you may file a report. The Federal Office of Justice will then initiate a review procedure and, if necessary, take further measures.")
-  }
-
-  /// %@ is not a legitimate verifier of this credential.
+  /// %@ has been reported as non-compliant
   public static func tkBadgeInformationNonCompliantPrimary(_ p1: Any) -> String {
-    L10n.tr("Localizable", "tk_badgeInformation_nonCompliant_primary", String(describing: p1), fallback: "%@ is not a legitimate verifier of this credential.")
+    L10n.tr("Localizable", "tk_badgeInformation_nonCompliant_primary", String(describing: p1), fallback: "%@ has been reported as non-compliant")
   }
 
   /// %@ is registered neither in the base nor the trust registry.
@@ -4451,11 +5179,6 @@ public enum L10n {
   /// %@ is not a legitimate verifier of this credential.
   public static func tkBadgeInformationNotLegitimateVerifierPrimary(_ p1: Any) -> String {
     L10n.tr("Localizable", "tk_badgeInformation_notLegitimateVerifier_primary", String(describing: p1), fallback: "%@ is not a legitimate verifier of this credential.")
-  }
-
-  /// The password is incorrect. You have %@ attempts remaining.
-  public static func tkChangepasswordError1Note2(_ p1: Any) -> String {
-    L10n.tr("Localizable", "tk_changepassword_error1_note2", String(describing: p1), fallback: "The password is incorrect. You have %@ attempts remaining.")
   }
 
   /// When fewer than %d credentials are available, new ones are generated automatically.
@@ -4565,6 +5288,11 @@ public enum L10n {
     L10n.tr("Localizable", "tk_eidRequest_walletPairing_additionalDevice_counter", String(describing: p1), fallback: "%@ devices added")
   }
 
+  /// Something went wrong (%@)
+  public static func tkErrorGenericPrimaryWithCode(_ p1: Any) -> String {
+    L10n.tr("Localizable", "tk_error_generic_primaryWithCode", String(describing: p1), fallback: "Something went wrong (%@)")
+  }
+
   /// Unlock with %@
   public static func tkGlobalLoginfaceidPrimarybutton(_ p1: Any) -> String {
     L10n.tr("Localizable", "tk_global_loginfaceid_primarybutton", String(describing: p1), fallback: "Unlock with %@")
@@ -4627,19 +5355,19 @@ public enum L10n {
     L10n.tr("Localizable", "tk_present_result_data_transmitted_redirect_body", String(describing: p1), fallback: "Your data has been sent to the verifier and is being checked.\n\nContinue to return to %@")
   }
 
-  /// Deactivate %@
-  public static func tkSettingsSecurityPrivacyBiometricsDisablePrimary(_ p1: Any) -> String {
-    L10n.tr("Localizable", "tk_settings_securityPrivacy_biometrics_disable_primary", String(describing: p1), fallback: "Deactivate %@")
-  }
-
   /// Unlock with %@
   public static func tkSettingsSecurityPrivacyBiometricsEnablePrimary(_ p1: Any) -> String {
     L10n.tr("Localizable", "tk_settings_securityPrivacy_biometrics_enable_primary", String(describing: p1), fallback: "Unlock with %@")
   }
 
-  /// %@ is not set up on this device. Configure it in your device settings and try again.
-  public static func tkSettingsSecurityPrivacySecurityBiometricNotEnrolledToast(_ p1: Any) -> String {
-    L10n.tr("Localizable", "tk_settings_securityPrivacy_security_biometricNotEnrolled_toast", String(describing: p1), fallback: "%@ is not set up on this device. Configure it in your device settings and try again.")
+  /// The password is incorrect. You have %@ attempts remaining.%@
+  public static func tkSettingsSecurityPrivacyBiometricsPasswordInputError(_ p1: Any, _ p2: Any) -> String {
+    L10n.tr("Localizable", "tk_settings_securityPrivacy_biometricsPassword_inputError", String(describing: p1), String(describing: p2), fallback: "The password is incorrect. You have %@ attempts remaining.%@")
+  }
+
+  /// The password is incorrect. You have %@ attempts remaining.%@
+  public static func tkSettingsSecurityPrivacyCurrentPasswordInputError(_ p1: Any, _ p2: Any) -> String {
+    L10n.tr("Localizable", "tk_settings_securityPrivacy_currentPassword_inputError", String(describing: p1), String(describing: p2), fallback: "The password is incorrect. You have %@ attempts remaining.%@")
   }
 
   /// %@ authentication is currently disabled in your system settings for this app. Allow %@ to unlock the app.
@@ -4652,21 +5380,6 @@ public enum L10n {
   /// Please go to your device settings to enable %@ to unlock the app.
   public static func tkSettingsSecurityPrivacySecurityNotEnrollBiometricDetail(_ p1: Any, _ p2: Any) -> String {
     L10n.tr("Localizable", "tk_settings_securityPrivacy_security_notEnrollBiometric_detail", String(describing: p1), String(describing: p2), fallback: "%@ is not enabled on your device.\n\nPlease go to your device settings to enable %@ to unlock the app.")
-  }
-
-  /// Unlock with %@
-  public static func tkSettingsSecurityPrivacySecurityUnlock(_ p1: Any) -> String {
-    L10n.tr("Localizable", "tk_settings_securityPrivacy_security_unlock", String(describing: p1), fallback: "Unlock with %@")
-  }
-
-  /// %@ successfully disabled
-  public static func tkSettingsSecurityPrivacyStatusDisabled(_ p1: Any) -> String {
-    L10n.tr("Localizable", "tk_settings_securityPrivacy_status_disabled", String(describing: p1), fallback: "%@ successfully disabled")
-  }
-
-  /// %@ successfully activated
-  public static func tkSettingsSecurityPrivacyStatusEnabled(_ p1: Any) -> String {
-    L10n.tr("Localizable", "tk_settings_securityPrivacy_status_enabled", String(describing: p1), fallback: "%@ successfully activated")
   }
 
 }

@@ -1,18 +1,12 @@
 import BITL10n
 import BITTheming
-import Factory
 import Foundation
+import NavigatorUI
 import SwiftUI
 
 // MARK: - SecurityIntroductionView
 
 struct SecurityIntroductionView: View {
-
-  // MARK: Lifecycle
-
-  init(router: OnboardingInternalRoutes) {
-    viewModel = Container.shared.securityIntroductionViewModel(router)
-  }
 
   // MARK: Internal
 
@@ -29,12 +23,12 @@ struct SecurityIntroductionView: View {
           primary: L10n.tkOnboardingIntroductionStepYourDataPrimary,
           secondary: L10n.tkOnboardingIntroductionStepYourDataSecondary,
           tertiary: L10n.tkOnboardingIntroductionStepYourDataTertiaryLinkText,
-          tertiaryAction: viewModel.secondaryAction)
+          tertiaryAction: openDataProtectionLink)
       },
       footer: {
         DefaultInformationFooterView(
           primaryButtonLabel: L10n.tkGlobalContinue,
-          primaryButtonAction: viewModel.primaryAction)
+          primaryButtonAction: { navigator.navigate(to: OnboardingDestinations.activitiesIntroduction) })
       })
       .accessibilityElement(children: .contain)
       .accessibilityIdentifier(AccessibilityIdentifier.content.rawValue)
@@ -42,32 +36,12 @@ struct SecurityIntroductionView: View {
 
   // MARK: Private
 
-  private let viewModel: SecurityIntroductionViewModel
+  @Environment(\.openURL) private var openURL
+  @Environment(\.navigator) private var navigator: Navigator
 
-}
-
-// MARK: - SecurityIntroductionViewModel
-
-@MainActor
-class SecurityIntroductionViewModel {
-
-  // MARK: Lifecycle
-
-  init(router: OnboardingInternalRoutes) {
-    self.router = router
-  }
-
-  // MARK: Internal
-
-  let router: OnboardingInternalRoutes
-
-  func secondaryAction() {
+  private func openDataProtectionLink() {
     guard let url = URL(string: L10n.tkOnboardingIntroductionStepYourDataTertiaryLinkValue) else { return }
-    router.openExternalLink(url: url)
-  }
-
-  func primaryAction() {
-    router.infoScreenActivities()
+    openURL(url)
   }
 
 }

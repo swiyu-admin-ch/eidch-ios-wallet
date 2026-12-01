@@ -1,9 +1,9 @@
-import Factory
+import FactoryKit
 import Spyable
 
 // MARK: - IsBiometricInvalidatedUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol IsBiometricInvalidatedUseCaseProtocol {
   func callAsFunction() -> Bool
 }

@@ -3,7 +3,9 @@ targetTemplates:
     entitlements:
       path: ../../../swiyu/swiyu.entitlements
       properties:
-        com.apple.developer.nfc.readersession.formats: ["TAG"]
+        com.apple.developer.associated-domains:
+          - webcredentials:$(RECOVERY_KEY_DOMAIN)
+        com.apple.developer.nfc.readersession.formats: ["TAG", "PACE"]
         com.apple.security.application-groups:
           - $(APP_GROUP_IDENTIFIER)
         aps-environment: $(APS_ENVIRONMENT)

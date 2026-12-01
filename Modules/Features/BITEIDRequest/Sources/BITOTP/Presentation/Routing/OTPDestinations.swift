@@ -1,5 +1,6 @@
+import BITCore
 import BITTheming
-import Factory
+import FactoryKit
 import NavigatorUI
 import SwiftUI
 
@@ -10,7 +11,7 @@ public enum OTPDestinations: NavigationDestination {
   case legal
   case email
   case code(email: String, onToastMessage: Callback<String>)
-  case error(ErrorDataset)
+  case error(OTPErrorType)
   case external(OTPExternalViews)
 
   // MARK: Public
@@ -35,8 +36,10 @@ public enum OTPDestinations: NavigationDestination {
 // MARK: - OTPDestinationsView
 
 private struct OTPDestinationsView: View {
+
+  // MARK: Internal
+
   let destination: OTPDestinations
-  @Injected(\.otpExternalViewProvider) private var viewProvider
 
   var body: some View {
     switch destination {
@@ -48,10 +51,15 @@ private struct OTPDestinationsView: View {
       OTPEmailView()
     case .code(let email, let onToastMessage):
       OTPCodeView(email: email, onToastMessage: onToastMessage.handler)
-    case .error(let dataset):
-      ErrorView(dataset: dataset)
+    case .error(let type):
+      ErrorView(dataset: type.errorDataset)
     case .external(let externalView):
       viewProvider?.view(for: externalView)
     }
   }
+
+  // MARK: Private
+
+  @Injected(\.otpExternalViewProvider) private var viewProvider
+
 }

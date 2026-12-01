@@ -1,18 +1,23 @@
-import Factory
+import FactoryKit
 import FactoryTesting
 import RealmSwift
 import Testing
 @testable import BITEIDRequest
 @testable import BITEIDRequestShared
 
-@Suite(.container)
+@Suite(.container, .serialized)
 struct EIDRequestCaseRepositoryTests {
 
   // MARK: Lifecycle
 
-  init() {
-    Container.shared.realmDataStoreConfiguration.register { Realm.Configuration(inMemoryIdentifier: "inMemory") }
+  init() throws {
+    let configuration = Realm.Configuration(inMemoryIdentifier: "EIDRequestCaseRepositoryTests")
+    Container.shared.realmDataStoreConfiguration.register { configuration }
     Container.shared.dataStore.reset()
+
+    let realm = try Realm(configuration: configuration)
+    try realm.write { realm.deleteAll() }
+    self.realm = realm
     repository = EIDRequestCaseRepository()
   }
 
@@ -64,7 +69,7 @@ struct EIDRequestCaseRepositoryTests {
 
     try await repository.delete(expired.id)
 
-    await #expect(throws: EIDRequestCaseRepositoryError.notFound) {
+    await #expect(throws: EIDRequestCaseRepositoryError.caseNotFound) {
       _ = try await repository.get(id: expired.id)
     }
   }
@@ -138,7 +143,7 @@ struct EIDRequestCaseRepositoryTests {
 
     try await repository.save(files: [fileToSave], forRequestCaseId: eIDRequest.id)
 
-    await #expect(throws: EIDRequestCaseRepositoryError.notFound) {
+    await #expect(throws: EIDRequestCaseRepositoryError.fileNotFound) {
       _ = try await repository.getFile(forRequestCaseId: eIDRequest.id, name: "sample3.jpg", category: .documentScan)
     }
   }
@@ -183,7 +188,7 @@ struct EIDRequestCaseRepositoryTests {
 
   @Test
   func savePairingId_requestCaseNotFound_throwsError() async throws {
-    await #expect(throws: EIDRequestCaseRepositoryError.notFound) {
+    await #expect(throws: EIDRequestCaseRepositoryError.caseNotFound) {
       try await repository.savePairingId("pairing_id", forRequestCaseId: "unknownCaseId")
     }
   }
@@ -214,7 +219,7 @@ struct EIDRequestCaseRepositoryTests {
 
   @Test
   func getPairingIds_requestCaseNotFound_throwsError() async throws {
-    await #expect(throws: EIDRequestCaseRepositoryError.notFound) {
+    await #expect(throws: EIDRequestCaseRepositoryError.caseNotFound) {
       _ = try await repository.getPairingIds(forRequestCaseId: "unknownCaseId")
     }
   }
@@ -235,12 +240,13 @@ struct EIDRequestCaseRepositoryTests {
 
   @Test
   func deletePairings_requestCaseNotFound_throwsError() async throws {
-    await #expect(throws: EIDRequestCaseRepositoryError.notFound) {
+    await #expect(throws: EIDRequestCaseRepositoryError.caseNotFound) {
       try await repository.deletePairings(for: "unknownCaseId")
     }
   }
 
   // MARK: Private
 
+  private let realm: Realm
   private let repository: EIDRequestCaseRepositoryProtocol
 }

@@ -2,7 +2,7 @@ import Foundation
 import Spyable
 
 /// A protocol for key derivation functions (KDFs), designed to securely derive cryptographic keys from a given password and salt.
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol KeyDerivable {
 
   /// Derives a cryptographic key from the given password data and salt.

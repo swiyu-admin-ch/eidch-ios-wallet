@@ -2,13 +2,13 @@ import BITAnyCredentialFormat
 import BITAppInfo
 import BITCore
 import BITCredentialShared
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - SwissProfileStatusEvaluatorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol SwissProfileStatusEvaluatorProtocol: Sendable {
   func callAsFunction(_ credential: VerifiableCredential) async -> SwissProfile.Status?
   func callAsFunction(anyCredential: AnyCredential) async -> SwissProfile.Status?

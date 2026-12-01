@@ -1,13 +1,13 @@
 import BITAVWrapper
 import BITEIDRequestShared
 import BITPushNotification
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 
-@Spyable @MainActor
-protocol EIDRequestFlowCoordinatorProtocol: AnyObject {
+@Spyable(behindPreprocessorFlag: "DEBUG") @MainActor
+protocol EIDRequestFlowCoordinatorProtocol: AnyObject, Sendable {
   func getNextDestination(for requestCase: EIDRequestCase) async -> EIDRequestDestinations?
   func getNextDestinationAfterApply(for requestCase: EIDRequestCase) -> EIDRequestDestinations?
   func cleanup()
@@ -54,7 +54,7 @@ class EIDRequestFlowCoordinator: EIDRequestFlowCoordinatorProtocol {
     case .inQueue(let state):
       return .queueInformation(state.onlineSessionStartOpenAt)
     case .readyForOnlineSession:
-      return .walletPairing
+      return .walletPairing(caseId: requestCase.id)
     default:
       return nil
     }

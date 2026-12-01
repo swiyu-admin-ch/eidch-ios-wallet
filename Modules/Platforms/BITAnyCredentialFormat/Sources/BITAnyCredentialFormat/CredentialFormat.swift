@@ -1,3 +1,4 @@
+import BITCore
 import Foundation
 
 // MARK: - CredentialFormat
@@ -12,6 +13,12 @@ public enum CredentialFormat: String, Codable, Sendable {
 
 // MARK: - CredentialFormatError
 
-public enum CredentialFormatError: Error {
-  case formatNotSupported
+public enum CredentialFormatError: String, AppError {
+  case formatNotSupported = "CF000"
+
+  public var failureReason: String? {
+    switch self {
+    case .formatNotSupported: "Credential format is currently not supported"
+    }
+  }
 }

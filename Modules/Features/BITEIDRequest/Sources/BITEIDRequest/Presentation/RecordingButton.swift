@@ -1,5 +1,5 @@
 import BITTheming
-import Factory
+import FactoryKit
 import SwiftUI
 
 // MARK: - RecordingButton

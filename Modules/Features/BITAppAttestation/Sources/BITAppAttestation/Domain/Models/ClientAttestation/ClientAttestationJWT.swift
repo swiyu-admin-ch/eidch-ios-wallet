@@ -36,22 +36,11 @@ public struct ClientAttestationJWT: JWT, Codable, Equatable, Sendable {
 
 extension ClientAttestation {
 
-  // MARK: Lifecycle
-
   convenience init(_ entity: ClientAttestationEntity) throws {
-    guard let data = entity.attestation.data(using: .utf8) else {
-      throw ClientAttestationJWTError.invalidRawData
-    }
-
+    let data = Data(entity.attestation.utf8)
     let payload = try JWSDecoder().decode(ClientAttestationJWT.self, from: data)
 
     self.init(payload: payload.payload, rawPayload: payload.rawPayload, rawJWS: entity.attestation, header: payload.header)
-  }
-
-  // MARK: Internal
-
-  enum ClientAttestationJWTError: Error {
-    case invalidRawData
   }
 }
 

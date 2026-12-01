@@ -1,1 +1,0 @@
-typealias DeeplinkViewModel = CameraViewModel

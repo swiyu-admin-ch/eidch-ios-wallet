@@ -4,7 +4,7 @@ import Spyable
 
 // MARK: - ActivityRepositoryProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol ActivityRepositoryProtocol: Sendable {
   func create(_ activity: Activity, credentialId: UUID) throws -> UUID
   func getDetail(_ id: UUID) throws -> ActivityDetail

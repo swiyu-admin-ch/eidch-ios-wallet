@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITEIDRequest
 @testable import BITEIDRequestShared
@@ -11,7 +11,8 @@ class WalletPairingStateViewModelTests: XCTestCase {
 
   // MARK: Internal
 
-  override func setUp() {
+  override func setUp() async throws {
+    try await super.setUp()
     delegate = RequestCaseViewStateDelegateSpy()
   }
 

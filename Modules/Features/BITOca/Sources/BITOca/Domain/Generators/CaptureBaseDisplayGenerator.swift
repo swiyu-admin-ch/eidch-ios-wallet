@@ -3,7 +3,7 @@ import Spyable
 
 // MARK: - CaptureBaseDisplayGeneratorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol CaptureBaseDisplayGeneratorProtocol: Sendable {
   func generate(from ocaBundle: OcaBundle) -> [CaptureBaseDisplay]
 }

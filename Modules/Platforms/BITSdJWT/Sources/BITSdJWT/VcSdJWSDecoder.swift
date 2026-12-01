@@ -4,8 +4,14 @@ import Foundation
 
 // MARK: - VcSdJWSDecoderError
 
-enum VcSdJWSDecoderError: Error, Equatable {
-  case unregisteredNonSelectivelyDisclosableClaimFound
+enum VcSdJWSDecoderError: String, AppError {
+  case unregisteredNonSelectivelyDisclosableClaimFound = "VJ400"
+
+  var failureReason: String? {
+    switch self {
+    case .unregisteredNonSelectivelyDisclosableClaimFound: "SD-JWT VC contains an unregistered non-selectively disclosable claim"
+    }
+  }
 }
 
 // MARK: - VcSdJWSDecoderProtocol

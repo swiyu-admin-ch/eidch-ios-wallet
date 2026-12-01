@@ -1,13 +1,20 @@
+import BITCore
 import BITJWT
-import Factory
+import FactoryKit
 import Foundation
 
 // MARK: - TokenStatusListByteDecoder
 
 struct TokenStatusListByteDecoder: TokenStatusListByteDecoderProtocol {
 
-  enum DecoderError: Error {
-    case indexOutOfBounds
+  enum DecoderError: String, AppError {
+    case indexOutOfBounds = "TL000"
+
+    var failureReason: String? {
+      switch self {
+      case .indexOutOfBounds: "Token status list index is out of bounds"
+      }
+    }
   }
 
   func decode(_ statusList: Data, bits: Int, index: Int) throws -> StatusCode {

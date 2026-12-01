@@ -1,5 +1,5 @@
 // swiftlint: disable force_try implicitly_unwrapped_optional
-import Factory
+import FactoryKit
 import Spyable
 import Testing
 @testable import BITClaimsPathPointer
@@ -37,30 +37,6 @@ struct OverlayTemplateResolverTests {
 
     #expect(result.count == 1)
     #expect(result.first as? LabelOverlay1x1 == expectedLabelOverlay)
-  }
-
-  @Test
-  func resolve_multipleOverlaysToResolve_returnsOverlaysResolved() {
-    let result = resolver(overlays: [labelOverlayMock, brandingOverlayMock, labelOverlay1x0Mock])
-
-    #expect(result.count == 3)
-
-    let labelOverlay = result.first(where: { $0 is LabelOverlay1x1 })
-    #expect(labelOverlay as? LabelOverlay1x1 == expectedLabelOverlay)
-
-    let brandingOverlay = result.first(where: { $0 is BrandingOverlay1x1 })
-    #expect(brandingOverlay as? BrandingOverlay1x1 == expectedBrandingOverlay)
-
-    let labelOverlay1x0 = result.first(where: { $0 is LabelOverlay1x0 })
-    #expect(labelOverlay1x0 as? LabelOverlay1x0 == labelOverlay1x0Mock)
-  }
-
-  @Test
-  func resolve_otherOverlays_returnsOtherOverlays() {
-    let result = resolver(overlays: [labelOverlay1x0Mock])
-
-    #expect(result.count == 1)
-    #expect(result.first as? LabelOverlay1x0 == labelOverlay1x0Mock)
   }
 
   @Test
@@ -110,13 +86,6 @@ struct OverlayTemplateResolverTests {
     captureBaseDigest: digestMock,
     language: languageMock,
     attributeLabels: attributeLabelsResolved,
-    attributeCategories: nil,
-    categoryLabels: nil)
-
-  private let labelOverlay1x0Mock = LabelOverlay1x0(
-    captureBaseDigest: digestMock,
-    language: languageMock,
-    attributeLabels: attributeLabels,
     attributeCategories: nil,
     categoryLabels: nil)
 

@@ -1,6 +1,6 @@
 // swiftlint:disable implicitly_unwrapped_optional
 import Combine
-import Factory
+import FactoryKit
 import Spyable
 import XCTest
 @testable import BITActivity

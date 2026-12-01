@@ -1,11 +1,12 @@
+import BITCore
 import BITQRCode
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - FetchWalletPairingOfferUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol FetchWalletPairingOfferUseCaseProtocol: Sendable {
   func execute(for caseId: String) async throws -> WalletPairingOffer
 }
@@ -30,6 +31,12 @@ struct FetchWalletPairingOfferUseCase: FetchWalletPairingOfferUseCaseProtocol {
 
 // MARK: - FetchWalletPairingOfferUseCaseError
 
-enum FetchWalletPairingOfferUseCaseError: Error {
-  case QRCodeGenerationFailed
+enum FetchWalletPairingOfferUseCaseError: String, AppError {
+  case QRCodeGenerationFailed = "FW000"
+
+  var failureReason: String? {
+    switch self {
+    case .QRCodeGenerationFailed: "Failed to generate QR code for wallet pairing"
+    }
+  }
 }

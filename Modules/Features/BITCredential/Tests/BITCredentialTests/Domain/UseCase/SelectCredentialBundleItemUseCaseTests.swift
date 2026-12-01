@@ -51,7 +51,7 @@ final class SelectCredentialBundleItemUseCaseTests: XCTestCase {
       authentication: CredentialAuthentication(accessToken: "accessToken"))
 
     XCTAssertThrowsError(try useCase(credential)) { error in
-      XCTAssertEqual(error as? CredentialError, .noBundleItem)
+      XCTAssertEqual(error as? SelectCredentialBundleItemUseCaseError, .noBundleItem)
     }
   }
 

@@ -3,12 +3,11 @@ import PackageDescription
 
 let package = Package(
   name: "swiyu-Danger",
-  defaultLocalization: "en",
   products: [
     .library(name: "DangerDeps", type: .dynamic, targets: ["swiyu-Danger"]),
   ],
   dependencies: [
-    .package(url: "https://github.com/danger/swift.git", from: "3.15.0"),
+    .package(url: "https://github.com/danger/swift.git", from: "3.23.0"),
   ],
   targets: [
     .target(
@@ -16,6 +15,5 @@ let package = Package(
       dependencies: [
         .product(name: "Danger", package: "swift"),
       ],
-      path: "swiyu",
-      sources: ["Resources/DangerProxy.swift"]),
+      path: "DangerDeps"),
   ])

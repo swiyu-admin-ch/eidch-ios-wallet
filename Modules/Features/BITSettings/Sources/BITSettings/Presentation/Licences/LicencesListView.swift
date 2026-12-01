@@ -1,6 +1,6 @@
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import NavigatorUI
 import SwiftUI
 
@@ -21,17 +21,15 @@ public struct LicencesListView: View {
       switch viewModel.state {
       case .loading:
         ProgressView()
-      case .results:
-        resultsList()
-      case .error:
-        EmptyStateView(.error(error: viewModel.stateError)) {}
+      case .results(let packages):
+        resultsList(packages)
+      case .error(let errorEvent):
+        EmptyStateView(.errorEvent(errorEvent)) {}
       case .empty:
         EmptyStateView(.custom(title: nil, message: L10n.tkSettingsLicencesEmptyState, image: nil, imageColor: nil)) {}
       }
     }
-    .onFirstAppear {
-      Task { await viewModel.send(event: .fetch) }
-    }
+    .task { viewModel.onAppear() }
   }
 
   // MARK: Private
@@ -40,7 +38,7 @@ public struct LicencesListView: View {
   @State private var viewModel: LicencesListViewModel
 
   @ViewBuilder
-  private func resultsList() -> some View {
+  private func resultsList(_ packages: [PackageDependency]) -> some View {
     SettingsSection {
       VStack(alignment: .leading, spacing: .x6) {
         Text(L10n.tkSettingsLicencesBody)
@@ -57,12 +55,12 @@ public struct LicencesListView: View {
     }
 
     SettingsSection {
-      ForEach(Array(zip(viewModel.packages.indices, viewModel.packages)), id: \.0) { index, package in
+      ForEach(Array(packages.enumerated()), id: \.offset) { index, package in
         SettingsItem(
           title: package.name,
           detail: package.version ?? L10n.tkSettingsLicencesNoVersion,
           type: .navigation { navigator.navigate(to: SettingsDestinations.licenseDetail(package)) },
-          hasDivider: index < viewModel.packages.count - 1)
+          hasDivider: index < packages.count - 1)
       }
     }
   }

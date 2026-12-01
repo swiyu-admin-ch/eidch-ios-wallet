@@ -1,5 +1,5 @@
 import BITAnalytics
-import Factory
+import FactoryKit
 import Foundation
 import Moya
 
@@ -17,9 +17,9 @@ public struct AnalyticsPlugin: PluginType {
     if case .failure(let error) = result {
       if let networkError = NetworkError(moyaError: error) {
         if networkError.status == .timeout {
-          analytics.log(AnalyticsEvent.networkTimeout)
+          analytics.log(event: AnalyticsEvent.networkTimeout)
         } else if networkError.status == .payloadTooLarge {
-          analytics.log(AnalyticsEvent.maxResponseSizeExceeded)
+          analytics.log(event: AnalyticsEvent.maxResponseSizeExceeded)
         }
       }
     }

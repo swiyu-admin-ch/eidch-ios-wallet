@@ -1,6 +1,6 @@
 import Alamofire
 import BITNetworking
-import Factory
+import FactoryKit
 import Foundation
 
 // MARK: - BITServerTrustManager

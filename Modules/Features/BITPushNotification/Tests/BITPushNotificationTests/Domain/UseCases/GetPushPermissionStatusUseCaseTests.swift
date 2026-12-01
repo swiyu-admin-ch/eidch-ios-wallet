@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Testing
 import UserNotifications
 @testable import BITPushNotification

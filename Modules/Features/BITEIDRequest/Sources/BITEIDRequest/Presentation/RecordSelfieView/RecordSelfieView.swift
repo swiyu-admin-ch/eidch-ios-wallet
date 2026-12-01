@@ -1,9 +1,7 @@
 import BITAVWrapper
 import BITL10n
-import BITNavigation
 import BITTheming
-import Factory
-import NavigatorUI
+import FactoryKit
 import SwiftUI
 
 // MARK: - RecordSelfieView
@@ -28,7 +26,7 @@ struct RecordSelfieView: View {
         .foregroundStyle(ThemingAssets.Label.primary.swiftUIColor)
         .font(.custom.body)
         .animation(.easeInOut(duration: 0.4), value: viewModel.state)
-        .toolbar { toolbarContent() }
+        .defaultEidRequestToolbar()
         .navigationBarBackButtonHidden()
         .navigationTitle(viewModel.state == .camera ? L10n.tkEidRequestRecordSelfieTitle : "")
         .navigationBarTitleDisplayMode(.inline)
@@ -64,24 +62,9 @@ struct RecordSelfieView: View {
 
   @Environment(\.navigator) private var navigator
 
-  @Injected(\.eidRequestFlowCoordinator) private var coordinator: EIDRequestFlowCoordinatorProtocol
-
   @InjectedObservable(\.recordSelfieViewModel) private var viewModel: RecordSelfieViewModel
 
   @Orientation private var orientation
-
-  @ViewBuilder
-  private func popupView(_ notification: AVBeamNotification?) -> some View {
-    if let message = notification?.localizedDescription, !message.isEmpty {
-      Text(message)
-        .font(.custom.subheadline)
-        .foregroundStyle(ThemingAssets.Label.primary.swiftUIColor)
-        .padding(.horizontal, .x2)
-        .padding(.vertical, .x1)
-        .background(ThemingAssets.Background.tertiary.swiftUIColor)
-        .clipShape(.capsule)
-    }
-  }
 }
 
 extension RecordSelfieView {
@@ -96,7 +79,7 @@ extension RecordSelfieView {
         .aspectRatio(contentMode: .fit)
         .padding(.x4)
         .accessibilityPriorityFocus()
-        .accessibilityLabel(L10n.tkEidRequestRecordSelfiePictureFrameAlt)
+        .accessibilityLabel("\(L10n.eidRequestCameraOnAlt). \(L10n.tkEidRequestRecordSelfiePictureFrameAlt)")
         .accessibilitySortPriority(AccessibilityPriority.x1.rawValue)
 
       if orientation.isLandscape {
@@ -107,15 +90,7 @@ extension RecordSelfieView {
       }
     }
     .ignoresSafeArea(edges: orientation.isLandscape ? [.horizontal] : [])
-    .popup(isPresented: $viewModel.isNotificationPresented, view: {
-      popupView(viewModel.notification)
-    }) {
-      $0.appearFrom(.topSlide)
-        .position(.top)
-        .closeOnTap(false)
-        .closeOnTapOutside(false)
-        .type(.floater(verticalPadding: .x8, horizontalPadding: .x4, useSafeAreaInset: true))
-    }
+    .toast($viewModel.toast, position: .top, type: .info)
     .safeAreaInset(edge: .bottom) {
       if !orientation.isLandscape {
         recordButtonView()
@@ -127,16 +102,6 @@ extension RecordSelfieView {
     RecordingButton(state: $viewModel.recordingState, onTapInitial: viewModel.startRecordSelfie, onTapRecord: viewModel.stopRecordSelfie)
       .accessibilityLabel(viewModel.buttonStateAccessibilityLabel)
       .accessibilitySortPriority(AccessibilityPriority.x3.rawValue)
-  }
-
-  @ToolbarContentBuilder
-  private func toolbarContent() -> some ToolbarContent {
-    CloseButtonToolbar(action: close)
-  }
-
-  private func close() {
-    coordinator.cleanup()
-    navigator.returnToHomeSafely()
   }
 
 }

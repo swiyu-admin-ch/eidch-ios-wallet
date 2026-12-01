@@ -1,10 +1,10 @@
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - GetLegalRepresentantVerificationQRCodeUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol GetLegalRepresentantVerificationQRCodeUseCaseProtocol: Sendable {
   func execute(for caseId: String) async throws -> (imageData: Data, shareLink: URL)
 }

@@ -1,18 +1,12 @@
 import BITL10n
 import BITTheming
-import Factory
 import Foundation
+import NavigatorUI
 import SwiftUI
 
 // MARK: - CredentialIntroductionView
 
 struct CredentialIntroductionView: View {
-
-  // MARK: Lifecycle
-
-  init(router: OnboardingInternalRoutes) {
-    viewModel = Container.shared.credentialIntroductionViewModel(router)
-  }
 
   // MARK: Internal
 
@@ -32,7 +26,7 @@ struct CredentialIntroductionView: View {
       footer: {
         DefaultInformationFooterView(
           primaryButtonLabel: L10n.tkGlobalContinue,
-          primaryButtonAction: viewModel.primaryAction)
+          primaryButtonAction: { navigator.navigate(to: OnboardingDestinations.privacyPermission) })
       })
       .accessibilityElement(children: .contain)
       .accessibilityIdentifier(AccessibilityIdentifier.content.rawValue)
@@ -40,27 +34,6 @@ struct CredentialIntroductionView: View {
 
   // MARK: Private
 
-  private let viewModel: CredentialIntroductionViewModel
-
-}
-
-// MARK: - CredentialIntroductionViewModel
-
-@MainActor
-class CredentialIntroductionViewModel {
-
-  // MARK: Lifecycle
-
-  init(router: OnboardingInternalRoutes) {
-    self.router = router
-  }
-
-  // MARK: Internal
-
-  let router: OnboardingInternalRoutes
-
-  func primaryAction() {
-    router.privacyPermission()
-  }
+  @Environment(\.navigator) private var navigator: Navigator
 
 }

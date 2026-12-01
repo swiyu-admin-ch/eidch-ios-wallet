@@ -3,9 +3,9 @@ import BITAVWrapper
 // MARK: - AVBeamErrorType
 
 enum AVBeamErrorType {
-  case critical
-  case error
-  case warning
+  case critical(AVBeamError)
+  case error(AVBeamError)
+  case warning(AVBeamError)
 }
 
 // Info: translations are managed through the AVBeamError extension including `title` & `content`: AVBeamLocalization.swift
@@ -17,7 +17,7 @@ extension AVBeamError {
     case .nfcNotSupported,
          .unsupportedCameraResolution,
          .unsupportedVideoConfiguration:
-      return .critical
+      return .critical(self)
 
     case .faceNotRecognized,
          .idBadMrzFields,
@@ -43,7 +43,7 @@ extension AVBeamError {
          .nfcUnexpectedException,
          .nfcWrongTag,
          .reflection:
-      return .warning
+      return .warning(self)
 
     case .faceCaptureIntegrityCheckFailed,
          .faceFrameSimilarityFailed,
@@ -79,10 +79,10 @@ extension AVBeamError {
          .optionalPageMissing,
          .optionalPageNotDetected,
          .specimenDetection:
-      return .error
+      return .error(self)
 
     @unknown default:
-      return .error
+      return .error(self)
     }
   }
 }

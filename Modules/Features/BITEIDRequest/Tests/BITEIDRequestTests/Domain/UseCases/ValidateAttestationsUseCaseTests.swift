@@ -1,5 +1,5 @@
 // swiftlint:disable implicitly_unwrapped_optional force_unwrapping force_try
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITAppAttestation
 @testable import BITEIDRequest

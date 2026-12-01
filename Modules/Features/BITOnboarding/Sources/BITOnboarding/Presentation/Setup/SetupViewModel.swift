@@ -1,8 +1,9 @@
 import BITAppAuth
 import BITCore
+import BITDataStore
 import BITSettings
 import Combine
-import Factory
+import FactoryKit
 import Foundation
 import SwiftUI
 
@@ -10,66 +11,72 @@ import SwiftUI
 
 @MainActor
 @Observable
-class SetupViewModel {
-
-  // MARK: Lifecycle
-
-  init(router: OnboardingInternalRoutes) {
-    self.router = router
-  }
+class SetupViewModel: ViewModel {
 
   // MARK: Internal
+
+  override var errorPrefix: String {
+    "SE"
+  }
 
   @ObservationIgnored @AppStorage(UserDefaultsKey.rootOnboardingIsEnabled.rawValue) var isOnboardingEnabled = true
 
   var isAnimating = true
+
+  var destination: OnboardingDestinations?
 
   func run() async {
     do {
       withAnimation {
         isAnimating = true
       }
-      try await Task.sleep(nanoseconds: 2_000_000_000)
-      guard let pincode = router.context.pincode else { throw SetupError.missingPinCode }
+      guard let pincode = context.pincode else {
+        let errorEvent = log(SetupViewModelError.missingPinCode)
+        isAnimating = false
+        destination = .setupError(errorEvent: errorEvent)
+        return
+      }
       try registerPinCodeUseCase(pinCode: pincode)
-      await updateAnalyticsStatusUseCase(isAllowed: router.context.analyticsOptIn)
+      await updateAnalyticsStatusUseCase(isAllowed: context.analyticsOptIn)
       try setActivityHistoryEnabledUseCase(true)
       isOnboardingEnabled = false
-      try await Task.sleep(nanoseconds: 2_000_000_000)
-      router.completed()
+
+      await warmDatabaseUseCase()
+      destination = .completed
     } catch {
+      let errorEvent = log(error)
       isAnimating = false
-      router.setupError(delegate: self)
+      destination = .setupError(errorEvent: errorEvent)
     }
   }
 
   // MARK: Private
 
-  private enum SetupError: Error {
-    case missingPinCode
-  }
-
-  private let router: OnboardingInternalRoutes
+  @ObservationIgnored @Injected(\.onboardingContext) private var context
   @ObservationIgnored @Injected(\.registerPinCodeUseCase) private var registerPinCodeUseCase
   @ObservationIgnored @Injected(\.updateAnalyticsStatusUseCase) private var updateAnalyticsStatusUseCase
   @ObservationIgnored @Injected(\.setActivityHistoryEnabledUseCase) private var setActivityHistoryEnabledUseCase
-
+  @ObservationIgnored @Injected(\.warmDatabaseUseCase) private var warmDatabaseUseCase: WarmDatabaseUseCaseProtocol
 }
 
-// MARK: SetupDelegate
+// MARK: - Restart
 
-@MainActor
-extension SetupViewModel: SetupDelegate {
+extension SetupViewModel {
 
-  func restartSetup() {
-    Task { await run() }
+  func restartSetup() async {
+    await run()
   }
 
 }
 
-// MARK: - SetupDelegate
+// MARK: - SetupViewModelError
 
-@MainActor
-protocol SetupDelegate: AnyObject {
-  func restartSetup()
+private enum SetupViewModelError: String, AppError {
+  case missingPinCode = "SM000"
+
+  var failureReason: String? {
+    switch self {
+    case .missingPinCode: "No pin code found during setup of app"
+    }
+  }
 }

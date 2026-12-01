@@ -1,11 +1,11 @@
 import BITClaimsPathPointer
-import Factory
+import FactoryKit
 import RegexBuilder
 import Spyable
 
 // MARK: - OverlayTemplateResolverProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol OverlayTemplateResolverProtocol: Sendable {
   func callAsFunction(overlays: [any Overlay]) -> [any Overlay]
 }

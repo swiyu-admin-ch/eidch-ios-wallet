@@ -1,11 +1,11 @@
 import BITCore
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 import XCTest
 @testable import BITAppAuth
 
-final class RegisterLoginAttemptCounterUseCaseTests: XCTestCase {
+final class RegisterLoginAttemptUseCaseTests: XCTestCase {
 
   // MARK: Internal
 
@@ -16,7 +16,7 @@ final class RegisterLoginAttemptCounterUseCaseTests: XCTestCase {
 
     Container.shared.loginRepository.register { repository }
 
-    useCase = RegisterLoginAttemptCounterUseCase()
+    useCase = RegisterLoginAttemptUseCase()
   }
 
   func testHappyPath_biometrics() throws {
@@ -50,7 +50,7 @@ final class RegisterLoginAttemptCounterUseCaseTests: XCTestCase {
   // MARK: Private
 
   // swiftlint:disable all
-  private var useCase: RegisterLoginAttemptCounterUseCase!
+  private var useCase: RegisterLoginAttemptUseCase!
   private var repository: LoginRepositoryProtocolSpy!
   // swiftlint:enable all
 

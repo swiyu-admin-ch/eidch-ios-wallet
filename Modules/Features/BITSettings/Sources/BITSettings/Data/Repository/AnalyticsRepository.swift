@@ -1,5 +1,5 @@
 import BITAnalytics
-import Factory
+import FactoryKit
 import Foundation
 
 struct AnalyticsRepository: AnalyticsRepositoryProtocol {

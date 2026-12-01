@@ -1,7 +1,7 @@
 import BITCore
 import BITJWT
 import BITSdJWT
-import Factory
+import FactoryKit
 import Foundation
 
 // MARK: - TokenStatusListDecoder
@@ -10,8 +10,14 @@ struct TokenStatusListDecoder: TokenStatusListDecoderProtocol {
 
   // MARK: Internal
 
-  enum DecoderError: Error {
-    case invalidStatusJWT
+  enum DecoderError: String, AppError {
+    case invalidStatusJWT = "SL300"
+
+    var failureReason: String? {
+      switch self {
+      case .invalidStatusJWT: "Token status list is not valid base64 encoded data"
+      }
+    }
   }
 
   func decode(_ jws: JWS<TokenStatusList>, index: Int) throws -> StatusCode {

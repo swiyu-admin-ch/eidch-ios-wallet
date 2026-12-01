@@ -11,6 +11,8 @@ extension CredentialIssuerMetadata {
 
       do {
         anyCredentialConfigurationSupported = try container.decode(VcSdJwtCredentialConfigurationSupported.self)
+      } catch VcSdJwtCredentialConfigurationSupported.VcSdJwtCredentialConfigurationSupportedError.invalidProofType {
+        throw AnyCredentialConfigurationSupportedError.invalidProofType
       } catch AnyCredentialConfigurationSupportedError.invalidProofType {
         throw AnyCredentialConfigurationSupportedError.invalidProofType
       } catch AnyCredentialConfigurationSupportedError.invalidCryptographicBindingMethod {

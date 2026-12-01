@@ -212,6 +212,14 @@
     {
       "parallelizable" : false,
       "target" : {
+        "containerPath" : "container:Modules\/Features\/BITMedia",
+        "identifier" : "BITMediaTests",
+        "name" : "BITMediaTests"
+      }
+    },
+    {
+      "parallelizable" : false,
+      "target" : {
         "containerPath" : "container:Modules\/Features\/BITActivity",
         "identifier" : "BITActivityTests",
         "name" : "BITActivityTests"

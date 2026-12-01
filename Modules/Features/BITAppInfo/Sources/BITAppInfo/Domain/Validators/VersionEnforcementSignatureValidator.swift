@@ -1,20 +1,28 @@
+import BITCore
 import BITJWT
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - VersionEnforcementSignatureValidatorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol VersionEnforcementSignatureValidatorProtocol: Sendable {
   func validate(_ payload: Data, detachedJWS: String) async throws
 }
 
 // MARK: - VersionEnforcementSignatureValidatorError
 
-enum VersionEnforcementSignatureValidatorError: Error {
-  case unsupportedAlgorithm
-  case untrustedSigner
+enum VersionEnforcementSignatureValidatorError: String, AppError {
+  case unsupportedAlgorithm = "VE000"
+  case untrustedSigner = "VE400"
+
+  var failureReason: String? {
+    switch self {
+    case .unsupportedAlgorithm: "Detached JWS header algorithm is not supported"
+    case .untrustedSigner: "Detached JWS was not signed by a trusted did"
+    }
+  }
 }
 
 // MARK: - VersionEnforcementSignatureValidator

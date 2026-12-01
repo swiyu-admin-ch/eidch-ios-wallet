@@ -1,5 +1,5 @@
 // swiftlint:disable implicitly_unwrapped_optional
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITCredential
 @testable import BITCredentialShared
@@ -35,7 +35,7 @@ final class GetCredentialIssuanceSummaryUseCaseTests: XCTestCase {
       _ = try await useCase(for: credentialId)
       XCTFail("Expecting GetCredentialIssuanceSummaryUseCaseError.unsupportedCredential error")
     } catch {
-      XCTAssertEqual(error as? GetCredentialIssuanceSummaryUseCaseError, .unsupportedCredential)
+      XCTAssertEqual(error as? CredentialRepositoryError, .unsupportedCredential)
     }
   }
 

@@ -1,13 +1,14 @@
 import BITAppAuth
+import BITCore
 import BITLocalAuthentication
 import BITVault
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - CredentialKeyRepositoryProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol CredentialKeyRepositoryProtocol: Sendable {
   func create(algorithm: String, isHardwareBound: Bool) throws -> VaultKeyPair
   func delete(_ keyPair: VaultKeyPair) throws
@@ -19,8 +20,14 @@ struct CredentialKeyRepository: CredentialKeyRepositoryProtocol {
 
   // MARK: Internal
 
-  enum CredentialKeyRepositoryError: Error {
-    case invalidAlgorithm
+  enum CredentialKeyRepositoryError: String, AppError {
+    case invalidAlgorithm = "CK000"
+
+    var failureReason: String? {
+      switch self {
+      case .invalidAlgorithm: "Credential uses an unsupported algorithm"
+      }
+    }
   }
 
   func create(algorithm: String, isHardwareBound: Bool) throws -> VaultKeyPair {

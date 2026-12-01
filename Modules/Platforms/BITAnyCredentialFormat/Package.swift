@@ -16,7 +16,7 @@ let package = Package(
   dependencies: [
     .package(path: "../../Platforms/BITCore"),
     .package(path: "../../Platforms/BITSdJWT"),
-    .package(url: "https://github.com/Matejkob/swift-spyable", exact: "0.8.0"),
+    .package(url: "https://github.com/Matejkob/swift-spyable", exact: "0.9.0"),
   ],
   targets: [
     .target(

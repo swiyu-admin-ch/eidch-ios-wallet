@@ -1,6 +1,7 @@
 import BITNetworking
-import Factory
-import XCTest
+import FactoryKit
+import Foundation
+import Testing
 @testable import BITAppAttestation
 @testable import BITCrypto
 @testable import BITJWT
@@ -8,352 +9,388 @@ import XCTest
 @testable import BITTestingCore
 @testable import BITVault
 
-// swiftlint: disable implicitly_unwrapped_optional force_unwrapping
+@Suite(.serialized)
+struct AttestationServiceRepositoryTests {
 
-final class AttestationServiceRepositoryTests: XCTestCase {
+  // MARK: Lifecycle
 
-  // MARK: Internal
-
-  override func setUp() {
+  init() {
     Container.shared.reset()
     NetworkContainer.shared.reset()
     NetworkContainer.shared.stubClosure.register { { _ in .immediate } }
 
-    registerMocks()
+    let proofOfPossessionGenerator = ProofOfPossessionGeneratorProtocolSpy()
+    let attestationChallengeRepository = AttestationChallengeRepositoryProtocolSpy()
+    let didResolverSpy = DidResolverHelperProtocolSpy()
+
+    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderReturnValue = mockClientAttestationProofOfPossession
+    attestationChallengeRepository.fetchFromReturnValue = mockChallenge
+    didResolverSpy.getDidFromReturnValue = clientAttestationSigningDidMock
+
+    self.proofOfPossessionGenerator = proofOfPossessionGenerator
+    self.attestationChallengeRepository = attestationChallengeRepository
+    self.didResolverSpy = didResolverSpy
+
+    Container.shared.attestationChallengeRepository.register { attestationChallengeRepository }
+    Container.shared.proofOfPossessionGenerator.register { proofOfPossessionGenerator }
+    Container.shared.didResolverHelper.register { didResolverSpy }
+
     repository = AttestationServiceRepository()
-    createSuccessState()
   }
+
+  // MARK: Internal
 
   // MARK: - FetchChallenge
 
-  func testFetchChallenge_success() async throws {
-    let expectedResponse = AttestationChallenge.Response.Mock.sample.challenge
-    mockResponse(code: 200, data: AttestationChallenge.Response.Mock.sampleData)
-
+  @Test
+  func fetchChallenge_success() async throws {
     let response = try await repository.fetchChallenge()
 
-    XCTAssertEqual(response, expectedResponse)
+    #expect(response == mockChallenge)
+    #expect(attestationChallengeRepository.fetchFromCallsCount == 1)
+    #expect(attestationChallengeRepository.fetchFromReceivedEndpoint.map { URL(target: $0) } == URL(target: AttestationServiceEndpoint.challenge))
   }
 
-  func testFetchChallenge_failure() async throws {
-    mockResponse(code: 500)
+  @Test
+  func fetchChallenge_failure() async throws {
+    attestationChallengeRepository.fetchFromThrowableError = NetworkError(status: .internalServerError)
 
-    do {
+    let error = await #expect(throws: NetworkError.self) {
       _ = try await repository.fetchChallenge()
-      XCTFail("Should have thrown an error")
-    } catch {
-      XCTAssertEqual((error as? NetworkError)?.status, .internalServerError)
+    }
+
+    #expect(error?.status == .internalServerError)
+  }
+
+  @Test
+  func fetchChallenge_pinningFailure_propagatesPinningError() async throws {
+    attestationChallengeRepository.fetchFromThrowableError = NetworkError(status: .pinning)
+
+    let error = await #expect(throws: NetworkError.self) {
+      _ = try await repository.fetchChallenge()
+    }
+
+    #expect(error?.status == .pinning)
+  }
+
+  @Test
+  func fetchChallenge_timeout_throwsTimeout() async throws {
+    attestationChallengeRepository.fetchFromThrowableError = NetworkError(status: .timeout)
+
+    await #expect(throws: AttestationServiceRepositoryError.timeout) {
+      _ = try await repository.fetchChallenge()
     }
   }
 
-  func testFetchChallenge_timeout_throwsTimeout() async throws {
-    mockResponse(code: 408)
+  @Test
+  func fetchChallenge_teapot_throwsServiceDeactivated() async throws {
+    attestationChallengeRepository.fetchFromThrowableError = NetworkError(status: .serviceDeactivated)
 
-    do {
+    await #expect(throws: AttestationServiceRepositoryError.serviceDeactivated) {
       _ = try await repository.fetchChallenge()
-      XCTFail("Should have thrown an error")
-    } catch {
-      XCTAssertEqual(error as? AttestationServiceRepositoryError, .timeout)
     }
   }
 
-  func testFetchChallenge_teapot_throwsServiceDeactivated() async throws {
-    mockResponse(code: 418)
+  @Test
+  func fetchChallenge_serviceUnavailable_throwsServiceDeactivated() async throws {
+    attestationChallengeRepository.fetchFromThrowableError = NetworkError(status: .serviceUnavailable)
 
-    do {
+    await #expect(throws: AttestationServiceRepositoryError.serviceDeactivated) {
       _ = try await repository.fetchChallenge()
-      XCTFail("Should have thrown an error")
-    } catch {
-      XCTAssertEqual(error as? AttestationServiceRepositoryError, .serviceDeactivated)
-    }
-  }
-
-  func testFetchChallenge_serviceUnavailable_throwsServiceDeactivated() async throws {
-    mockResponse(code: 503)
-
-    do {
-      _ = try await repository.fetchChallenge()
-      XCTFail("Should have thrown an error")
-    } catch {
-      XCTAssertEqual(error as? AttestationServiceRepositoryError, .serviceDeactivated)
     }
   }
 
   // MARK: - FetchClientAttestation
 
-  func testFetchClientAttestation_success() async throws {
+  @Test
+  func fetchClientAttestation_success() async throws {
     let jwsDecoderMock = JWSDecoderMock(jwt: ClientAttestationJWT.Mock.sampleJWT, rawPayload: "rawPayload")
     Container.shared.jwsDecoder.register { jwsDecoderMock }
 
-    repository = AttestationServiceRepository()
+    let repository = AttestationServiceRepository()
 
     let expectedResponse = ClientAttestationJWT.Mock.sample
     mockResponse(code: 200, data: ClientAttestationResponse.Mock.sampleData)
 
     let response = try await repository.fetchClientAttestation(mockClientAttestationRequestBody)
 
-    XCTAssertEqual(response.payload, expectedResponse.payload)
+    #expect(response.payload == expectedResponse.payload)
   }
 
-  func testFetchClientAttestation_failure() async throws {
+  @Test
+  func fetchClientAttestation_failure() async throws {
     mockResponse(code: 500)
 
-    do {
+    let error = await #expect(throws: NetworkError.self) {
       _ = try await repository.fetchClientAttestation(mockClientAttestationRequestBody)
-      XCTFail("Should have thrown an error")
-    } catch {
-      XCTAssertEqual((error as? NetworkError)?.status, .internalServerError)
     }
+
+    #expect(error?.status == .internalServerError)
   }
 
-  func testFetchClientAttestation_timeout_throwsTimeout() async throws {
+  @Test
+  func fetchClientAttestation_timeout_throwsTimeout() async throws {
     mockResponse(code: 408)
 
-    do {
+    await #expect(throws: AttestationServiceRepositoryError.timeout) {
       _ = try await repository.fetchClientAttestation(mockClientAttestationRequestBody)
-      XCTFail("Should have thrown an error")
-    } catch {
-      XCTAssertEqual(error as? AttestationServiceRepositoryError, .timeout)
     }
   }
 
-  func testFetchClientAttestation_teapot_throwsServiceDeactivated() async throws {
+  @Test
+  func fetchClientAttestation_teapot_throwsServiceDeactivated() async throws {
     mockResponse(code: 418)
 
-    do {
+    await #expect(throws: AttestationServiceRepositoryError.serviceDeactivated) {
       _ = try await repository.fetchClientAttestation(mockClientAttestationRequestBody)
-      XCTFail("Should have thrown an error")
-    } catch {
-      XCTAssertEqual(error as? AttestationServiceRepositoryError, .serviceDeactivated)
     }
   }
 
-  func testFetchClientAttestation_serviceUnavailable_throwsServiceDeactivated() async throws {
+  @Test
+  func fetchClientAttestation_serviceUnavailable_throwsServiceDeactivated() async throws {
     mockResponse(code: 503)
 
-    do {
+    await #expect(throws: AttestationServiceRepositoryError.serviceDeactivated) {
       _ = try await repository.fetchClientAttestation(mockClientAttestationRequestBody)
-      XCTFail("Should have thrown an error")
-    } catch {
-      XCTAssertEqual(error as? AttestationServiceRepositoryError, .serviceDeactivated)
     }
   }
 
   // MARK: - FetchKeyAttestation
 
-  func testFetchKeyAttestation_success() async throws {
+  @Test
+  func fetchKeyAttestation_success() async throws {
     let jwsDecoderMock = JWSDecoderMock(jwt: KeyAttestationJWT.Mock.sampleJWT, rawPayload: "rawPayload")
     Container.shared.jwsDecoder.register { jwsDecoderMock }
 
-    repository = AttestationServiceRepository()
+    let repository = AttestationServiceRepository()
 
     let expectedResponse = KeyAttestationJWT.Mock.sample
     mockResponse(code: 200, data: KeyAttestationResponse.Mock.sampleData)
 
     let response = try await repository.fetchKeyAttestation(body: mockKeyAttestationRequestBody, clientAttestation: mockClientAttestation)
+    let receivedArguments = proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderReceivedArguments
 
-    XCTAssertEqual(response.payload, expectedResponse.payload)
-    XCTAssertEqual(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderReceivedArguments?.body as? KeyAttestationRequestBody, mockKeyAttestationRequestBody)
-    XCTAssertEqual(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderReceivedArguments?.audience, clientAttestationSigningDidMock)
-    XCTAssertEqual(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderReceivedArguments?.challengeEndpoint, URL(target: AttestationServiceEndpoint.challenge))
-    XCTAssertEqual(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderReceivedArguments?.clientAttestation, mockClientAttestation)
+    #expect(response.payload == expectedResponse.payload)
+    #expect(receivedArguments?.body as? KeyAttestationRequestBody == mockKeyAttestationRequestBody)
+    #expect(receivedArguments?.audience == clientAttestationSigningDidMock)
+    #expect(receivedArguments?.challenge == mockChallenge)
+    #expect(attestationChallengeRepository.fetchFromReceivedEndpoint.map { URL(target: $0) } == URL(target: AttestationServiceEndpoint.challenge))
+    #expect(receivedArguments?.clientAttestation == mockClientAttestation)
   }
 
-  func testFetchKeyAttestation_generateProofOfPossessionFails_throwsError() async throws {
-    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderThrowableError = TestingError.error
+  @Test
+  func fetchKeyAttestation_fetchChallengeFails_throwsError() async throws {
+    attestationChallengeRepository.fetchFromThrowableError = TestingError.error
 
-    do {
+    await #expect(throws: TestingError.error) {
       _ = try await repository.fetchKeyAttestation(body: mockKeyAttestationRequestBody, clientAttestation: mockClientAttestation)
-      XCTFail("Expected an error")
-    } catch {
-      XCTAssertEqual(error as? TestingError, .error)
+    }
+
+    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderCallsCount == 0)
+  }
+
+  @Test
+  func fetchKeyAttestation_fetchChallengeTimeout_throwsTimeout() async throws {
+    attestationChallengeRepository.fetchFromThrowableError = NetworkError(status: .timeout)
+
+    await #expect(throws: AttestationServiceRepositoryError.timeout) {
+      _ = try await repository.fetchKeyAttestation(body: mockKeyAttestationRequestBody, clientAttestation: mockClientAttestation)
     }
   }
 
-  func testFetchKeyAttestation_failure() async throws {
+  @Test
+  func fetchKeyAttestation_generateProofOfPossessionFails_throwsError() async throws {
+    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderThrowableError = TestingError.error
+
+    await #expect(throws: TestingError.error) {
+      _ = try await repository.fetchKeyAttestation(body: mockKeyAttestationRequestBody, clientAttestation: mockClientAttestation)
+    }
+  }
+
+  @Test
+  func fetchKeyAttestation_failure() async throws {
     mockResponse(code: 500)
 
-    do {
+    let error = await #expect(throws: NetworkError.self) {
       _ = try await repository.fetchKeyAttestation(body: mockKeyAttestationRequestBody, clientAttestation: mockClientAttestation)
-      XCTFail("Should have thrown an error")
-    } catch {
-      XCTAssertEqual((error as? NetworkError)?.status, .internalServerError)
     }
+
+    #expect(error?.status == .internalServerError)
   }
 
-  func testFetchKeyAttestation_unauthorized_deletesClientAttestation() async throws {
+  @Test
+  func fetchKeyAttestation_unauthorized_deletesClientAttestation() async throws {
     let clientAttestationRepository = ClientAttestationRepositoryProtocolSpy()
     Container.shared.clientAttestationRepository.register { clientAttestationRepository }
     mockResponse(code: 401)
 
-    do {
+    let error = await #expect(throws: NetworkError.self) {
       _ = try await repository.fetchKeyAttestation(body: mockKeyAttestationRequestBody, clientAttestation: mockClientAttestation)
-      XCTFail("Should have thrown an error")
-    } catch {
-      XCTAssertEqual((error as? NetworkError)?.status, .unauthorized)
     }
 
-    XCTAssertEqual(clientAttestationRepository.deleteCallsCount, 1)
+    #expect(error?.status == .unauthorized)
+    #expect(clientAttestationRepository.deleteCallsCount == 1)
   }
 
-  func testFetchKeyAttestation_timeout_throwsTimeout() async throws {
+  @Test
+  func fetchKeyAttestation_timeout_throwsTimeout() async throws {
     mockResponse(code: 408)
 
-    do {
-      _ = try await repository.fetchKeyAttestation(
-        body: mockKeyAttestationRequestBody,
-        clientAttestation: mockClientAttestation)
-      XCTFail("Should have thrown an error")
-    } catch {
-      XCTAssertEqual(error as? AttestationServiceRepositoryError, .timeout)
+    await #expect(throws: AttestationServiceRepositoryError.timeout) {
+      _ = try await repository.fetchKeyAttestation(body: mockKeyAttestationRequestBody, clientAttestation: mockClientAttestation)
     }
   }
 
-  func testFetchKeyAttestation_teapot_throwsServiceDeactivated() async throws {
+  @Test
+  func fetchKeyAttestation_teapot_throwsServiceDeactivated() async throws {
     mockResponse(code: 418)
 
-    do {
-      _ = try await repository.fetchKeyAttestation(
-        body: mockKeyAttestationRequestBody,
-        clientAttestation: mockClientAttestation)
-      XCTFail("Should have thrown an error")
-    } catch {
-      XCTAssertEqual(error as? AttestationServiceRepositoryError, .serviceDeactivated)
+    await #expect(throws: AttestationServiceRepositoryError.serviceDeactivated) {
+      _ = try await repository.fetchKeyAttestation(body: mockKeyAttestationRequestBody, clientAttestation: mockClientAttestation)
     }
   }
 
-  func testFetchKeyAttestation_serviceUnavailable_throwsServiceDeactivated() async throws {
+  @Test
+  func fetchKeyAttestation_serviceUnavailable_throwsServiceDeactivated() async throws {
     mockResponse(code: 503)
 
-    do {
-      _ = try await repository.fetchKeyAttestation(
-        body: mockKeyAttestationRequestBody,
-        clientAttestation: mockClientAttestation)
-      XCTFail("Should have thrown an error")
-    } catch {
-      XCTAssertEqual(error as? AttestationServiceRepositoryError, .serviceDeactivated)
+    await #expect(throws: AttestationServiceRepositoryError.serviceDeactivated) {
+      _ = try await repository.fetchKeyAttestation(body: mockKeyAttestationRequestBody, clientAttestation: mockClientAttestation)
     }
   }
 
   // MARK: - FetchBatchKeyAttestation
 
-  func testFetchBatchKeyAttestation_success() async throws {
+  @Test
+  func fetchBatchKeyAttestation_success() async throws {
     let jwsDecoderMock = JWSDecoderMock(jwt: KeyAttestationJWT.Mock.sampleJWT, rawPayload: "rawPayload")
     Container.shared.jwsDecoder.register { jwsDecoderMock }
 
-    repository = AttestationServiceRepository()
+    let repository = AttestationServiceRepository()
 
     try mockResponse(code: 200, data: BatchKeyAttestationResponse.Mock.data())
 
     let response = try await repository.fetchBatchKeyAttestation(body: [mockKeyAttestationRequestBody, mockKeyAttestationRequestBody], clientAttestation: mockClientAttestation)
-    let requestBody = proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderReceivedArguments?.body as? BatchKeyAttestationRequestBody
+    let receivedArguments = proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderReceivedArguments
+    let requestBody = receivedArguments?.body as? BatchKeyAttestationRequestBody
 
-    XCTAssertEqual(response.map(\.rawJWS), ["key-attestation-1", "key-attestation-2"])
-    XCTAssertEqual(requestBody?.keys.map(\.id), [1, 2])
-    XCTAssertEqual(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderReceivedArguments?.audience, clientAttestationSigningDidMock)
-    XCTAssertEqual(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderReceivedArguments?.challengeEndpoint, URL(target: AttestationServiceEndpoint.challenge))
-    XCTAssertEqual(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderReceivedArguments?.clientAttestation, mockClientAttestation)
+    #expect(response.map(\.rawJWS) == ["key-attestation-1", "key-attestation-2"])
+    #expect(requestBody?.keys.map(\.id) == [1, 2])
+    #expect(receivedArguments?.audience == clientAttestationSigningDidMock)
+    #expect(receivedArguments?.challenge == mockChallenge)
+    #expect(attestationChallengeRepository.fetchFromReceivedEndpoint.map { URL(target: $0) } == URL(target: AttestationServiceEndpoint.challenge))
+    #expect(receivedArguments?.clientAttestation == mockClientAttestation)
   }
 
-  func testFetchBatchKeyAttestation_unorderedResponse_returnsRequestOrder() async throws {
+  @Test
+  func fetchBatchKeyAttestation_unorderedResponse_returnsRequestOrder() async throws {
     let jwsDecoderMock = JWSDecoderMock(jwt: KeyAttestationJWT.Mock.sampleJWT, rawPayload: "rawPayload")
     Container.shared.jwsDecoder.register { jwsDecoderMock }
 
-    repository = AttestationServiceRepository()
+    let repository = AttestationServiceRepository()
 
     try mockResponse(code: 200, data: BatchKeyAttestationResponse.Mock.data(from: BatchKeyAttestationResponse.Mock.sampleUnordered))
 
     let response = try await repository.fetchBatchKeyAttestation(body: [mockKeyAttestationRequestBody, mockKeyAttestationRequestBody], clientAttestation: mockClientAttestation)
 
-    XCTAssertEqual(response.map(\.rawJWS), ["key-attestation-1", "key-attestation-2"])
+    #expect(response.map(\.rawJWS) == ["key-attestation-1", "key-attestation-2"])
   }
 
-  func testFetchBatchKeyAttestation_emptyBody_returnsEmpty() async throws {
+  @Test
+  func fetchBatchKeyAttestation_emptyBody_returnsEmpty() async throws {
     let response = try await repository.fetchBatchKeyAttestation(body: [], clientAttestation: mockClientAttestation)
 
-    XCTAssertTrue(response.isEmpty)
-    XCTAssertFalse(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderCalled)
+    #expect(response.isEmpty)
+    #expect(!proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderCalled)
   }
 
-  func testFetchBatchKeyAttestation_didResolverFails_throws() async throws {
+  @Test
+  func fetchBatchKeyAttestation_didResolverFails_throws() async throws {
     didResolverSpy.getDidFromThrowableError = TestingError.error
 
-    do {
+    await #expect(throws: TestingError.error) {
       _ = try await repository.fetchBatchKeyAttestation(body: [mockKeyAttestationRequestBody], clientAttestation: mockClientAttestation)
-      XCTFail("Expected an error")
-    } catch {
-      XCTAssertEqual(error as? TestingError, .error)
     }
   }
 
-  func testFetchBatchKeyAttestation_proofOfPossessionGenerationFails_throws() async throws {
-    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderThrowableError = TestingError.error
+  @Test
+  func fetchBatchKeyAttestation_fetchChallengeFails_throws() async throws {
+    attestationChallengeRepository.fetchFromThrowableError = TestingError.error
 
-    do {
+    await #expect(throws: TestingError.error) {
       _ = try await repository.fetchBatchKeyAttestation(body: [mockKeyAttestationRequestBody], clientAttestation: mockClientAttestation)
-      XCTFail("Expected an error")
-    } catch {
-      XCTAssertEqual(error as? TestingError, .error)
+    }
+
+    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderCallsCount == 0)
+  }
+
+  @Test
+  func fetchBatchKeyAttestation_fetchChallengeTimeout_throwsTimeout() async throws {
+    attestationChallengeRepository.fetchFromThrowableError = NetworkError(status: .timeout)
+
+    await #expect(throws: AttestationServiceRepositoryError.timeout) {
+      _ = try await repository.fetchBatchKeyAttestation(body: [mockKeyAttestationRequestBody], clientAttestation: mockClientAttestation)
     }
   }
 
-  func testFetchBatchKeyAttestation_failure() async throws {
+  @Test
+  func fetchBatchKeyAttestation_proofOfPossessionGenerationFails_throws() async throws {
+    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderThrowableError = TestingError.error
+
+    await #expect(throws: TestingError.error) {
+      _ = try await repository.fetchBatchKeyAttestation(body: [mockKeyAttestationRequestBody], clientAttestation: mockClientAttestation)
+    }
+  }
+
+  @Test
+  func fetchBatchKeyAttestation_failure() async throws {
     mockResponse(code: 500)
 
-    do {
+    let error = await #expect(throws: NetworkError.self) {
       _ = try await repository.fetchBatchKeyAttestation(body: [mockKeyAttestationRequestBody], clientAttestation: mockClientAttestation)
-      XCTFail("Should have thrown an error")
-    } catch {
-      XCTAssertEqual((error as? NetworkError)?.status, .internalServerError)
     }
+
+    #expect(error?.status == .internalServerError)
   }
 
-  func testFetchBatchKeyAttestation_timeout_throwsTimeout() async throws {
+  @Test
+  func fetchBatchKeyAttestation_timeout_throwsTimeout() async throws {
     mockResponse(code: 408)
 
-    do {
+    await #expect(throws: AttestationServiceRepositoryError.timeout) {
       _ = try await repository.fetchBatchKeyAttestation(body: [mockKeyAttestationRequestBody], clientAttestation: mockClientAttestation)
-      XCTFail("Should have thrown an error")
-    } catch {
-      XCTAssertEqual(error as? AttestationServiceRepositoryError, .timeout)
     }
   }
 
-  func testFetchBatchKeyAttestation_teapot_throwsServiceDeactivated() async throws {
+  @Test
+  func fetchBatchKeyAttestation_teapot_throwsServiceDeactivated() async throws {
     mockResponse(code: 418)
 
-    do {
+    await #expect(throws: AttestationServiceRepositoryError.serviceDeactivated) {
       _ = try await repository.fetchBatchKeyAttestation(body: [mockKeyAttestationRequestBody], clientAttestation: mockClientAttestation)
-      XCTFail("Should have thrown an error")
-    } catch {
-      XCTAssertEqual(error as? AttestationServiceRepositoryError, .serviceDeactivated)
     }
   }
 
-  func testFetchBatchKeyAttestation_serviceUnavailable_throwsServiceDeactivated() async throws {
+  @Test
+  func fetchBatchKeyAttestation_serviceUnavailable_throwsServiceDeactivated() async throws {
     mockResponse(code: 503)
 
-    do {
+    await #expect(throws: AttestationServiceRepositoryError.serviceDeactivated) {
       _ = try await repository.fetchBatchKeyAttestation(body: [mockKeyAttestationRequestBody], clientAttestation: mockClientAttestation)
-      XCTFail("Should have thrown an error")
-    } catch {
-      XCTAssertEqual(error as? AttestationServiceRepositoryError, .serviceDeactivated)
     }
   }
 
-  func testFetchBatchKeyAttestation_keyAttestationCountNotMatching_throwsInvalidKeyAttestation() async throws {
+  @Test
+  func fetchBatchKeyAttestation_keyAttestationCountNotMatching_throwsInvalidKeyAttestation() async throws {
     let jwsDecoderMock = JWSDecoderMock(jwt: KeyAttestationJWT.Mock.sampleJWT, rawPayload: "rawPayload", throwingError: nil)
     Container.shared.jwsDecoder.register { jwsDecoderMock }
 
-    repository = AttestationServiceRepository()
+    let repository = AttestationServiceRepository()
 
     try mockResponse(code: 200, data: BatchKeyAttestationResponse.Mock.data(from: BatchKeyAttestationResponse.Mock.sampleSingle))
 
-    do {
+    await #expect(throws: AttestationServiceRepositoryError.invalidKeyAttestation) {
       _ = try await repository.fetchBatchKeyAttestation(body: [mockKeyAttestationRequestBody, mockKeyAttestationRequestBody], clientAttestation: mockClientAttestation)
-      XCTFail("Should have thrown an error")
-    } catch {
-      XCTAssertEqual(error as? AttestationServiceRepositoryError, .invalidKeyAttestation)
     }
   }
 
@@ -364,28 +401,16 @@ final class AttestationServiceRepositoryTests: XCTestCase {
   private let mockClientAttestationRequestBody = ClientAttestationRequestBody.Mock.sample
   private let mockKeyAttestationRequestBody = KeyAttestationRequestBody.Mock.sample
   private let clientAttestationSigningDidMock = "did:tdw:example.com"
-  private var repository: AttestationServiceRepository!
-  private var proofOfPossessionGenerator: ProofOfPossessionGeneratorProtocolSpy!
-  private var didResolverSpy: DidResolverHelperProtocolSpy!
+  private let mockChallenge = AttestationChallenge.Response.Mock.sample.challenge
+
+  private let repository: AttestationServiceRepository
+  private let proofOfPossessionGenerator: ProofOfPossessionGeneratorProtocolSpy
+  private let attestationChallengeRepository: AttestationChallengeRepositoryProtocolSpy
+  private let didResolverSpy: DidResolverHelperProtocolSpy
 
   private func mockResponse(code: Int, data: Data = Data()) {
     NetworkContainer.shared.endpointClosure.register {
       .networkResponse(code, data)
     }
-  }
-
-  private func createSuccessState() {
-    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderReturnValue = mockClientAttestationProofOfPossession
-    didResolverSpy.getDidFromReturnValue = clientAttestationSigningDidMock
-  }
-
-  private func registerMocks() {
-    let proofOfPossessionGenerator = ProofOfPossessionGeneratorProtocolSpy()
-    let didResolverSpy = DidResolverHelperProtocolSpy()
-    self.proofOfPossessionGenerator = proofOfPossessionGenerator
-    self.didResolverSpy = didResolverSpy
-
-    Container.shared.proofOfPossessionGenerator.register { proofOfPossessionGenerator }
-    Container.shared.didResolverHelper.register { didResolverSpy }
   }
 }

@@ -1,6 +1,7 @@
+import BITCore
 import BITCrypto
 import BITVault
-import Factory
+import FactoryKit
 import Foundation
 import Security
 
@@ -39,10 +40,6 @@ struct PinCodeRepository: PinCodeSecretStoreProtocol {
     static let pepperInitialVectorIdentifier = "pepperInitialVectorIdentifierKey"
   }
 
-  private enum Error: Swift.Error {
-    case unavailableData
-  }
-
   @Injected(\.secretManager) private var secretManager: SecretManagerProtocol
   @Injected(\.appPepperKeyRepository) private var appPepperKeyRepository: AppPepperKeyRepositoryProtocol
   @Injected(\.appPinSaltLength) private var appPinSaltLength: Int
@@ -68,7 +65,7 @@ struct PinCodeRepository: PinCodeSecretStoreProtocol {
       .build()
 
     guard let data = secretManager.data(forKey: Key.pepperInitialVectorIdentifier, query: query) else {
-      throw Error.unavailableData
+      throw PinCodeRepositoryError.missingPepperInitialVector
     }
 
     return data
@@ -90,9 +87,23 @@ struct PinCodeRepository: PinCodeSecretStoreProtocol {
       .build()
 
     guard let data = secretManager.data(forKey: Key.saltAppPinIdentifier, query: query) else {
-      throw Error.unavailableData
+      throw PinCodeRepositoryError.missingPinSalt
     }
 
     return data
+  }
+}
+
+// MARK: - PinCodeRepositoryError
+
+enum PinCodeRepositoryError: String, AppError {
+  case missingPepperInitialVector = "AU502"
+  case missingPinSalt = "AU503"
+
+  var failureReason: String? {
+    switch self {
+    case .missingPepperInitialVector: "Pepper initial vector data is missing"
+    case .missingPinSalt: "Pin salt data is missing"
+    }
   }
 }

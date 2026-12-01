@@ -3,14 +3,12 @@ import Foundation
 
 enum EIDRequestAnalyticsEvent: AnalyticsEventProtocol {
   case nfcScanRetry(attemptNumber: Int)
-  case nfcScanSkipped(afterAttempts: Int)
 
   // MARK: Internal
 
   func name(_ provider: AnalyticsProviderProtocol.Type) -> String {
     switch self {
     case .nfcScanRetry: "nfcScanRetry"
-    case .nfcScanSkipped: "nfcScanSkipped"
     }
   }
 
@@ -18,8 +16,6 @@ enum EIDRequestAnalyticsEvent: AnalyticsEventProtocol {
     switch self {
     case .nfcScanRetry(let attemptNumber):
       ["attemptNumber": attemptNumber]
-    case .nfcScanSkipped(let afterAttempts):
-      ["afterAttempts": afterAttempts]
     }
   }
 }

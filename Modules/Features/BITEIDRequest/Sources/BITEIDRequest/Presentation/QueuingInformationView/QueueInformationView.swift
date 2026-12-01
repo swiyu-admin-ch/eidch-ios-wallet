@@ -1,7 +1,7 @@
 import BITL10n
 import BITNavigation
 import BITTheming
-import Factory
+import FactoryKit
 import SwiftUI
 
 // MARK: - QueueInformationView
@@ -27,7 +27,7 @@ struct QueueInformationView: View {
       ],
       actions: [
         .primary(L10n.tkGlobalContinue, identifier: "primaryButton", { navigator in
-          navigator.returnToHomeSafely()
+          navigator.dismiss()
         }),
       ])
       .toolbar(.visible)

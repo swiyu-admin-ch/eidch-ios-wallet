@@ -1,10 +1,10 @@
 import BITAVWrapper
-import Factory
+import FactoryKit
 import Spyable
 
 // MARK: - FetchNFCScanResultUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol FetchNFCScanResultUseCaseProtocol {
   func execute(for caseId: String, packageResult: AVBeamPackageResult) throws -> NFCScanResult
 }

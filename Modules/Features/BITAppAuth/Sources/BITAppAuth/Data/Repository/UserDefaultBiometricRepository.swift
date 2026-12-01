@@ -3,7 +3,7 @@ import Spyable
 
 // MARK: - BiometricRepositoryProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol BiometricRepositoryProtocol: Sendable {
   func setBiometricUsage(_ usage: BiometricUsage)
   func getBiometricUsage() -> BiometricUsage

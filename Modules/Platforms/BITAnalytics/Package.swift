@@ -14,16 +14,15 @@ let package = Package(
       targets: ["BITAnalytics"]),
   ],
   dependencies: [
-    .package(url: "https://github.com/hmlongco/Factory", exact: "2.5.3"),
-    .package(url: "https://github.com/Matejkob/swift-spyable", exact: "0.8.0"),
+    .package(url: "https://github.com/hmlongco/Factory", exact: "3.4.0"),
+    .package(url: "https://github.com/Matejkob/swift-spyable", exact: "0.9.0"),
     .package(url: "https://github.com/Dynatrace/swift-mobile-sdk.git", exact: "8.309.1"),
-    .package(path: "../../Platforms/BITCore"),
   ],
   targets: [
     .target(
       name: "BITAnalytics",
       dependencies: [
-        .product(name: "Factory", package: "Factory"),
+        .product(name: "FactoryKit", package: "Factory"),
         .product(name: "Spyable", package: "swift-spyable"),
         .product(name: "Dynatrace", package: "swift-mobile-sdk"),
       ]),
@@ -31,6 +30,5 @@ let package = Package(
       name: "BITAnalyticsTests",
       dependencies: [
         "BITAnalytics",
-        .product(name: "BITTestingCore", package: "BITCore"),
       ]),
   ])

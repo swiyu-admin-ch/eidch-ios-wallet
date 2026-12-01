@@ -1,16 +1,18 @@
+import BITCore
 import BITOTP
-import Factory
+import FactoryKit
 import SwiftUI
 
 // MARK: - SettingsViewModel
 
 @MainActor
 @Observable
-class SettingsViewModel {
+class SettingsViewModel: ViewModel {
 
   // MARK: Lifecycle
 
-  init() {
+  override init() {
+    super.init()
     syncOTPDebugToggleState()
   }
 
@@ -20,6 +22,7 @@ class SettingsViewModel {
   var isOTPEnabled = false
 
   @ObservationIgnored @Injected(\.isLottieViewerEnabled) var isLottieViewerEnabled: Bool
+  @ObservationIgnored @Injected(\.isBackupEnabled) var isBackupEnabled: Bool
 
   func openLanguage() {
     guard let url = URL(string: UIApplication.openSettingsURLString) else { return }

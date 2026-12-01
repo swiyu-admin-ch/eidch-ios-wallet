@@ -1,34 +1,66 @@
 import BITCredential
 import BITCredentialShared
+import BITOpenID
 import BITPresentation
-import Factory
+import FactoryKit
 import Foundation
 import NavigatorUI
 
 @MainActor
 extension Container {
+
+  // MARK: Public
+
+  // MARK: - Routing
+
+  public var invitationRouter: Factory<InvitationRouter> {
+    self { InvitationRouter() }
+  }
+
+  // MARK: Internal
+
   // MARK: - Credential offer
 
-  var credentialOfferViewModel: ParameterFactory<(credential: VerifiableCredential, state: CredentialOfferViewModel.State), CredentialOfferViewModel> {
-    self { @MainActor in CredentialOfferViewModel(credential: $0, state: $1) }
+  var credentialOfferViewModel: ParameterFactory<VerifiableCredential, CredentialOfferViewModel> {
+    self { CredentialOfferViewModel(credential: $0) }
   }
 
   // MARK: - Camera
 
   var cameraViewModel: Factory<CameraViewModel> {
-    self { @MainActor in CameraViewModel() }
+    self { CameraViewModel() }
   }
 
-  var deeplinkViewModel: ParameterFactory<URL, DeeplinkViewModel> {
-    self { @MainActor in DeeplinkViewModel(url: $0) }
+  var invitationProcessingViewModel: ParameterFactory<(url: URL, origin: InvitationOrigin), InvitationProcessingViewModel> {
+    self { InvitationProcessingViewModel(url: $0, origin: $1) }
+  }
+
+  var transactionCodeViewModel: ParameterFactory<(context: CredentialIssuanceContext, transactionCode: TransactionCode, onCompletion: Callback<TransactionCodeResult>), TransactionCodeViewModel> {
+    self { TransactionCodeViewModel(context: $0, transactionCode: $1, onCompletion: $2.handler) }
   }
 
   var proximityEngagementViewModel: Factory<ProximityEngagementViewModel> {
-    self { @MainActor in ProximityEngagementViewModel() }
+    self { ProximityEngagementViewModel() }
   }
 
-  var accessibilityFeedback: Factory<CameraAccessibilityFeedbackProtocol> {
-    self { @MainActor in CameraAccessibilityFeedback() }
+  var accessibilityFeedback: Factory<InvitationAccessibilityFeedbackProtocol> {
+    self { InvitationAccessibilityFeedback() }
+  }
+
+  var processInvitationUseCase: Factory<ProcessInvitationUseCaseProtocol> {
+    self { ProcessInvitationUseCase() }
+  }
+
+  var parseInvitationUseCase: Factory<ParseInvitationUseCaseProtocol> {
+    self { ParseInvitationUseCase() }
+  }
+
+  var issueCredentialUseCase: Factory<IssueCredentialUseCaseProtocol> {
+    self { IssueCredentialUseCase() }
+  }
+
+  var processProximityEngagementUseCase: Factory<ProcessProximityEngagementUseCaseProtocol> {
+    self { ProcessProximityEngagementUseCase() }
   }
 }
 
@@ -36,37 +68,41 @@ extension Container {
 
   // MARK: Public
 
-  public var fetchPresentationRequestUseCase: Factory<FetchPresentationRequestUseCaseProtocol> {
-    self { @MainActor in FetchPresentationRequestUseCase() }
-  }
-
-  public var invitationRouter: Factory<InvitationRouter> {
-    self { @MainActor in InvitationRouter() }
+  public var fetchAuthorizationRequestUseCase: Factory<FetchAuthorizationRequestUseCaseProtocol> {
+    self { FetchAuthorizationRequestUseCase() }
   }
 
   public var startProximityEngagementUseCase: Factory<StartProximityEngagementUseCaseProtocol> {
-    self { @MainActor in StartProximityEngagementUseCase() }
+    self { StartProximityEngagementUseCase() }
   }
 
   public var invitationExternalViewProvider: Factory<(any NavigationViewProviding<InvitationExternalDestinations>)?> {
-    self { @MainActor in nil }
+    self { nil }
   }
 
   // MARK: Internal
 
   var invitationErrorMapper: Factory<InvitationErrorMapping> {
-    self { @MainActor in InvitationErrorMapper() }
+    self { InvitationErrorMapper() }
   }
 
   var requestBluetoothPermissionUseCase: Factory<RequestBluetoothPermissionUseCaseProtocol> {
-    self { @MainActor in RequestBluetoothPermissionUseCase() }
-  }
-
-  var scannerDelay: Factory<UInt64> {
-    self { @MainActor in 2_000_000_000 }
+    self { RequestBluetoothPermissionUseCase() }
   }
 
   var getCredentialsCountUseCase: Factory<GetCredentialsCountUseCaseProtocol> {
-    self { @MainActor in GetCredentialsCountUseCase() }
+    self { GetCredentialsCountUseCase() }
+  }
+
+  var repeatedCodeIgnoreInterval: Factory<Duration> {
+    self { .seconds(5) }
+  }
+
+  var scannerDelay: Factory<Duration> {
+    self { .seconds(2) }
+  }
+
+  var announcementDelay: Factory<Duration> {
+    self { .seconds(5) }
   }
 }

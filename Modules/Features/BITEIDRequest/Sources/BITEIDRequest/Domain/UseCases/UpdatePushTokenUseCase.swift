@@ -1,10 +1,10 @@
 import BITPushNotification
-import Factory
+import FactoryKit
 import Spyable
 
 // MARK: - UpdatePushTokenUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol UpdatePushTokenUseCaseProtocol: Sendable {
   func callAsFunction() async throws
 }

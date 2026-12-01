@@ -12,8 +12,7 @@ public struct Activity: Identifiable, Codable, Sendable {
     credential: VerifiableCredential? = nil,
     type: ActivityType,
     createdAt: Date = Date(),
-    actorTrust: ActorTrust,
-    vcSchemaTrust: VcSchemaTrust,
+    isCheckApp: Bool,
     actorCompliance: ActorComplianceStatus = .unknown,
     nonComplianceData: String? = nil,
     nonComplianceReasonDisplays: [NonComplianceReasonDisplay] = [],
@@ -25,8 +24,7 @@ public struct Activity: Identifiable, Codable, Sendable {
     self.credential = credential
     self.type = type
     self.createdAt = createdAt
-    self.actorTrust = actorTrust
-    self.vcSchemaTrust = vcSchemaTrust
+    self.isCheckApp = isCheckApp
     self.actorCompliance = actorCompliance
     self.nonComplianceData = nonComplianceData
     self.nonComplianceReasonDisplays = nonComplianceReasonDisplays
@@ -41,8 +39,7 @@ public struct Activity: Identifiable, Codable, Sendable {
   public var credential: VerifiableCredential?
   public var type: ActivityType
   public var createdAt: Date
-  public var actorTrust: ActorTrust
-  public var vcSchemaTrust: VcSchemaTrust
+  public var isCheckApp: Bool
   public var actorCompliance: ActorComplianceStatus
   public var nonComplianceData: String?
   public var nonComplianceReasonDisplays: [NonComplianceReasonDisplay]
@@ -59,12 +56,6 @@ public enum ActivityType: String, Codable, Sendable {
   case issuance
 }
 
-// MARK: - CredentialActivityError
-
-public enum CredentialActivityError: Error {
-  case invalidEntity
-}
-
 // MARK: - Activity + Equatable
 
 extension Activity: Equatable {
@@ -74,8 +65,7 @@ extension Activity: Equatable {
       lhs.credential == rhs.credential &&
       lhs.type == rhs.type &&
       lhs.createdAt == rhs.createdAt &&
-      lhs.actorTrust == rhs.actorTrust &&
-      lhs.vcSchemaTrust == rhs.vcSchemaTrust &&
+      lhs.isCheckApp == rhs.isCheckApp &&
       lhs.actorCompliance == rhs.actorCompliance &&
       lhs.nonComplianceData == rhs.nonComplianceData &&
       lhs.bundleItem == rhs.bundleItem &&

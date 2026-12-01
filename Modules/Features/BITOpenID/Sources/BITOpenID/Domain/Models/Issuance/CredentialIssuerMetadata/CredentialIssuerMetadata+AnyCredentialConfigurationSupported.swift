@@ -1,4 +1,5 @@
 import BITAnyCredentialFormat
+import BITCore
 import Foundation
 
 extension CredentialIssuerMetadata {
@@ -8,6 +9,7 @@ extension CredentialIssuerMetadata {
   /// This protocol is needed in order to make the `credential_configurations_supported`property  format agnostic
   public protocol AnyCredentialConfigurationSupported: Equatable, Sendable {
     var format: CredentialFormat { get }
+    var vcSchemaId: String { get }
     var scope: String? { get }
     var protectedIssuanceAuthorizationTrustStatement: ProtectedIssuanceAuthorizationTrustStatement? { get }
     var cryptographicBindingMethodsSupported: [CryptographicBindingMethod]? { get }
@@ -21,9 +23,16 @@ extension CredentialIssuerMetadata {
 
   // MARK: Internal
 
-  enum AnyCredentialConfigurationSupportedError: Error {
-    case invalidProofType
-    case invalidCryptographicBindingMethod
+  enum AnyCredentialConfigurationSupportedError: String, AppError {
+    case invalidProofType = "AC300"
+    case invalidCryptographicBindingMethod = "AC301"
+
+    var failureReason: String? {
+      switch self {
+      case .invalidProofType: "Credential issuer metadata has invalid proof type"
+      case .invalidCryptographicBindingMethod: "Credential issuer metadata has invalid cryptographic binding method"
+      }
+    }
   }
 
 }

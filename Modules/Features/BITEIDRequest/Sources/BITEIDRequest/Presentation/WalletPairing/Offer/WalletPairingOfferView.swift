@@ -1,7 +1,6 @@
 import BITL10n
-import BITNavigation
 import BITTheming
-import Factory
+import FactoryKit
 import NavigatorUI
 import SwiftUI
 
@@ -30,17 +29,13 @@ struct WalletPairingOfferView: View {
         await viewModel.fetchPairingQRCode()
       }
       .toolbar(.visible)
-      .toolbar {
-        CloseButtonToolbar(action: { navigator.returnToHomeSafely() })
-      }
+      .defaultEidRequestToolbar(onClose: { viewModel.walletPairingPollingManager.stopPolling() })
       .navigate(to: $viewModel.destination)
       .navigationCheckpoint(EIDRequestCheckpoints.walletPairingOffer)
       .navigationDismiss(trigger: $viewModel.isNavigationCloseTriggered)
   }
 
   // MARK: Private
-
-  @Environment(\.navigator) private var navigator
 
   @State private var viewModel: WalletPairingOfferViewModel
 

@@ -1,7 +1,7 @@
 import BITEIDRequestShared
 import BITL10n
 import BITPushNotification
-import Factory
+import FactoryKit
 import NavigatorUI
 import SwiftUI
 
@@ -28,7 +28,9 @@ struct PushPermissionView: View {
           await viewModel.continueNavigation(withPush: false)
         }
       },
-      onErrorAction: viewModel.presentError,
+      onErrorAction: { error in
+        viewModel.presentError(error)
+      },
       onGrantPermissionAction: {
         Task {
           await viewModel.continueNavigation(withPush: true)

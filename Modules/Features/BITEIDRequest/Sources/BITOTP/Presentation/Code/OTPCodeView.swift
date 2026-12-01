@@ -1,7 +1,7 @@
 import BITL10n
 import BITNavigation
 import BITTheming
-import Factory
+import FactoryKit
 import NavigatorUI
 import SwiftUI
 import UIKit
@@ -15,11 +15,6 @@ struct OTPCodeView: View {
   }
 
   // MARK: Internal
-
-  enum AccessibilityIdentifier: String {
-    case codeField
-    case codeFieldError
-  }
 
   var body: some View {
     ZStack {
@@ -85,31 +80,20 @@ struct OTPCodeView: View {
         .foregroundStyle(ThemingAssets.Label.primary.swiftUIColor)
         .accessibilityHidden(true)
 
-      TextField(L10n.tkEidRequestOtpCodeFieldPlaceholder, text: Binding(
-        get: { viewModel.code },
-        set: viewModel.onCodeChange))
-        .font(.custom.body)
-        .foregroundStyle(ThemingAssets.Label.primary.swiftUIColor)
-        .keyboardType(.numberPad)
-        .textContentType(.oneTimeCode)
-        .textInputAutocapitalization(.never)
-        .autocorrectionDisabled()
-        .focused($isCodeFieldFocused)
+      CodeField(
+        L10n.tkEidRequestOtpCodeFieldPlaceholder,
+        text: Binding(
+          get: { viewModel.code },
+          set: viewModel.onCodeChange),
+        errorMessage: viewModel.errorMessage,
+        accessibilityLabel: L10n.tkEidRequestOtpCodeFieldTitle,
+        isFocused: $isCodeFieldFocused)
         .submitLabel(.send)
-        .accessibilityLabel(L10n.tkEidRequestOtpCodeFieldTitle)
-        .accessibilityIdentifier(AccessibilityIdentifier.codeField.rawValue)
         .onSubmit {
           Task {
             await viewModel.submit()
           }
         }
-
-      if let errorMessage = viewModel.errorMessage {
-        Text(errorMessage)
-          .font(.custom.caption1)
-          .foregroundStyle(ThemingAssets.Brand.Bright.swissRedLabel.swiftUIColor)
-          .accessibilityIdentifier(AccessibilityIdentifier.codeFieldError.rawValue)
-      }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
   }

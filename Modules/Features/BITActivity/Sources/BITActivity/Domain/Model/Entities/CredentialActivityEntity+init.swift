@@ -20,8 +20,8 @@ extension CredentialActivityEntity {
   public func setValues(from activity: Activity) {
     type = activity.type.rawValue
     createdAt = activity.createdAt
-    actorTrust = activity.actorTrust.rawValue
-    vcSchemaTrust = activity.vcSchemaTrust.rawValue
+    actorTrust = activity.isCheckApp ? ActorTrust.trustedCheckApp.rawValue : ActorTrust.trusted.rawValue
+    vcSchemaTrust = VcSchemaTrust.trusted.rawValue
     actorCompliance = activity.actorCompliance.rawValue
     nonComplianceData = activity.nonComplianceData
   }

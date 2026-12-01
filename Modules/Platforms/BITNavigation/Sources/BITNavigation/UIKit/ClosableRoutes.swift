@@ -3,7 +3,7 @@ import Spyable
 
 // MARK: - ClosableRoutes
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 @MainActor
 public protocol ClosableRoutes: AnyObject {
   func close(onComplete: (() -> Void)?)

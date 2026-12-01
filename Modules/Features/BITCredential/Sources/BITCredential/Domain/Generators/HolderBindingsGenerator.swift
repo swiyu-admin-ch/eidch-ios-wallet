@@ -1,17 +1,18 @@
 import BITAnalytics
 import BITAppAttestation
 import BITAppAuth
+import BITCore
 import BITJWT
 import BITLocalAuthentication
 import BITOpenID
 import BITVault
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - HolderBindingsGeneratorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol HolderBindingsGeneratorProtocol: Sendable {
   func callAsFunction(batchSize: Int?, proofTypes: [CredentialIssuerMetadata.ProofType]) async throws -> [HolderBinding]
 }
@@ -71,22 +72,16 @@ struct HolderBindingsGenerator: HolderBindingsGeneratorProtocol {
     let supportedAlgorithms = proofType.algorithms
     let preferredAlgorithms = preferredKeyBindingAlgorithmsOrdered.map(\.rawValue)
     guard let algorithm = preferredAlgorithms.first(where: { supportedAlgorithms.contains($0) }) else {
-      throw FetchAnyVerifiableCredentialError.unsupportedAlgorithm
+      throw HolderBindingsGeneratorError.unsupportedAlgorithm
     }
 
     let keyStorage = proofType.keyAttestationRequirements?.keyStorage ?? []
     guard keyStorage.contains(where: supportedKeyStorageSecurityLevel.contains) || keyStorage.isEmpty else {
-      throw FetchAnyVerifiableCredentialError.unsupportedKeyStorage
+      throw HolderBindingsGeneratorError.unsupportedKeyStorage
     }
 
     let isKeyAttestationRequired = proofType.keyAttestationRequirements != nil
-
-    do {
-      return try credentialKeyRepository.create(algorithm: algorithm, isHardwareBound: isKeyAttestationRequired)
-    } catch {
-      analytics.log(error)
-      throw error
-    }
+    return try credentialKeyRepository.create(algorithm: algorithm, isHardwareBound: isKeyAttestationRequired)
   }
 
   private func fetchKeyAttestation(for keyPair: VaultKeyPair, clientAttestation: ClientAttestation) async throws -> KeyAttestation {
@@ -149,7 +144,36 @@ struct HolderBindingsGenerator: HolderBindingsGeneratorProtocol {
     do {
       try keyPairs.forEach { try credentialKeyRepository.delete($0) }
     } catch {
-      analytics.log(error)
+      analytics.log(errorEvent: AnalyticsErrorEvent.couldNotDeleteHolderBindings(error: error))
+    }
+  }
+}
+
+// MARK: HolderBindingsGenerator.AnalyticsErrorEvent
+
+extension HolderBindingsGenerator {
+  enum AnalyticsErrorEvent: AnalyticsErrorEventProtocol {
+    func error() -> any Error {
+      switch self {
+      case .couldNotDeleteHolderBindings(let error):
+        error
+      }
+    }
+
+    case couldNotDeleteHolderBindings(error: Error)
+  }
+}
+
+// MARK: - HolderBindingsGeneratorError
+
+enum HolderBindingsGeneratorError: String, AppError {
+  case unsupportedAlgorithm = "HB300"
+  case unsupportedKeyStorage = "HB301"
+
+  var failureReason: String? {
+    switch self {
+    case .unsupportedAlgorithm: "Credential issuer metadata has an unsupported algorithm in the proof type"
+    case .unsupportedKeyStorage: "Credential issuer metadata has an unsupported key storage level"
     }
   }
 }

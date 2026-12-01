@@ -1,6 +1,6 @@
 import BITCore
 import BITVault
-import Factory
+import FactoryKit
 import Foundation
 import XCTest
 @testable import BITAppAuth

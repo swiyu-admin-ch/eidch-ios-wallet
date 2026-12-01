@@ -3,7 +3,7 @@ import Spyable
 
 // MARK: - GetCredentialRefreshThresholdUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol GetCredentialRefreshThresholdUseCaseProtocol: Sendable {
   func callAsFunction(for batchSize: Int) -> Int
 }

@@ -1,17 +1,24 @@
+import BITCore
 import BITCrypto
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - VcSchemaServiceError
 
-enum VcSchemaServiceError: Error {
-  case invalidVcSchema
+enum VcSchemaServiceError: String, AppError {
+  case vcSchemaInvalidIntegrity = "VS400"
+
+  var failureReason: String? {
+    switch self {
+    case .vcSchemaInvalidIntegrity: "Vc schema integrity did not pass validation"
+    }
+  }
 }
 
 // MARK: - VcSchemaServiceProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol VcSchemaServiceProtocol: Sendable {
   func fetch(for typeMetadata: TypeMetadata) async throws -> VcSchema?
 }
@@ -34,7 +41,7 @@ struct VcSchemaService: VcSchemaServiceProtocol {
     }
 
     guard try sriValidator.validate(vcSchema, with: schemaIntegrity) else {
-      throw VcSchemaServiceError.invalidVcSchema
+      throw VcSchemaServiceError.vcSchemaInvalidIntegrity
     }
 
     return vcSchema
@@ -43,6 +50,6 @@ struct VcSchemaService: VcSchemaServiceProtocol {
   // MARK: Private
 
   @Injected(\.sriValidator) private var sriValidator: SRIValidatorProtocol
-  @Injected(\.openIDRepository) private var repository: OpenIDRepositoryProtocol
+  @Injected(\.openID4VCIRepository) private var repository: OpenID4VCIRepositoryProtocol
 
 }

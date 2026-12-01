@@ -2,7 +2,7 @@ import BITL10n
 import BITNavigation
 import BITPresentation
 import BITTheming
-import Factory
+import FactoryKit
 import SwiftUI
 
 struct LegalRepresentantVerificationView: View {

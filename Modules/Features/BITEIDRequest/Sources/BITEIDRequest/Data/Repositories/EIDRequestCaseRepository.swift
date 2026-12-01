@@ -1,12 +1,13 @@
+import BITCore
 import BITDataStore
 import BITEIDRequestShared
 import BITEntities
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol EIDRequestCaseRepositoryProtocol: Sendable {
   @discardableResult
   func create(eIDRequestCase: EIDRequestCase) async throws -> EIDRequestCase
@@ -35,8 +36,16 @@ protocol EIDRequestCaseRepositoryProtocol: Sendable {
 }
 
 
-enum EIDRequestCaseRepositoryError: Error {
-  case notFound
+enum EIDRequestCaseRepositoryError: String, AppError {
+  case caseNotFound = "RR000"
+  case fileNotFound = "RR001"
+
+  var failureReason: String? {
+    switch self {
+    case .caseNotFound: "e-ID request case was not found locally"
+    case .fileNotFound: "e-ID request case file was not found locally"
+    }
+  }
 }
 
 
@@ -87,7 +96,7 @@ struct EIDRequestCaseRepository: EIDRequestCaseRepositoryProtocol {
       .first
 
     guard let file else {
-      throw EIDRequestCaseRepositoryError.notFound
+      throw EIDRequestCaseRepositoryError.fileNotFound
     }
 
     return try EIDRequestCaseFile(file)
@@ -159,7 +168,7 @@ struct EIDRequestCaseRepository: EIDRequestCaseRepositoryProtocol {
 
   private func getEntity(_ id: String) throws -> EIDRequestCaseEntity {
     let results = try database.get(EIDRequestCaseEntity.self, forPrimaryKey: id)
-    guard let entity = results else { throw EIDRequestCaseRepositoryError.notFound }
+    guard let entity = results else { throw EIDRequestCaseRepositoryError.caseNotFound }
     return entity
   }
 

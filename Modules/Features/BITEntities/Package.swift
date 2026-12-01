@@ -15,8 +15,9 @@ let package = Package(
   ],
   dependencies: [
     .package(path: "../../Platforms/BITCore"),
+    .package(path: "../../Platforms/BITCrypto"),
     .package(path: "../../Platforms/BITDataStore"),
-    .package(url: "https://github.com/hmlongco/Factory", exact: "2.5.3"),
+    .package(url: "https://github.com/hmlongco/Factory", exact: "3.4.0"),
     .package(url: "https://github.com/realm/realm-swift", exact: "20.0.5"),
   ],
   targets: [
@@ -24,8 +25,9 @@ let package = Package(
       name: "BITEntities",
       dependencies: [
         .product(name: "BITCore", package: "BITCore"),
+        .product(name: "BITCrypto", package: "BITCrypto"),
         .product(name: "BITDataStore", package: "BITDataStore"),
-        .product(name: "Factory", package: "Factory"),
+        .product(name: "FactoryKit", package: "Factory"),
         .product(name: "RealmSwift", package: "realm-swift"),
       ],
       resources: [.process("Resources")]),
@@ -34,7 +36,7 @@ let package = Package(
       dependencies: [
         "BITEntities",
         .product(name: "BITDataStore", package: "BITDataStore"),
-        .product(name: "Factory", package: "Factory"),
+        .product(name: "FactoryKit", package: "Factory"),
         .product(name: "FactoryTesting", package: "Factory"),
         .product(name: "RealmSwift", package: "realm-swift"),
       ]),

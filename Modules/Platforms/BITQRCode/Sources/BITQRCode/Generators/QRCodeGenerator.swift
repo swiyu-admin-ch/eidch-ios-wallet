@@ -4,7 +4,7 @@ import UIKit
 
 // MARK: - QRCodeGeneratorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol QRCodeGeneratorProtocol: Sendable {
   /// Generate a QR code based on the following parameters
   ///

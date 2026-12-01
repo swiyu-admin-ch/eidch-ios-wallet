@@ -1,15 +1,10 @@
+// swiftlint: disable force_unwrapping force_cast
 #if DEBUG
 import Foundation
 
-// swiftlint: disable force_unwrapping force_cast
-
-enum JWSDecoderMockError: Error {
-  case unexpectedInput(input: String, expected: String)
-}
-
 // MARK: - JWSDecoderMock
 
-struct JWSDecoderMock<U: JWT>: JWSDecoderProtocol {
+struct JWSDecoderMock<U: JWT>: JWSDecoderProtocol, Sendable {
 
   var jwt: U?
   var rawPayload: String?
@@ -23,12 +18,11 @@ struct JWSDecoderMock<U: JWT>: JWSDecoderProtocol {
     }
     let rawString = String(data: data, encoding: .utf8)!
     if let input = expectedInput, input != rawString {
-      throw JWSDecoderMockError.unexpectedInput(input: rawString, expected: input)
+      fatalError("Unexpected input: \(rawString), expected: \(input)")
     }
     let jws = JWS(payload: jwt!, rawPayload: rawPayload ?? "rawPayload", rawJWS: rawString, header: header)
     return jws as! JWS<T>
   }
 }
 
-// swiftlint: enable force_unwrapping force_cast
 #endif

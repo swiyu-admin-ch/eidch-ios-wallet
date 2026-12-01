@@ -1,11 +1,11 @@
-import Factory
+import FactoryKit
 import Foundation
 
 extension Container {
 
   // MARK: Public
 
-  public var isNonComplianceEnabled: Factory<Bool> {
+  public var isNonComplianceReportEnabled: Factory<Bool> {
     self { false }
   }
 
@@ -28,20 +28,8 @@ extension Container {
     self { NonComplianceFormValidator() }
   }
 
-  var nonComplianceReportRequestBodyGenerator: Factory<NonComplianceReportRequestBodyGeneratorProtocol> {
-    self { NonComplianceReportRequestBodyGenerator() }
-  }
-
   var submitNonComplianceReportUseCase: Factory<SubmitNonComplianceReportUseCaseProtocol> {
     self { SubmitNonComplianceReportUseCase() }
-  }
-
-  var getActivityActorDisplayUseCase: Factory<GetActivityActorDisplayUseCaseProtocol> {
-    self { GetActivityActorDisplayUseCase() }
-  }
-
-  var nonComplianceActivityFactory: Factory<NonComplianceActivityFactoryProtocol> {
-    self { NonComplianceActivityFactory() }
   }
 
   var descriptionFormFieldMinimumLength: Factory<Int> {
@@ -52,7 +40,34 @@ extension Container {
     self { 500 }
   }
 
+  var referenceFormFieldMaximumLength: Factory<Int> {
+    self { 500 }
+  }
+
+  var nonComplianceMandatoryFields: Factory<[NonComplianceFormField]> {
+    self { [.description] }
+  }
+
+  var nonComplianceValidationAnnouncementDebounceDuration: Factory<Duration> {
+    self { .milliseconds(300) }
+  }
+
   var nonComplianceJsonEncoder: Factory<JSONEncoder> {
     self { JSONEncoder(dateEncodingStrategy: .iso8601) }
+  }
+
+  @MainActor
+  var nonComplianceReportTypeSelectionViewModel: ParameterFactory<NonComplianceReportSubject, NonComplianceReportTypeSelectionViewModel> {
+    self { @MainActor in NonComplianceReportTypeSelectionViewModel(subject: $0) }
+  }
+
+  @MainActor
+  var nonComplianceFormViewModel: ParameterFactory<(reportType: NonComplianceReportType, subject: NonComplianceReportSubject), NonComplianceFormViewModel> {
+    self { @MainActor in NonComplianceFormViewModel(reportType: $0, subject: $1) }
+  }
+
+  @MainActor
+  var nonComplianceTextEntryViewModel: ParameterFactory<(field: NonComplianceFormField, initialValue: String), NonComplianceTextEntryViewModel> {
+    self { @MainActor in NonComplianceTextEntryViewModel(field: $0, initialValue: $1) }
   }
 }

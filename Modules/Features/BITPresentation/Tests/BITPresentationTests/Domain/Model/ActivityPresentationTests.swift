@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Foundation
 import Testing
 @testable import BITActivity
@@ -14,7 +14,7 @@ struct ActivityPresentationTests {
 
   // MARK: Internal
 
-  enum RequestObjectKind: CaseIterable {
+  enum AuthorizationRequestKind: CaseIterable {
     case plain
     case jwt
 
@@ -26,15 +26,15 @@ struct ActivityPresentationTests {
     }
   }
 
-  @Test(arguments: RequestObjectKind.allCases)
-  func init_mapsDataCorrectly(requestObject: RequestObjectKind) throws {
-    let context = makeContext(requestObject)
+  @Test(arguments: AuthorizationRequestKind.allCases)
+  func init_mapsDataCorrectly(authorizationRequest: AuthorizationRequestKind) throws {
+    let context = makeContext(authorizationRequest)
 
-    let activity = try Activity(context: context, credential: #require(context.selectedCredential), type: requestObject.activityType)
+    let activity = try Activity(context: context, credential: #require(context.selectedCredential), type: authorizationRequest.activityType)
 
     assertActivity(
       activity,
-      type: requestObject.activityType,
+      type: authorizationRequest.activityType,
       verifierDisplays: context.verifierDisplays)
   }
 
@@ -61,15 +61,15 @@ struct ActivityPresentationTests {
 
   // MARK: Private
 
-  private static let rawRequestObjectMock = Data("rawRequestObject".utf8)
+  private static let rawAuthorizationRequestMock = Data("rawAuthorizationRequest".utf8)
 
-  private let contextMock = PresentationRequestContext.Mock.vcSdJwtSample
-  private let jwtContextMock = PresentationRequestContext(requestObjectJWS: RequestObjectJWS.Mock.sample, compatibleCredentials: [CompatibleCredential.Mock.BIT], trustInformation: .Mock.trustedIdentity)
+  private let contextMock = AuthorizationRequestContext.Mock.vcSdJwtSample
+  private let jwtContextMock = AuthorizationRequestContext(authorizationRequestJWS: AuthorizationRequestJWS.Mock.sample, compatibleCredentials: [CompatibleCredential.Mock.BIT])
 
-  private func makeContext(_ kind: RequestObjectKind) -> PresentationRequestContext {
+  private func makeContext(_ kind: AuthorizationRequestKind) -> AuthorizationRequestContext {
     switch kind {
     case .plain:
-      contextMock.requestObject.raw = Self.rawRequestObjectMock
+      contextMock.authorizationRequest.raw = Self.rawAuthorizationRequestMock
       return contextMock
     case .jwt:
       return jwtContextMock
@@ -87,8 +87,7 @@ struct ActivityPresentationTests {
 
   private func assertActivity(_ activity: Activity, type: ActivityType, verifierDisplays: [VerifierDisplay]) {
     #expect(activity.type == type)
-    #expect(activity.actorTrust == .trusted)
-    #expect(activity.vcSchemaTrust == .notProtected)
+    #expect(activity.isCheckApp == false)
 
     #expect(activity.claims.count == 2)
     let paths = activity.claims.map(\.path)

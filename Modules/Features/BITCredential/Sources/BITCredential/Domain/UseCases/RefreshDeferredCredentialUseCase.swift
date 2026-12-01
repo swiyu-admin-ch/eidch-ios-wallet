@@ -1,15 +1,16 @@
 import BITAnyCredentialFormat
+import BITCore
 import BITCredentialShared
 import BITJWT
 import BITOpenID
 import BITSdJWT
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - RefreshDeferredCredentialUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol RefreshDeferredCredentialUseCaseProtocol: Sendable {
   func execute(for credential: DeferredCredential) async throws
   func execute(_ credentials: [DeferredCredential]) async throws
@@ -34,7 +35,7 @@ struct RefreshDeferredCredentialUseCase: RefreshDeferredCredentialUseCaseProtoco
       case .deferred(let deferredCredentialContext):
         try await updateDeferredCredential(deferredCredential, metadataJws: metadataJws, context: deferredCredentialContext)
       }
-    } catch OpenIdRepositoryError.invalidCredential {
+    } catch OpenID4VCIRepositoryError.invalidCredential {
       return try await updateState(for: deferredCredential, to: .invalid)
     } catch {
       return try await updateState(for: deferredCredential, to: .issuanceFailed)
@@ -83,25 +84,22 @@ struct RefreshDeferredCredentialUseCase: RefreshDeferredCredentialUseCaseProtoco
       credentials,
       deferredKeyBindings: deferredCredential.keyBindings)
     guard let firstCredentialWithKeyBinding = credentialsWithKeyBindings.first else {
-      throw RefreshDeferredCredentialUseCaseError.invalidBatchCredentials
+      throw RefreshDeferredCredentialUseCaseError.invalidCredentialBinding
     }
 
     let anyCredential = firstCredentialWithKeyBinding.credential
     try actorIdentityValidator.validate(issuerDid: anyCredential.issuer, metadataJws: metadataJws)
 
-    guard let vcSdJWS = anyCredential as? VcSdJWS else {
-      throw FetchAnyVerifiableCredentialError.validationFailed
-    }
-
-    try await jwsSignatureValidator.validate(vcSdJWS)
+    try await validateCredentials(credentials)
 
     let metadataWrapper = try createMetadataWrapper(for: deferredCredential, metadataJws: metadataJws)
-    try await protectedIssuanceValidator.validate(anyCredential: anyCredential, metadataWrapper: metadataWrapper)
-    let rawOcaBundle = try await fetchVcMetadataUseCase.execute(anyCredential: anyCredential)
+    try await protectedIssuanceValidator(issuerDid: anyCredential.issuer, vcSchemaId: anyCredential.vcSchemaId, metadataWrapper: metadataWrapper)
+    let (rawVcSchema, rawOcaBundle) = try await fetchVcMetadataUseCase.execute(anyCredential: anyCredential)
 
     var credential = try await credentialGenerator.generate(
       for: credentialsWithKeyBindings,
       rawOcaBundle: rawOcaBundle,
+      rawVcSchema: rawVcSchema,
       metadataWrapper: metadataWrapper,
       authentication: deferredCredential.authentication)
 
@@ -112,9 +110,28 @@ struct RefreshDeferredCredentialUseCase: RefreshDeferredCredentialUseCaseProtoco
     _ = try? await checkAndUpdateCredentialStatusUseCase(for: savedCredential)
   }
 
+  private func validateCredentials(_ credentials: [AnyCredential]) async throws {
+    let vcSdJwsCredentials = try credentials.map {
+      guard let vcSdJWS = $0 as? VcSdJWS else {
+        throw FetchAnyVerifiableCredentialError.validationFailed
+      }
+      return vcSdJWS
+    }
+
+    try await withThrowingTaskGroup(of: Void.self) { group in
+      for credential in vcSdJwsCredentials {
+        group.addTask {
+          try await jwsSignatureValidator.validate(credential)
+        }
+      }
+
+      try await group.waitForAll()
+    }
+  }
+
   private func mapBatchCredentialsToKeyBindings(_ credentials: [AnyCredential], deferredKeyBindings: [KeyBinding]) throws -> [CredentialWithKeyBinding] {
     guard !deferredKeyBindings.isEmpty else {
-      throw RefreshDeferredCredentialUseCaseError.invalidBatchCredentials
+      throw RefreshDeferredCredentialUseCaseError.invalidCredentialBinding
     }
 
     return try mapCredentialsToKeyBindingsUseCase(
@@ -136,7 +153,7 @@ struct RefreshDeferredCredentialUseCase: RefreshDeferredCredentialUseCaseProtoco
     }
 
     let metadataWrapper = try createMetadataWrapper(for: deferredCredential, metadataJws: metadataJws)
-    let rawOcaBundle = try await fetchVcMetadataUseCase.execute(metadata: metadataWrapper.selectedCredential)
+    let (rawVcSchema, rawOcaBundle) = try await fetchVcMetadataUseCase.execute(metadata: metadataWrapper.selectedCredential)
     let authentication = CredentialAuthentication(
       accessToken: context.accessToken.accessToken,
       tokenType: context.accessToken.tokenType,
@@ -147,6 +164,7 @@ struct RefreshDeferredCredentialUseCase: RefreshDeferredCredentialUseCaseProtoco
       context,
       keyBindings: deferredCredential.keyBindings,
       rawOcaBundle: rawOcaBundle,
+      rawVcSchema: rawVcSchema,
       metadataWrapper: metadataWrapper,
       authentication: authentication)
     credential.polledAt = Date()
@@ -161,11 +179,7 @@ struct RefreshDeferredCredentialUseCase: RefreshDeferredCredentialUseCaseProtoco
       throw RefreshDeferredCredentialUseCaseError.invalidConfigurationId
     }
 
-    do {
-      return try CredentialIssuerMetadataWrapper(credentialConfigurationId: selectedConfigurationId, metadataJws: metadataJws)
-    } catch {
-      throw RefreshDeferredCredentialUseCaseError.invalidCredentialIssuerMetadata
-    }
+    return try CredentialIssuerMetadataWrapper(credentialConfigurationId: selectedConfigurationId, metadataJws: metadataJws)
   }
 
   private func updateState(for deferredCredential: DeferredCredential, to state: DeferredCredential.ProgressionState) async throws {
@@ -178,9 +192,14 @@ struct RefreshDeferredCredentialUseCase: RefreshDeferredCredentialUseCaseProtoco
 
 // MARK: - RefreshDeferredCredentialUseCaseError
 
-enum RefreshDeferredCredentialUseCaseError: Error {
-  case invalidBatchCredentials
-  case invalidConfigurationId
-  case invalidCredentialIssuerMetadata
-  case invalidCredentialDid
+enum RefreshDeferredCredentialUseCaseError: String, AppError {
+  case invalidCredentialBinding = "RD000"
+  case invalidConfigurationId = "RD001"
+
+  var failureReason: String? {
+    switch self {
+    case .invalidCredentialBinding: "Credential could not be mapped to key binding"
+    case .invalidConfigurationId: "Credential does not have any configuration id saved"
+    }
+  }
 }

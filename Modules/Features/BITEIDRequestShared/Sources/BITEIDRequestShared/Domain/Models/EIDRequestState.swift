@@ -1,9 +1,16 @@
+import BITCore
 import BITEntities
 import Foundation
 
 
-enum EIDRequestStateError: Error {
-  case invalidState
+enum EIDRequestStateError: String, AppError {
+  case invalidState = "RS000"
+
+  var failureReason: String? {
+    switch self {
+    case .invalidState: "e-ID request entity has invalid state"
+    }
+  }
 }
 
 

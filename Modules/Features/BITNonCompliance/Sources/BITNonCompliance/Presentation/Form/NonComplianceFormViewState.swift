@@ -4,9 +4,7 @@ import Foundation
 // MARK: - NonComplianceFormViewState
 
 enum NonComplianceFormViewState: Equatable {
-  case loading
   case result(Result)
-  case error(NonComplianceFormViewModelError)
   case final
 
   struct Result: Equatable, Changeable {
@@ -21,19 +19,19 @@ enum NonComplianceFormViewState: Equatable {
 extension NonComplianceFormViewState {
   struct Mock {
     static var resultValid: NonComplianceFormViewState {
-      let viewState = NonComplianceFormViewState.Result(
+      .result(NonComplianceFormViewState.Result(
         actorImage: nil,
+        actorName: "Alpenblick Getränke AG",
         isSendingEnabled: true,
-        validations: [:])
-      return .result(viewState)
+        validations: [:]))
     }
 
     static var resultInvalid: NonComplianceFormViewState {
-      let viewState = NonComplianceFormViewState.Result(
+      .result(NonComplianceFormViewState.Result(
         actorImage: nil,
+        actorName: "Alpenblick Getränke AG",
         isSendingEnabled: false,
-        validations: [.description: .tooShort, .email: .malformed])
-      return .result(viewState)
+        validations: [.description: .tooShort, .email: .malformed]))
     }
   }
 }

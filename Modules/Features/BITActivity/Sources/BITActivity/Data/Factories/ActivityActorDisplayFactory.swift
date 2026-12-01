@@ -4,7 +4,7 @@ import Spyable
 
 // MARK: - ActivityActorDisplayFactoryProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol ActivityActorDisplayFactoryProtocol: Sendable {
   func callAsFunction(_ entity: ActivityActorDisplayEntity) -> ActivityActorDisplay
 }

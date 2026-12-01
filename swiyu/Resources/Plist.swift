@@ -49,6 +49,7 @@ enum PlistFiles {
   static let nsBluetoothAlwaysUsageDescription: String = _document["NSBluetoothAlwaysUsageDescription"]
   static let nsCameraUsageDescription: String = _document["NSCameraUsageDescription"]
   static let nsFaceIDUsageDescription: String = _document["NSFaceIDUsageDescription"]
+  static let recoveryKeyDomain: String = _document["RecoveryKeyDomain"]
   static let uiApplicationSupportsIndirectInputEvents: Bool = _document["UIApplicationSupportsIndirectInputEvents"]
   static let uiDesignRequiresCompatibility: Bool = _document["UIDesignRequiresCompatibility"]
   static let uiLaunchStoryboardName: String = _document["UILaunchStoryboardName"]

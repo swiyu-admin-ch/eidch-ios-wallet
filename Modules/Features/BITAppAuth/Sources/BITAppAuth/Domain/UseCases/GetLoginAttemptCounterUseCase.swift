@@ -1,10 +1,10 @@
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - GetLoginAttemptCounterUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol GetLoginAttemptCounterUseCaseProtocol {
   func callAsFunction(kind: AuthMethod) throws -> Int
 }
@@ -14,7 +14,7 @@ public protocol GetLoginAttemptCounterUseCaseProtocol {
 struct GetLoginAttemptCounterUseCase: GetLoginAttemptCounterUseCaseProtocol {
 
   func callAsFunction(kind: AuthMethod) throws -> Int {
-    try repository.getAttempts(kind: kind)
+    repository.getAttempts(kind: kind)
   }
 
   @Injected(\.loginRepository) private var repository: LoginRepositoryProtocol

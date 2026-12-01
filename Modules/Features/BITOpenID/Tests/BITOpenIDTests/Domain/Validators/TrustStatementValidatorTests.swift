@@ -1,5 +1,5 @@
 // swiftlint:disable implicitly_unwrapped_optional force_unwrapping
-import Factory
+import FactoryKit
 import Foundation
 import Testing
 @testable import BITAnyCredentialFormat
@@ -7,14 +7,12 @@ import Testing
 @testable import BITOpenID
 @testable import BITTestingCore
 
-@Suite(.serialized)
+@Suite(.container)
 struct TrustStatementValidatorTests {
 
   // MARK: Lifecycle
 
   init() {
-    Container.shared.reset()
-
     let jwsValidatorMock = JWSValidatorMock<IdentityTrustStatementJWT>()
     let didResolverSpy = DidResolverHelperProtocolSpy()
     let tokenStatusListValidatorSpy = AnyStatusCheckValidatorProtocolSpy()
@@ -69,7 +67,7 @@ struct TrustStatementValidatorTests {
     IdentityTrustStatementJWT.Mock.wrongProfileVersion,
   ])
   func validate_knownValidationErrors(trustStatement: IdentityTrustStatement) async {
-    await #expect(throws: TrustStatementServiceError.self) {
+    await #expect(throws: TrustStatementValidatorError.validationFailed) {
       try await validator.validate(trustStatement, for: subjectMock)
     }
   }
@@ -110,7 +108,7 @@ struct TrustStatementValidatorTests {
   func validate_untrustedDid_throwsValidationError() async {
     didResolverSpy.getDidFromReturnValue = "untrustedDid"
 
-    await #expect(throws: TrustStatementServiceError.validationFailed) {
+    await #expect(throws: TrustStatementValidatorError.validationFailed) {
       try await validator.validate(trustStatementMock, for: subjectMock)
     }
   }
@@ -142,7 +140,7 @@ struct TrustStatementValidatorTests {
   func validate_notValidStatus_throwsValidationError(status: VcStatus) async {
     tokenStatusListValidatorSpy.validateIssuerReturnValue = status
 
-    await #expect(throws: TrustStatementServiceError.self) {
+    await #expect(throws: TrustStatementValidatorError.self) {
       try await validator.validate(trustStatementMock, for: subjectMock)
     }
   }

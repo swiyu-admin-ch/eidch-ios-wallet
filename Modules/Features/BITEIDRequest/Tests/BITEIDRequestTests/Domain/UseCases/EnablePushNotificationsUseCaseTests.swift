@@ -1,5 +1,5 @@
 import BITCore
-import Factory
+import FactoryKit
 import Testing
 @testable import BITEIDRequest
 @testable import BITTestingCore
@@ -16,8 +16,8 @@ struct EnablePushNotificationsUseCaseTests {
     self.applicationService = applicationService
     self.registerPushTokenUseCase = registerPushTokenUseCase
 
-    Container.shared.applicationService.register { @MainActor in applicationService }
-    Container.shared.registerPushTokenUseCase.register { @MainActor in registerPushTokenUseCase }
+    Container.shared.applicationService.register { applicationService }
+    Container.shared.registerPushTokenUseCase.register { registerPushTokenUseCase }
 
     useCase = EnablePushNotificationsUseCase()
   }

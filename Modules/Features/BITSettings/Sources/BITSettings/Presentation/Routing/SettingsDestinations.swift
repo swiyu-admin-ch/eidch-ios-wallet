@@ -7,6 +7,7 @@ import SwiftUI
 public enum SettingsDestinations: Hashable {
   case settings
   case security
+  case backup
   case accessibility
   case licenses
   case imprint
@@ -23,6 +24,7 @@ public enum SettingsDestinations: Hashable {
     switch (lhs, rhs) {
     case (.accessibility, .accessibility),
          (.activityHistory, .activityHistory),
+         (.backup, .backup),
          (.diagnosticData, .diagnosticData),
          (.imprint, .imprint),
          (.licenses, .licenses),
@@ -47,6 +49,8 @@ public enum SettingsDestinations: Hashable {
       hasher.combine("settings")
     case .security:
       hasher.combine("security")
+    case .backup:
+      hasher.combine("backup")
     case .accessibility:
       hasher.combine("accessibility")
     case .licenses:
@@ -90,6 +94,8 @@ extension SettingsDestinations: NavigationDestination {
       SettingsView()
     case .security:
       SecuritySettingsView()
+    case .backup:
+      BackupView()
     case .accessibility:
       AccessibilitySettingsView()
     case .licenses:

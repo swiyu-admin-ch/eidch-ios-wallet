@@ -1,8 +1,9 @@
-import Factory
+import FactoryKit
 import FactoryTesting
 import Foundation
 import RealmSwift
 import Testing
+@testable import BITCore
 @testable import BITDataStore
 @testable import BITEntities
 
@@ -138,6 +139,7 @@ struct RealmMigrationTests {
 
   @Test(arguments: MigrationCase.all)
   func migrate(_ migrationCase: MigrationCase) throws {
+    Container.shared.trustEnvironmentDidRegex.register { #/.*/# } // allow all to not delete anything
     let realm = try createRealm(from: migrationCase.snapshot, schemaVersion: migrationCase.schemaVersion)
     let checks = migrationCase.checks
 
@@ -183,9 +185,37 @@ struct RealmMigrationTests {
     }
   }
 
+  @Test
+  func migrateTo37_hasNonTrustedDids_removesNonTrustedCredentialsAndAddsAnnouncement() throws {
+    Container.shared.trustEnvironmentDidRegex.register { #/did:example:b/# }
+
+    let realm = try createRealm(from: Realm.Mock.version36Snapshot, schemaVersion: 36)
+
+    let credentials: [CredentialEntity] = realm.objects(CredentialEntity.self).compactMap({ $0 })
+    #expect(credentials.count == 1)
+    #expect(credentials.first?.verifiableCredential?.issuer == "did:example:b")
+
+    let announcements: [NoticeStateEntity] = realm.objects(NoticeStateEntity.self).compactMap({ $0 })
+    #expect(announcements.count == 1)
+    #expect(try #require(announcements.first?.show))
+  }
+
+  @Test
+  func migrateTo37_hasTrustedDidsOnly_doesNothing() throws {
+    Container.shared.trustEnvironmentDidRegex.register { #/did:example:(?:a|b)/# }
+
+    let realm = try createRealm(from: Realm.Mock.version36Snapshot, schemaVersion: 36)
+
+    assertRenderings(realm)
+    assertRawCredentialData(realm)
+
+    let announcements: [NoticeStateEntity] = realm.objects(NoticeStateEntity.self).compactMap({ $0 })
+    #expect(announcements.isEmpty)
+  }
+
   // MARK: Private
 
-  private static let currentSchemaVersion: UInt64 = 32
+  private static let currentSchemaVersion: UInt64 = 37
 
   @Injected(\.contentHasher) private var contentHasher
 

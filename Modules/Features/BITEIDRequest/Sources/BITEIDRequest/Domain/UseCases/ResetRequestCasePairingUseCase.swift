@@ -1,10 +1,10 @@
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - ResetRequestCasePairingUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol ResetRequestCasePairingUseCaseProtocol: Sendable {
   func callAsFunction(for caseId: String) async throws
 }

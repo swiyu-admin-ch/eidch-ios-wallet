@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Testing
 import XCTest
 @testable import BITEIDRequest
@@ -9,8 +9,8 @@ struct CompareScanDocumentOutputUseCaseTests {
 
   // MARK: Lifecycle
 
-  init() throws {
-    resultJsonFile = try EIDRequestCaseFile(fileName: "result.json", mime: .json, data: JSONEncoder().encode(extractedData), category: .documentScan)
+  init() {
+    resultJsonFile = EIDRequestCaseFile(fileName: EIDRequestCaseFile.resultJsonFileName, mime: .json, data: ScanExtractedData.mockData(documentNumber: documentNumber), category: .documentScan)
     mockScanDocumentOutput = ScanDocumentOutput(mrz: .Mock.sample, files: [resultJsonFile], identityType: .passport)
 
     let eIDRequestCaseRepository = EIDRequestCaseRepositoryProtocolSpy()
@@ -32,7 +32,7 @@ struct CompareScanDocumentOutputUseCaseTests {
     #expect(eIDRequestCaseRepository.getFileForRequestCaseIdNameCategoryCallsCount == 1)
     #expect(eIDRequestCaseRepository.getFileForRequestCaseIdNameCategoryReceivedArguments?.id == mockCaseId)
     #expect(eIDRequestCaseRepository.getFileForRequestCaseIdNameCategoryReceivedArguments?.category == .documentScan)
-    #expect(eIDRequestCaseRepository.getFileForRequestCaseIdNameCategoryReceivedArguments?.name == "result.json")
+    #expect(eIDRequestCaseRepository.getFileForRequestCaseIdNameCategoryReceivedArguments?.name == EIDRequestCaseFile.resultJsonFileName)
   }
 
   @Test
@@ -45,11 +45,11 @@ struct CompareScanDocumentOutputUseCaseTests {
   }
 
   @Test
-  func callAsFunction_getRequestCaseFilesReturnsDocumentWithWrongData_returnsFalse() async throws {
-    eIDRequestCaseRepository.getFileForRequestCaseIdNameCategoryReturnValue = try EIDRequestCaseFile(
-      fileName: "result.json",
+  func callAsFunction_getRequestCaseFilesReturnsDocumentWithWrongData_returnsFalse() async {
+    eIDRequestCaseRepository.getFileForRequestCaseIdNameCategoryReturnValue = EIDRequestCaseFile(
+      fileName: EIDRequestCaseFile.resultJsonFileName,
       mime: .json,
-      data: JSONEncoder().encode(wrongExtractedData),
+      data: ScanExtractedData.mockData(documentNumber: wrongDocumentNumber),
       category: .documentScan)
 
     let result = await useCase(for: mockCaseId, with: mockScanDocumentOutput)
@@ -59,18 +59,12 @@ struct CompareScanDocumentOutputUseCaseTests {
 
   // MARK: Private
 
+  private let documentNumber = "123456789"
+  private let wrongDocumentNumber = "987654321"
+
   private let resultJsonFile: EIDRequestCaseFile
   private var useCase: CompareScanDocumentOutputUseCase
   private let mockCaseId = "caseId"
   private var mockScanDocumentOutput: ScanDocumentOutput
   private var eIDRequestCaseRepository: EIDRequestCaseRepositoryProtocolSpy
-  private let extractedData = ScanDocumentOutput.ExtractedData(
-    steps: [
-      ScanDocumentOutput.ExtractedData.Step(summary: ScanDocumentOutput.ExtractedData.Step.Summary(documentNumber: "123456789")),
-    ])
-
-  private let wrongExtractedData = ScanDocumentOutput.ExtractedData(
-    steps: [
-      ScanDocumentOutput.ExtractedData.Step(summary: ScanDocumentOutput.ExtractedData.Step.Summary(documentNumber: "987654321")),
-    ])
 }

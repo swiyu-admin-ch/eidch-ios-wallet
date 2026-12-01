@@ -36,10 +36,10 @@ let package = Package(
     .package(path: "../BITOpenID"),
     .package(path: "../BITOca"),
     .package(path: "../BITAppInfo"),
-    .package(url: "https://github.com/hmlongco/Factory", exact: "2.5.3"),
-    .package(url: "https://github.com/Matejkob/swift-spyable", exact: "0.8.0"),
-    .package(url: "https://github.com/gh123man/SwiftUI-Refresher", exact: "1.1.9"),
+    .package(url: "https://github.com/hmlongco/Factory", exact: "3.4.0"),
+    .package(url: "https://github.com/Matejkob/swift-spyable", exact: "0.9.0"),
     .package(url: "https://github.com/realm/realm-swift", exact: "20.0.5"),
+    .package(url: "https://github.com/exyte/PopupView", exact: "3.1.4"),
   ],
   targets: [
     .target(
@@ -65,10 +65,10 @@ let package = Package(
         .product(name: "BITOpenID", package: "BITOpenID"),
         .product(name: "BITOca", package: "BITOca"),
         .product(name: "BITAppInfo", package: "BITAppInfo"),
-        .product(name: "Factory", package: "Factory"),
+        .product(name: "FactoryKit", package: "Factory"),
         .product(name: "Spyable", package: "swift-spyable"),
-        .product(name: "Refresher", package: "SwiftUI-Refresher"),
         .product(name: "RealmSwift", package: "realm-swift"),
+        .product(name: "PopupView", package: "PopupView"),
       ],
       resources: [.process("Resources")]),
     .testTarget(

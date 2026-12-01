@@ -2,268 +2,133 @@
 _.file = '.env'
 
 [tools]
-xcodegen = '2.44.1'
-swiftlint = '0.63.2'
-swiftformat = "0.59.1"
-swift-package-list = "4.10.0"
+xcodegen = '2.46.0'
+swiftlint = '0.65.1'
+swiftformat = '0.59.1'
+swift-package-list = '4.11.0'
 swiftgen = '6.6.3'
-danger-swift = '3.22.0'
-ruby = '3.4.7'
+ruby = '3.4.10'
 'gem:bundler' = '2.7'
 snyk = '1.1304.1'
 
-# ── Project ──────────────────────────────────────────────────────────
-
-[tasks."project:generate"]
-description = 'Build xcode project'
-depends = ['project:build']
-run = ['open swiyu.xcodeproj']
-
-[tasks."project:regenerate"]
-description = 'Build xcode project without applying swiftgen, swiftformat'
-depends = ['project:rebuild']
-run = ['open swiyu.xcodeproj']
-
-[tasks."project:build"]
-description = 'Build xcode project'
-depends = ['quality:gen']
-run = ['mise run quality:format', 'mise run project:xcodegen']
-
-[tasks."project:rebuild"]
-description = 'Re-Build xcode project without applying swiftgen, swiftformat'
-depends = ['project:xcodegen']
-
-[tasks."project:xcodegen"]
-description = 'Build xcodeproj file'
-run = 'xcodegen generate --use-cache --cache-path .xcodegen.cache'
-
-# ── Quality ──────────────────────────────────────────────────────────
-
-[tasks."quality:lint"]
-description = 'Linting'
-run = 'swiftlint --strict'
-
-[tasks."quality:format"]
-description = 'Format the project to expected code standards'
-run = 'swiftformat . --cache .swiftformat.cache'
-
-[tasks."quality:gen"]
-description = 'Generate assets files'
-sources = [
-    'swiftgen.yml',
-    'Modules/**/swiftgen*.yml',
-    'Modules/**/*.stencil',
-    'swiyu/Info.plist',
-    'swiyu/Resources/Assets.xcassets/**/*',
-    'Modules/**/Resources/**/*.xcassets/**/*',
-    'Modules/**/Resources/Lottie/**/*',
-    'Modules/**/Resources/*.lproj/**/*',
-]
-outputs = [
-    'swiyu/Resources/Assets.swift',
-    'swiyu/Resources/Plist.swift',
-    'Modules/**/Module/*.swift',
-    'Modules/Platforms/BITL10n/Sources/BITL10n/Strings.swift',
-]
+[tasks.setup]
+description = 'One-time setup: git hooks, Xcode editor settings, Ruby gems, Snyk region'
 run = [
-    'swiftgen',
-    'swiftgen --config Modules/Platforms/BITCore/swiftgen.yml',
-    'swiftgen --config Modules/Platforms/BITL10n/swiftgen.yml',
-    'swiftgen --config Modules/Platforms/BITTheming/swiftgen.yml',
-    'swiftgen --config Modules/Features/BITActivity/swiftgen.yml',
-    'swiftgen --config Modules/Features/BITActivityDetail/swiftgen.yml',
-    'swiftgen --config Modules/Features/BITAppAuth/swiftgen.yml',
-    'swiftgen --config Modules/Features/BITCredential/swiftgen.yml',
-    'swiftgen --config Modules/Features/BITEIDRequest/swiftgen.yml',
-    'swiftgen --config Modules/Features/BITEIDRequest/swiftgen-otp.yml',
-    'swiftgen --config Modules/Features/BITHome/swiftgen.yml',
-    'swiftgen --config Modules/Features/BITInvitation/swiftgen.yml',
-    'swiftgen --config Modules/Features/BITOnboarding/swiftgen.yml',
-    'swiftgen --config Modules/Features/BITPresentation/swiftgen.yml',
-    'swiftgen --config Modules/Features/BITSettings/swiftgen.yml',
-]
-
-[tasks."quality:pre-commit"]
-description = 'pre-commit hook'
-depends = ['quality:format', 'quality:lint', 'quality:remove-duplicate-text-keys']
-
-[tasks."quality:remove-duplicate-text-keys"]
-description = 'Removes duplicate text keys from localization files'
-run = ['.resources/scripts/remove_duplicate_textkeys.rb']
-
-# ── Test ─────────────────────────────────────────────────────────────
-
-[tasks."test:run"]
-description = 'Run app tests'
-depends = ['project:build']
-run = ['bundle exec fastlane scan --scheme "swiyu Ref"']
-
-[tasks."test:danger"]
-description = 'Danger swift'
-run = ['swift build', 'swift run danger-swift ci']
-
-# ── Deploy ───────────────────────────────────────────────────────────
-
-[tasks."deploy:run"]
-description = 'Deploy'
-run = ['bundle install', 'bundle exec fastlane deploy env:{{option(name="environment", default="ref")}}']
-
-[tasks."deploy:ref"]
-description = 'Deploy REF (testflight)'
-depends = ['setup:bundler']
-run = 'mise run deploy:run --environment ref'
-
-[tasks."deploy:abn"]
-description = 'Deploy ABN (testflight)'
-depends = ['setup:bundler']
-run = 'mise run deploy:run --environment abn'
-
-[tasks."deploy:debugger"]
-description = 'Deploy Debugger (updraft)'
-depends = ['setup:bundler']
-run = 'mise run deploy:run --environment debugger'
-
-[tasks."deploy:sandbox"]
-description = 'Deploy Sandbox (testflight)'
-depends = ['setup:bundler']
-run = 'mise run deploy:run --environment sandbox'
-
-[tasks."deploy:prod"]
-description = 'Deploy PROD (testflight, appstoreconnect)'
-depends = ['setup:bundler']
-run = ['mise run deploy:run --environment prod', 'mise run deploy:run --environment sandbox', 'mise run deploy:run --environment abn']
-
-# ── Profiles ─────────────────────────────────────────────────────────
-
-[tasks."profiles:appstore-ref"]
-run = 'bundle exec fastlane ios refresh_provisioning_profile_appstore env:ref'
-[tasks."profiles:appstore-abn"]
-run = 'bundle exec fastlane ios refresh_provisioning_profile_appstore env:abn'
-[tasks."profiles:appstore-prod"]
-run = 'bundle exec fastlane ios refresh_provisioning_profile_appstore env:prod'
-[tasks."profiles:appstore-sandbox"]
-run = 'bundle exec fastlane ios refresh_provisioning_profile_appstore env:sandbox'
-[tasks."profiles:appstore-debugger"]
-run = 'bundle exec fastlane ios refresh_provisioning_profile_appstore env:debugger'
-
-[tasks."profiles:refresh-appstore"]
-description = 'Refresh AppStore provisioning profiles (all envs)'
-depends = ['setup:bundler']
-run = [
-    'mise run profiles:appstore-ref',
-    'mise run profiles:appstore-abn',
-    'mise run profiles:appstore-prod',
-    'mise run profiles:appstore-sandbox',
-    'mise run profiles:appstore-debugger',
-]
-
-[tasks."profiles:development-ref"]
-run = 'bundle exec fastlane ios refresh_provisioning_profile_development env:ref'
-[tasks."profiles:development-abn"]
-run = 'bundle exec fastlane ios refresh_provisioning_profile_development env:abn'
-[tasks."profiles:development-prod"]
-run = 'bundle exec fastlane ios refresh_provisioning_profile_development env:prod'
-[tasks."profiles:development-sandbox"]
-run = 'bundle exec fastlane ios refresh_provisioning_profile_development env:sandbox'
-[tasks."profiles:development-debugger"]
-run = 'bundle exec fastlane ios refresh_provisioning_profile_development env:debugger'
-
-[tasks."profiles:refresh-development"]
-description = 'Refresh development provisioning profiles (all envs)'
-depends = ['setup:bundler']
-run = [
-    'mise run profiles:development-ref',
-    'mise run profiles:development-abn',
-    'mise run profiles:development-prod',
-    'mise run profiles:development-sandbox',
-    'mise run profiles:development-debugger',
-]
-
-# ── CI ───────────────────────────────────────────────────────────────
-
-[tasks."ci:sonar"]
-description = 'Run sonar lane (ref)'
-depends = ['setup:xcode-ci']
-run = ['bundle install', 'bundle exec fastlane ios pipeline_sonar env:ref']
-
-[tasks."ci:run-ref"]
-description = 'Run CI lane (ref)'
-depends = ['setup:xcode-ci']
-run = ['bundle install', 'bundle exec fastlane ios pipeline_ci env:ref']
-
-[tasks."ci:build-ref"]
-description = 'Run build lane (ref)'
-depends = ['setup:xcode-ci']
-run = ['bundle install', 'bundle exec fastlane ios pipeline_build env:ref']
-
-[tasks."ci:build-debugger"]
-description = 'Run build lane (debugger)'
-depends = ['setup:xcode-ci']
-run = ['bundle install', 'bundle exec fastlane ios pipeline_build env:debugger']
-
-[tasks."ci:build-abn"]
-description = 'Run appstore build (abn)'
-depends = ['setup:xcode-ci']
-run = ['bundle install', 'bundle exec fastlane ios pipeline_build env:abn']
-
-[tasks."ci:build-sandbox"]
-description = 'Run appstore build (sandbox)'
-depends = ['setup:xcode-ci']
-run = ['bundle install', 'bundle exec fastlane ios pipeline_build env:sandbox']
-
-[tasks."ci:build-prod"]
-description = 'Run appstore build (prod)'
-depends = ['setup:xcode-ci']
-run = ['bundle install', 'bundle exec fastlane ios pipeline_build env:prod']
-
-[tasks."ci:tag"]
-description = 'Run tag a version for a type defined as an env variable'
-depends = ['setup:xcode-ci']
-run = ['bundle install', 'bundle exec fastlane run tag_version version_bump_type:$APP_VERSION_BUMP_TYPE']
-
-[tasks."ci:build-ref-sim"]
-description = 'Run simulator build (ref)'
-depends = ['setup:xcode-ci']
-run = ['bundle install', 'bundle exec fastlane ios pipeline_build_simulator env:ref']
-
-[tasks."ci:build-abn-sim"]
-description = 'Run simulator build (abn)'
-depends = ['setup:xcode-ci']
-run = ['bundle install', 'bundle exec fastlane ios pipeline_build_simulator env:abn']
-
-# ── Setup ────────────────────────────────────────────────────────────
-
-[tasks."setup:xcode-ci"]
-description = 'Xcode configuration for CI'
-run = [
-    'defaults write com.apple.dt.Xcode IDESkipPackagePluginFingerprintValidation -bool YES',
-    'defaults write com.apple.dt.Xcode IDESkipMacroFingerprintValidation -bool YES',
-]
-
-[tasks."setup:xcode"]
-description = 'Add a series of configurations for xcode to align with necessary requirements'
-run = [
+    'git config --local core.hooksPath .githooks',
     'defaults write com.apple.dt.Xcode DVTTextEditorTrimTrailingWhitespace -bool YES',
     'defaults write com.apple.dt.Xcode DVTTextEditorTrimWhitespaceOnlyLines -bool YES',
     'defaults write com.apple.dt.Xcode DVTTextIndentTabWidth -int 2',
     'defaults write com.apple.dt.Xcode DVTTextIndentWidth -int 2',
     'defaults write com.apple.dt.Xcode DVTTextPageGuideLocation -int 100',
+    'bundle install',
+    'snyk config environment SNYK-EU-01 --no-check',
 ]
 
-[tasks."setup:git-hooks"]
-description = 'Configure local git hooks for this repository'
+[tasks.open]
+description = 'Generate swiyu.xcodeproj and open it in Xcode'
+depends = ['xcodegen']
+run = 'open swiyu.xcodeproj'
+
+[tasks.upstream-frameworks]
+description = 'Re-link the upstream Rust and KMP binaries as dynamic frameworks (required before resolving packages)'
+run = '.resources/scripts/build_upstream_frameworks.sh'
+sources = [
+    '.resources/scripts/build_upstream_frameworks.sh',
+    'Modules/Platforms/BITRustFFI/Package.swift',
+    'Modules/Platforms/BITSwiyuSharedKMP/Package.swift',
+    '.config/Projects/swiyu/app.yml',
+]
+outputs = [
+    'Modules/Platforms/BITRustFFI/Upstream/DidResolverFFI.xcframework/Info.plist',
+    'Modules/Platforms/BITRustFFI/Upstream/jsonschemavalidatorFFI.xcframework/Info.plist',
+    'Modules/Platforms/BITSwiyuSharedKMP/Upstream/BITSwiyuSharedKMP.xcframework/Info.plist',
+]
+
+[tasks.xcodegen]
+description = 'Generate swiyu.xcodeproj'
+run = 'xcodegen generate --use-cache --cache-path .xcodegen.cache'
+
+[tasks.swiftgen]
+description = 'Regenerate SwiftGen files (assets, strings, plist) and format them'
+run = '''
+for config in swiftgen.yml Modules/*/*/swiftgen*.yml; do swiftgen config run --config "$config"; done
+swiftformat swiyu/Resources Modules/*/*/Sources/*/Module Modules/Platforms/BITL10n/Sources/BITL10n --cache .swiftformat.cache
+'''
+
+[tasks.package-list]
+description = 'Regenerate the Swift package licenses list shown in Settings (build the app first)'
+run = 'swift-package-list swiyu.xcodeproj --output-type json --output-path Modules/Features/BITSettings/Sources/BITSettings/Resources --requires-license'
+
+[tasks.format]
+description = 'Format code with SwiftFormat'
+run = 'swiftformat . --cache .swiftformat.cache'
+
+[tasks.lint]
+description = 'Lint code with SwiftLint'
+run = 'swiftlint --strict --quiet'
+
+[tasks.pre-commit]
+description = 'Format, update strings, lint & AppError generation'
 run = [
-    'chmod +x .githooks/post-checkout',
-    'chmod +x .githooks/pre-commit',
-    'chmod +x .resources/scripts/clean_swiftpm_dirs.sh',
-    'chmod +x .resources/scripts/run_swift_quality_gate.sh',
-    'git config --local core.hooksPath .githooks',
+    { task = 'format' },
+    '.resources/scripts/remove_duplicate_textkeys.rb',
+    { task = 'lint' },
+    # SwiftPM invokes git internally to manage package dependencies.
+    # In pre-commit, GIT_DIR/GIT_INDEX_FILE point to the current worktree
+    # and can break dependency checkout (e.g. swift-syntax).
+    'env -u GIT_DIR -u GIT_INDEX_FILE swift run --package-path Modules/Platforms/BITAppErrorDocsGenerator BITAppErrorDocsGenerator .',
 ]
 
-[tasks."setup:bundler"]
-description = 'Install bundler dependencies'
-run = 'bundle install'
+[tasks.test]
+description = 'Run the swiyu Ref tests'
+depends = ['xcodegen']
+run = 'bundle exec fastlane scan --scheme "swiyu Ref"'
 
-[tasks.snyk-configuration]
-description = 'Configure Snyk'
-run = ['snyk config environment SNYK-EU-01 --no-check']
+[tasks.deploy]
+description = 'Upload a CI build to TestFlight / App Store (prod also uploads sandbox and abn)'
+usage = '''
+arg "<env>" { choices "ref" "abn" "sandbox" "prod" }
+arg "[build_id]" help="Bitrise build slug (ref) or release version (abn, sandbox, prod)"
+'''
+run = '''
+bundle install
+envs="$usage_env"
+[ "$usage_env" = prod ] && envs='prod sandbox abn'
+for env in $envs; do bundle exec fastlane deploy env:$env ${usage_build_id:+build_id:$usage_build_id}; done
+'''
+
+[tasks."profiles:install"]
+description = 'Install development and App Store certificates and provisioning profiles for all environments'
+run = ['bundle install', 'bundle exec fastlane ios install_provisioning_profiles']
+
+[tasks."profiles:refresh"]
+description = 'Refresh App Store and development provisioning profiles for all environments'
+run = '''
+bundle install
+for type in appstore development; do
+  for env in ref abn prod sandbox; do
+    bundle exec fastlane ios refresh_provisioning_profile_$type env:$env
+  done
+done
+'''
+
+[tasks."ci:setup"]
+hide = true
+run = [
+    'defaults write com.apple.dt.Xcode IDESkipPackagePluginFingerprintValidation -bool YES',
+    'defaults write com.apple.dt.Xcode IDESkipMacroFingerprintValidation -bool YES',
+    'bundle install',
+    'snyk config environment SNYK-EU-01 --no-check',
+]
+
+[tasks]
+'ci:run-ref'        = { hide = true, depends = ['ci:setup'], run = 'bundle exec fastlane ios pipeline_ci env:ref' }
+'ci:sonar'          = { hide = true, depends = ['ci:setup'], run = 'bundle exec fastlane ios pipeline_sonar env:ref' }
+'ci:build-ref'      = { hide = true, depends = ['ci:setup'], run = 'bundle exec fastlane ios pipeline_build env:ref' }
+'ci:build-abn'      = { hide = true, depends = ['ci:setup'], run = 'bundle exec fastlane ios pipeline_build env:abn' }
+'ci:build-sandbox'  = { hide = true, depends = ['ci:setup'], run = 'bundle exec fastlane ios pipeline_build env:sandbox' }
+'ci:build-prod'     = { hide = true, depends = ['ci:setup'], run = 'bundle exec fastlane ios pipeline_build env:prod' }
+'ci:build-ref-sim'  = { hide = true, depends = ['ci:setup'], run = 'bundle exec fastlane ios pipeline_build_simulator env:ref' }
+'ci:build-abn-sim'  = { hide = true, depends = ['ci:setup'], run = 'bundle exec fastlane ios pipeline_build_simulator env:abn' }
+'ci:tag'            = { hide = true, depends = ['ci:setup'], run = 'bundle exec fastlane run tag_version version_bump_type:$APP_VERSION_BUMP_TYPE' }
+'test:danger'       = { hide = true, run = 'swift run danger-swift ci' }

@@ -5,7 +5,7 @@ typealias SdJwtCredentialConsistencyResult = SdJwtCredentialConsistencyChecker.C
 
 // MARK: - SdJwtCredentialConsistencyCheckerProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol SdJwtCredentialConsistencyCheckerProtocol: Sendable {
   func checkConsistency(left: String, right: String) -> SdJwtCredentialConsistencyResult
 }

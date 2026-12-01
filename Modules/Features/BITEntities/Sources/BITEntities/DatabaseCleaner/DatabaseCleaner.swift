@@ -1,5 +1,5 @@
 import BITDataStore
-import Factory
+import FactoryKit
 import RealmSwift
 
 // MARK: - DatabaseCleanerProtocol

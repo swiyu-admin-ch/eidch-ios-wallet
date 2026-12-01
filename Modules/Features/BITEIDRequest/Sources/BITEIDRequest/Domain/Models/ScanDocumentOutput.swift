@@ -5,7 +5,7 @@ import UIKit
 
 // MARK: - ScanDocumentOutput
 
-public struct ScanDocumentOutput: Equatable, Hashable, @unchecked Sendable {
+public struct ScanDocumentOutput: Equatable, Hashable, Sendable {
 
   // MARK: Lifecycle
 
@@ -52,18 +52,6 @@ public struct ScanDocumentOutput: Equatable, Hashable, @unchecked Sendable {
   }
 
   // MARK: Internal
-
-  struct ExtractedData: Codable {
-    struct Step: Codable, Sendable {
-      struct Summary: Codable, Sendable {
-        let documentNumber: String
-      }
-
-      let summary: Summary
-    }
-
-    let steps: [Step]
-  }
 
   static let extractedDataFileName = "extractedData.json"
 

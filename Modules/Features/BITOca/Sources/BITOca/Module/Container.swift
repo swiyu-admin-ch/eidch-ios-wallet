@@ -1,5 +1,5 @@
 import BITJsonCanonicalizer
-import Factory
+import FactoryKit
 import Foundation
 
 extension Container {

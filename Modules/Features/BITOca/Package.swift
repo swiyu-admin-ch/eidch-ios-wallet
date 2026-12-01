@@ -20,8 +20,8 @@ let package = Package(
     .package(path: "../../Platforms/BITNetworking"),
     .package(path: "../../Platforms/BITJsonCanonicalizer"),
     .package(path: "../../Platforms/BITClaimsPathPointer"),
-    .package(url: "https://github.com/hmlongco/Factory", exact: "2.5.3"),
-    .package(url: "https://github.com/Matejkob/swift-spyable", exact: "0.8.0"),
+    .package(url: "https://github.com/hmlongco/Factory", exact: "3.4.0"),
+    .package(url: "https://github.com/Matejkob/swift-spyable", exact: "0.9.0"),
   ],
   targets: [
     .target(
@@ -34,7 +34,7 @@ let package = Package(
         .product(name: "BITJsonCanonicalizer", package: "BITJsonCanonicalizer"),
         .product(name: "BITClaimsPathPointer", package: "BITClaimsPathPointer"),
         .product(name: "Spyable", package: "swift-spyable"),
-        .product(name: "Factory", package: "Factory"),
+        .product(name: "FactoryKit", package: "Factory"),
       ],
       resources: [.process("Resources")],
       swiftSettings: [

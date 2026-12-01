@@ -1,14 +1,15 @@
+import BITCore
 import BITCredentialShared
 import BITDataStore
 import BITEntities
 import BITVault
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - CredentialRepositoryProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol CredentialRepositoryProtocol: Sendable {
 
   func count() throws -> Int
@@ -45,9 +46,16 @@ extension CredentialRepositoryProtocol {
 
 // MARK: - CredentialRepositoryError
 
-enum CredentialRepositoryError: Error {
-  case notFound
-  case unsupportedCredential
+enum CredentialRepositoryError: String, AppError {
+  case notFound = "CR000"
+  case unsupportedCredential = "CR001"
+
+  var failureReason: String? {
+    switch self {
+    case .notFound: "Credential was not found locally"
+    case .unsupportedCredential: "Credential type is not verifiable or deferred"
+    }
+  }
 }
 
 // MARK: - CredentialRepository

@@ -1,80 +1,73 @@
 import BITCore
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import SwiftUI
 
 // MARK: - NewPinCodeViewModel
 
 @MainActor
 @Observable
-class NewPinCodeViewModel: Vibrating {
+final class NewPinCodeViewModel: ViewModel {
 
   // MARK: Lifecycle
 
   init(router: ChangePinCodeInternalRoutes) {
     self.router = router
+    super.init()
     self.router.context.newPinCodeDelegate = self
   }
 
   // MARK: Internal
 
-  var router: ChangePinCodeInternalRoutes
-
-  var inputFieldMessage: String = L10n.tkOnboardingCharactersSubtitle
-  var inputFieldState = InputFieldState.normal
   var toast: Toast?
-
-  var pinCode = "" {
-    didSet {
-      guard userDidRequestValidation else { return }
-      do {
-        try validatePinCodeRuleUseCase(pinCode)
-        inputFieldState = .normal
-        inputFieldMessage = L10n.tkOnboardingCharactersSubtitle
-      } catch {
-        handleError(error)
-      }
-    }
-  }
+  var pinCode = ""
+  var errorMessage: String?
 
   var isSubmitEnabled: Bool {
-    pinCode.count >= pinCodeMinimumSize
+    trimmedPinCode.count >= pinCodeMinimumSize
   }
 
   func submit() {
+    guard isSubmitEnabled else { return }
     do {
-      userDidRequestValidation = true
-      try validatePinCodeRuleUseCase(pinCode)
-      inputFieldState = .normal
-      router.context.newPinCode = pinCode
-      router.confirmNewPinCode()
+      try validatePinCodeRule(trimmedPinCode)
     } catch {
-      vibrate()
-      handleError(error)
+      return handleError(error)
     }
+
+    errorMessage = nil
+    router.context.newPinCode = pinCode
+    router.confirmNewPinCode()
   }
 
   // MARK: Private
 
-  private var userDidRequestValidation = false
+  private let router: ChangePinCodeInternalRoutes
 
   @ObservationIgnored @Injected(\.pinCodeMinimumSize) private var pinCodeMinimumSize: Int
-  @ObservationIgnored @Injected(\.validatePinCodeRuleUseCase) private var validatePinCodeRuleUseCase: ValidatePinCodeRuleUseCaseProtocol
+  @ObservationIgnored @Injected(\.pinCodeMaximumSize) private var pinCodeMaximumSize: Int
+  @ObservationIgnored @Injected(\.validatePinCodeRuleUseCase) private var validatePinCodeRule: ValidatePinCodeRuleUseCaseProtocol
+
+  private var trimmedPinCode: String {
+    pinCode.trimmingCharacters(in: .whitespacesAndNewlines)
+  }
 
   private func handleError(_ error: Error) {
     withAnimation {
-      inputFieldState = .error
-      inputFieldMessage = error.localizedDescription
+      errorMessage = if error as? PinCodeError == .tooLong {
+        L10n.globalPasswordInputErrorTooLong(pinCodeMaximumSize)
+      } else {
+        error.localizedDescription
+      }
     }
   }
-
 }
 
 // MARK: NewPinCodeDelegate
 
 extension NewPinCodeViewModel: NewPinCodeDelegate {
-  func didFail() {
-    toast = Toast(L10n.tkChangepasswordError4Notification, type: .error)
+  func didFail(displayCode: String) {
+    toast = Toast(L10n.settingsGeneralSecurityPrivacyChangePasswordNewPasswordAttemptsBody(displayCode))
   }
 }

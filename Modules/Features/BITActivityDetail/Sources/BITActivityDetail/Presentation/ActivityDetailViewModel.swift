@@ -1,20 +1,17 @@
 import BITActivity
+import BITAnalytics
+import BITCore
 import BITL10n
+import BITNonCompliance
 import BITTheming
-import Factory
+import FactoryKit
 import Foundation
-
-// MARK: - ActivityDetailViewModelError
-
-enum ActivityDetailViewModelError: Error {
-  case unsupportedCredentialType
-}
 
 // MARK: - ActivityDetailViewModel
 
 @MainActor
 @Observable
-class ActivityDetailViewModel {
+class ActivityDetailViewModel: ViewModel {
 
   // MARK: Lifecycle
 
@@ -33,6 +30,7 @@ class ActivityDetailViewModel {
   }
 
   private(set) var state = ActivityDetailState.loading
+  private(set) var destination: ActivityDetailDestinations?
   var isDeleteConfirmationPresented = false
   var toast: Toast?
 
@@ -56,19 +54,34 @@ class ActivityDetailViewModel {
   private let activityId: UUID
 
   @ObservationIgnored @Injected(\.getActivityDetailUseCase) private var getActivityDetailUseCase
+  @ObservationIgnored @Injected(\.isNonComplianceReportEnabled) private var isNonComplianceReportEnabled
   @ObservationIgnored @Injected(\.deleteActivityUseCase) private var deleteActivityUseCase
+  @ObservationIgnored @Injected(\.analytics) private var analytics
 
   private func loadActivityDetail(for colorScheme: String) {
     do {
       let activityDetail = try getActivityDetailUseCase(activityId)
+      destination = makeDestination(for: activityDetail)
       state = .result(ActivityDetailState.Result(activityDetail, colorScheme: colorScheme))
     } catch {
-      state = .error(error)
+      let errorEvent = log(error)
+      state = .error(errorEvent)
+    }
+  }
+
+  private func makeDestination(for activityDetail: ActivityDetail) -> ActivityDetailDestinations? {
+    guard isNonComplianceReportEnabled else { return nil }
+
+    switch activityDetail.reportEvidence {
+    case .presentation(let evidence):
+      return .external(.presentationReport(PresentationReportInput(evidence: evidence, actorDisplay: activityDetail.actorDisplay)))
+    case .issuance(let evidence):
+      return .external(.issuanceReport(IssuanceReportInput(evidence: evidence, actorDisplay: activityDetail.actorDisplay)))
     }
   }
 
   private func presentNonComplianceReportSent() {
-    toast = Toast(L10n.tkActivityActivityListNonComplianceReportSentTitle)
+    toast = Toast(L10n.nonComplianceReportSentNotification)
   }
 
   private func presentDeletionConfirmation() {
@@ -77,10 +90,29 @@ class ActivityDetailViewModel {
 
   private func deleteActivity() {
     isDeleteConfirmationPresented = false
-    try? deleteActivityUseCase(activityId)
+    do {
+      try deleteActivityUseCase(activityId)
+    } catch {
+      analytics.log(errorEvent: AnalyticsErrorEvent.couldNotDeleteActivity(error: error))
+    }
   }
 
   private func clearToast() {
     toast = nil
+  }
+}
+
+// MARK: ActivityDetailViewModel.AnalyticsErrorEvent
+
+extension ActivityDetailViewModel {
+  enum AnalyticsErrorEvent: AnalyticsErrorEventProtocol {
+    func error() -> any Error {
+      switch self {
+      case .couldNotDeleteActivity(let error):
+        error
+      }
+    }
+
+    case couldNotDeleteActivity(error: Error)
   }
 }

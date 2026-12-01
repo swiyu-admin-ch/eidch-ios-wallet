@@ -1,13 +1,13 @@
 import BITCore
 import BITLocalAuthentication
-import Factory
+import FactoryKit
 import Foundation
 import LocalAuthentication
 import Spyable
 
 // MARK: - RequestBiometricAuthUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol RequestBiometricAuthUseCaseProtocol: Sendable {
   func callAsFunction(reason: String, context: LAContextProtocol) async throws
 }

@@ -1,0 +1,19 @@
+{
+  "steps": [
+    {
+      "summary": {
+        "documentNumber": "12DJ2N1",
+        "firstName": "John",
+        "lastName": "Doe",
+        "dateOfExpiry": "2034-12-12"
+      },
+      "nfc": {
+        "images": [
+          {
+            "face_image_path": "image_path"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 import XCTest
@@ -11,8 +11,15 @@ final class PinCodeInformationViewModelTests: XCTestCase {
 
   override func setUp() {
     super.setUp()
-    router = MockOnboardingInternalRoutes()
-    viewModel = PinCodeInformationViewModel(router: router)
+    let context = OnboardingContext()
+    Container.shared.onboardingContext.register { context }
+    self.context = context
+    viewModel = PinCodeInformationViewModel()
+  }
+
+  override func tearDown() {
+    Container.shared.reset()
+    super.tearDown()
   }
 
   func testInit() {
@@ -25,7 +32,8 @@ final class PinCodeInformationViewModelTests: XCTestCase {
 
   func testNextOnboardingStep() {
     viewModel.nextOnboardingStep()
-    XCTAssertTrue(router.pinCodeCalled)
+    XCTAssertEqual(viewModel.destination, .pinCode)
+    XCTAssertTrue(context.pinCodeDelegate === viewModel)
   }
 
   func testPinCodeDelegate() {
@@ -62,7 +70,7 @@ final class PinCodeInformationViewModelTests: XCTestCase {
 
   // swiftlint:disable all
   private var viewModel: PinCodeInformationViewModel!
-  private var router: MockOnboardingInternalRoutes!
+  private var context: OnboardingContext!
 
   // swiftlint:enable all
 

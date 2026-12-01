@@ -1,18 +1,20 @@
+import BITCore
 import BITL10n
-import Factory
+import FactoryKit
 import Foundation
 import NavigatorUI
 import Observation
 
 @MainActor
 @Observable
-final class OTPCodeViewModel {
+final class OTPCodeViewModel: ViewModel {
 
   // MARK: Lifecycle
 
   init(email: String, onToastMessage: @escaping (String) -> Void = { _ in }) {
     self.email = email
     self.onToastMessage = onToastMessage
+    super.init()
   }
 
   // MARK: Internal
@@ -75,6 +77,8 @@ final class OTPCodeViewModel {
   }
 
   private func handle(_ error: OTPError) {
+    let errorEvent = log(error)
+
     switch error {
     case .invalidFormat:
       errorMessage = L10n.tkEidRequestOtpCodeErrorInvalid
@@ -82,13 +86,13 @@ final class OTPCodeViewModel {
       onToastMessage(L10n.tkEidRequestOtpCodeToastExpired)
       backToEmail()
     case .tooManyRequests:
-      destination = .error(.OTP.tooManyAttempts)
+      destination = .error(.tooManyAttempts(errorEvent))
     case .serviceDeactivated:
-      destination = .error(.OTP.unavailable)
+      destination = .error(.unavailable(errorEvent))
     case .forbiddenEmail,
          .invalidClientAttestation,
          .unknown:
-      destination = .error(.retry(error, retryAction))
+      destination = .error(.retry(errorEvent, retryAction))
     }
   }
 

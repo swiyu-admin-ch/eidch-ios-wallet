@@ -11,7 +11,7 @@ enum OpenIDEndpoint {
   case metadata(fromIssuerUrl: URL)
   case oidConnectMetadata(fromIssuerUrl: URL)
   case credential(url: URL, jwe: String, accessToken: AccessToken, dpopProof: String?)
-  case accessToken(fromTokenUrl: URL, preAuthorizedCode: String, dpopProof: String?)
+  case accessToken(fromTokenUrl: URL, preAuthorizedCode: String, transactionCode: String?, dpopProof: String?)
   case refreshAccessToken(fromTokenUrl: URL, refreshToken: String, dpopProof: String?)
   case nonce(url: URL)
   case openIdConfiguration(fromIssuerUrl: URL)
@@ -29,7 +29,7 @@ extension OpenIDEndpoint: TargetType {
 
   var baseURL: URL {
     switch self {
-    case .accessToken(let baseUrl, _, _),
+    case .accessToken(let baseUrl, _, _, _),
          .credential(let baseUrl, _, _, _),
          .deferredCredential(let baseUrl, _, _, _),
          .nonce(let baseUrl),
@@ -107,11 +107,12 @@ extension OpenIDEndpoint: TargetType {
          .deferredCredential(_, let jwe, _, _):
       .requestData(Data(jwe.utf8))
 
-    case .accessToken(_, let preAuthorizedCode, _):
+    case .accessToken(_, let preAuthorizedCode, let transactionCode, _):
       .requestParameters(parameters: [
         "grant_type": "urn:ietf:params:oauth:grant-type:pre-authorized_code",
         "pre-authorized_code": preAuthorizedCode,
-      ], encoding: URLEncoding.httpBody)
+        "tx_code": transactionCode,
+      ].compactMapValues { $0 }, encoding: URLEncoding.httpBody)
 
     case .refreshAccessToken(_, let refreshToken, _):
       .requestParameters(parameters: [
@@ -149,7 +150,7 @@ extension OpenIDEndpoint: TargetType {
         headers.append(.dpop(dpopProof))
       }
       return headers.raw
-    case .accessToken(_, _, let dpopProof):
+    case .accessToken(_, _, _, let dpopProof):
       var headers = [
         NetworkHeader.formUrlEncoded,
         NetworkHeader.swiyuAPIVersion("2"),

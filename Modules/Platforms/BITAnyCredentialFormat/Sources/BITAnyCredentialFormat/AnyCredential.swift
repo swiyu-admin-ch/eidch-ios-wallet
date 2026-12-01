@@ -7,7 +7,7 @@ public typealias CredentialPayload = Data
 
 // MARK: - AnyCredential
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol AnyCredential: Sendable {
   var format: CredentialFormat { get }
   var raw: String { get }

@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Testing
 @testable import BITEIDRequest
 @testable import BITPushNotification

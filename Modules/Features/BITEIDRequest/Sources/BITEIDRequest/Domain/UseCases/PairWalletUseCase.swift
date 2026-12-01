@@ -1,13 +1,14 @@
+import BITCore
 import BITCredential
 import BITCredentialShared
 import BITOpenID
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - PairWalletUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol PairWalletUseCaseProtocol: Sendable {
   @discardableResult
   func execute(for caseId: String) async throws -> String
@@ -21,11 +22,12 @@ struct PairWalletUseCase: PairWalletUseCaseProtocol {
 
   func execute(for caseId: String) async throws -> String {
     let walletPairingResponse = try await sidRepository.pairWallet(caseId: caseId)
-    let credentialOffer = try validateCredentialOfferInvitationUrlUseCase.execute(walletPairingResponse.credentialOfferLink)
-    let credential = try await fetchCredentialUseCase.execute(from: credentialOffer)
+    try credentialOfferInvitationUrlValidator.validate(walletPairingResponse.credentialOfferLink)
+    let credentialOffer = try createCredentialOfferUseCase(url: walletPairingResponse.credentialOfferLink)
+    let credential = try await fetchCredentialUseCase(from: credentialOffer)
 
     guard let deferredCredential = credential as? DeferredCredential else {
-      throw FetchCredentialUseCaseError.invalidCredential // Expect only a deferred credential here
+      throw PairWalletUseCaseError.invalidCredential // Expect only a deferred credential here
     }
 
     var eIDRequestCase = try await eIDRequestCaseRepository.get(id: caseId)
@@ -41,5 +43,18 @@ struct PairWalletUseCase: PairWalletUseCaseProtocol {
   @Injected(\.sidRepository) private var sidRepository: SIDRepositoryProtocol
   @Injected(\.fetchCredentialUseCase) private var fetchCredentialUseCase: FetchCredentialUseCaseProtocol
   @Injected(\.eIDRequestCaseRepository) private var eIDRequestCaseRepository: EIDRequestCaseRepositoryProtocol
-  @Injected(\.validateCredentialOfferInvitationUrlUseCase) private var validateCredentialOfferInvitationUrlUseCase: ValidateCredentialOfferInvitationUrlUseCaseProtocol
+  @Injected(\.credentialOfferInvitationUrlValidator) private var credentialOfferInvitationUrlValidator: CredentialOfferInvitationUrlValidatorProtocol
+  @Injected(\.createCredentialOfferUseCase) private var createCredentialOfferUseCase: CreateCredentialOfferUseCaseProtocol
+}
+
+// MARK: - PairWalletUseCaseError
+
+enum PairWalletUseCaseError: String, AppError {
+  case invalidCredential = "PW000"
+
+  var failureReason: String? {
+    switch self {
+    case .invalidCredential: "Other credential type than deferred received during pairing of wallet"
+    }
+  }
 }

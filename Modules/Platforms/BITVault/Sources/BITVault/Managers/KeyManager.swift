@@ -11,9 +11,7 @@ public struct KeyManager: KeyManagerProtocol {
   // MARK: Public
 
   public func generateKeyPair(withIdentifier identifier: String, algorithm: VaultAlgorithm, options: VaultOptions, query: Query?) throws -> VaultKeyPair {
-    guard let dataIdentifier = identifier.data(using: .utf8) else {
-      throw VaultError.identifierCannotBeCasted(identifier: identifier)
-    }
+    let dataIdentifier = Data(identifier.utf8)
 
     var privateKeyAttributes: [String: Any] = [
       kSecAttrIsPermanent as String: options.contains(.savePermanently),
@@ -48,9 +46,7 @@ public struct KeyManager: KeyManagerProtocol {
   }
 
   public func getKeyPair(withIdentifier identifier: String, algorithm: VaultAlgorithm, query: Query?) throws -> VaultKeyPair {
-    guard let dataIdentifier = identifier.data(using: .utf8) else {
-      throw VaultError.identifierCannotBeCasted(identifier: identifier)
-    }
+    let dataIdentifier = Data(identifier.utf8)
 
     let defaultQuery: [String: Any] = [
       kSecClass as String: kSecClassKey,
@@ -77,9 +73,7 @@ public struct KeyManager: KeyManagerProtocol {
   }
 
   public func deleteKeyPair(withIdentifier identifier: String, algorithm: VaultAlgorithm) throws {
-    guard let dataIdentifier = identifier.data(using: .utf8) else {
-      throw VaultError.identifierCannotBeCasted(identifier: identifier)
-    }
+    let dataIdentifier = Data(identifier.utf8)
 
     let defaultQuery: [String: Any] = [
       kSecClass as String: kSecClassKey,

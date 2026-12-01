@@ -1,36 +1,39 @@
-import Factory
+import FactoryKit
 import Foundation
 
+@MainActor
 extension Container {
 
-  // MARK: Public
-
-  public var isOTPDebugToggleEnabled: Factory<Bool> {
-    self { false }
+  var settingsViewModel: Factory<SettingsViewModel> {
+    self { SettingsViewModel() }
   }
 
-  // MARK: Internal
-
-  var settingsViewModel: Factory<SettingsViewModel> {
-    self { @MainActor in SettingsViewModel() }
+  var backupViewModel: Factory<BackupViewModel> {
+    self { BackupViewModel() }
   }
 
   var securitySettingsViewModel: Factory<SecuritySettingsViewModel> {
-    self { @MainActor in SecuritySettingsViewModel() }
+    self { SecuritySettingsViewModel() }
   }
 
-  @MainActor
   var activityHistorySettingsViewModel: Factory<ActivityHistorySettingsViewModel> {
-    self { @MainActor in ActivityHistorySettingsViewModel(getActivityHistoryEnabledSubject: self.getActivityHistoryEnabledSubjectUseCase()) }
+    self { ActivityHistorySettingsViewModel(getActivityHistoryEnabledSubject: self.getActivityHistoryEnabledSubjectUseCase()) }
   }
 
-  @MainActor
   var licencesViewModel: Factory<LicencesListViewModel> {
-    self { @MainActor in LicencesListViewModel() }
+    self { LicencesListViewModel() }
   }
 }
 
 extension Container {
+
+  public var isBackupEnabled: Factory<Bool> {
+    self { false }
+  }
+
+  public var isOTPDebugToggleEnabled: Factory<Bool> {
+    self { false }
+  }
 
   public var fetchPackagesUseCase: Factory<FetchPackagesUseCaseProtocol> {
     self { FetchPackagesUseCase(filePath: "package-list") }

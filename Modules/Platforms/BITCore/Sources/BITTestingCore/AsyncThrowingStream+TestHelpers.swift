@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 import XCTest
 
 extension AsyncThrowingStream where Failure == Error, Element: Sendable {
@@ -77,4 +78,14 @@ extension AsyncSequence where Element: Equatable {
     }
     return actual
   }
+}
+
+@MainActor
+func waitUntil(timeoutIterations: Int = 100, condition: () -> Bool) async {
+  for _ in 0..<timeoutIterations {
+    if condition() { return }
+    await Task.yield()
+  }
+
+  Issue.record("Condition was never fulfilled")
 }

@@ -1,10 +1,12 @@
 import BITActivity
 import BITAnalytics
+import BITCore
 import BITCredentialShared
 import BITL10n
+import BITNonCompliance
 import BITTheming
 import Combine
-import Factory
+import FactoryKit
 import Foundation
 import NavigatorUI
 import SwiftUI
@@ -14,32 +16,41 @@ import UIKit
 
 @MainActor
 @Observable
-class CredentialDetailViewModel {
+class CredentialDetailViewModel: ViewModel {
 
   // MARK: Lifecycle
 
   init(_ credentialId: UUID, getActivityHistoryEnabledSubject: GetActivityHistoryEnabledSubjectUseCaseProtocol) {
     self.credentialId = credentialId
+    super.init()
     configureObservers(getActivityHistoryEnabledSubject: getActivityHistoryEnabledSubject)
     updateCredentialViewModel(with: colorScheme)
   }
 
   // MARK: Internal
 
-  enum AnalyticsEvent: AnalyticsEventProtocol {
-    case checkStatusFailed
+  enum AnalyticsErrorEvent: AnalyticsErrorEventProtocol {
+    case checkStatusFailed(_ error: Error)
     case deleteCredentialError(_ error: Error)
-    case fetchCredentialError(_ error: Error)
+
+    func error() -> any Error {
+      switch self {
+      case .checkStatusFailed(let error),
+           .deleteCredentialError(let error):
+        error
+      }
+    }
   }
 
   var credentialViewModel: (any CredentialViewModelProtocol & CredentialCardViewModelProtocol)?
   var isDeleteCredentialAlertPresented = false
   var isCredentialDeleted = false
   var isLoading = true
-  var error: Error?
+  var errorEvent: AppErrorEvent?
   var toast: Toast?
   var activities = [ActivityCellViewModel]()
   var isActivityHistoryEnabled = true
+  private(set) var destination: CredentialExternalDestinations?
 
   var credential: CredentialProtocol? {
     didSet {
@@ -58,7 +69,7 @@ class CredentialDetailViewModel {
       try await deleteCredentialUseCase.execute(credential)
       isCredentialDeleted = true
     } catch {
-      analytics.log(AnalyticsEvent.deleteCredentialError(error))
+      analytics.log(errorEvent: AnalyticsErrorEvent.deleteCredentialError(error))
     }
   }
 
@@ -80,6 +91,7 @@ class CredentialDetailViewModel {
 
     guard let credential else {
       credentialViewModel = nil
+      destination = nil
       return
     }
 
@@ -90,11 +102,17 @@ class CredentialDetailViewModel {
       DeferredCredentialViewModel(credential: deferredCredential, colorScheme: colorScheme)
     default: nil
     }
+    destination = resolveIssuerReport(for: credential)
   }
 
   func handleCredentialRefreshed(_ refreshedCredential: VerifiableCredential) {
     credential = refreshedCredential
     toast = Toast(L10n.tkDisplayrefreshNotificationSuccess)
+  }
+
+  func handleNonComplianceReport(submitted: Bool) {
+    guard submitted else { return }
+    toast = Toast(L10n.nonComplianceReportSentNotification)
   }
 
   // MARK: Private
@@ -103,6 +121,7 @@ class CredentialDetailViewModel {
   private var colorScheme = String()
 
   @ObservationIgnored @Injected(\.analytics) private var analytics: AnalyticsProtocol
+  @ObservationIgnored @Injected(\.isNonComplianceReportEnabled) private var isNonComplianceReportEnabled: Bool
   @ObservationIgnored @Injected(\.deleteCredentialUseCase) private var deleteCredentialUseCase: DeleteCredentialUseCaseProtocol
   @ObservationIgnored @Injected(\.checkAndUpdateCredentialStatusUseCase) private var checkAndUpdateCredentialStatusUseCase: CheckAndUpdateCredentialStatusUseCaseProtocol
   @ObservationIgnored @Injected(\.getCredentialUseCase) private var getCredentialUseCase
@@ -110,15 +129,24 @@ class CredentialDetailViewModel {
 
   @ObservationIgnored private var cancellables = Set<AnyCancellable>()
 
+  private func resolveIssuerReport(for credential: CredentialProtocol) -> CredentialExternalDestinations? {
+    guard isNonComplianceReportEnabled, let credential = credential as? VerifiableCredential else { return nil }
+
+    let issuerDisplay = credential.issuerDisplays.findDisplayWithFallback()
+
+    return .nonCompliantIssuerReport(
+      evidence: NonComplianceIssuerEvidence(credential: credential),
+      actor: issuerDisplay.map { NonComplianceActorDisplay(name: $0.name, image: $0.image) })
+  }
+
   private func fetchCredential() async -> Bool {
     do {
-      error = nil
+      errorEvent = nil
       credential = try await getCredentialUseCase(id: credentialId)
       return true
     } catch {
       isLoading = false
-      self.error = error
-      analytics.log(AnalyticsEvent.fetchCredentialError(error))
+      errorEvent = log(error)
       return false
     }
   }
@@ -139,11 +167,12 @@ class CredentialDetailViewModel {
       return
     }
 
-    guard let credential = try? await checkAndUpdateCredentialStatusUseCase(for: verifiableCredential) else {
-      return analytics.log(AnalyticsEvent.checkStatusFailed)
+    do {
+      let credential = try await checkAndUpdateCredentialStatusUseCase(for: verifiableCredential)
+      self.credential = credential
+    } catch {
+      analytics.log(errorEvent: AnalyticsErrorEvent.checkStatusFailed(error))
     }
-
-    self.credential = credential
   }
 
   private func configureObservers(getActivityHistoryEnabledSubject: GetActivityHistoryEnabledSubjectUseCaseProtocol) {

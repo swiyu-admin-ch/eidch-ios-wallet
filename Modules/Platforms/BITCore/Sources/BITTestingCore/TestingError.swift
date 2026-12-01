@@ -1,9 +1,10 @@
+import BITCore
 import Foundation
 
 // MARK: - TestingError
 
-public enum TestingError: Error {
-  case error
+public enum TestingError: String, AppError {
+  case error = "TT000"
 }
 
 // MARK: CustomStringConvertible

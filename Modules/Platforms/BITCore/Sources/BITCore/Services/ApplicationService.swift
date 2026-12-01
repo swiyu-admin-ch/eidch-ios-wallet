@@ -4,7 +4,7 @@ import UIKit
 
 // MARK: - ApplicationServiceProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 @MainActor
 public protocol ApplicationServiceProtocol {
   @discardableResult

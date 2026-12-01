@@ -1,7 +1,7 @@
 // swiftlint:disable force_cast force_try force_unwrapping
 import BITCore
 import BITNetworking
-import Factory
+import FactoryKit
 import Foundation
 import Moya
 import XCTest
@@ -29,7 +29,8 @@ final class OpenIDRepositoryTests: XCTestCase {
     Container.shared.reset()
 
     registerMocks()
-    repository = OpenIDRepository()
+    Container.shared.dateBuffer.register { 0 }
+    repository = OpenID4VCIRepository()
     success()
 
     NetworkContainer.shared.reset()
@@ -66,7 +67,7 @@ final class OpenIDRepositoryTests: XCTestCase {
   func testFetchMetadataJwtSuccess() async throws {
     guard let mocks = credentialIssuerMetadataJwtMocks() else { return }
 
-    repository = OpenIDRepository()
+    repository = OpenID4VCIRepository()
 
     let jwtResponse = createResponse(code: 200, data: Data(jwtResponseMock.utf8), headers: mockJWTHeaders)
     mockMetadataEndpoints(metadataResponse: jwtResponse)
@@ -83,7 +84,7 @@ final class OpenIDRepositoryTests: XCTestCase {
   func testFetchMetadataJwtSuccess_oidConnectMetadata() async throws {
     guard let mocks = credentialIssuerMetadataJwtMocks() else { return }
 
-    repository = OpenIDRepository()
+    repository = OpenID4VCIRepository()
 
     let jwtResponse = createResponse(code: 200, data: Data(jwtResponseMock.utf8), headers: mockJWTHeaders)
     mockMetadataEndpoints(metadataResponse: .networkResponse(500, Data()), oidConnectMetadataResponse: jwtResponse)
@@ -99,31 +100,31 @@ final class OpenIDRepositoryTests: XCTestCase {
 
   func testFetchMetadataJwt_invalidJwtSubject_throws() async throws {
     _ = credentialIssuerMetadataJwtMocks(subject: "https://invalid.com")
-    repository = OpenIDRepository()
+    repository = OpenID4VCIRepository()
     let jwtResponse = createResponse(code: 200, data: Data(jwtResponseMock.utf8), headers: mockJWTHeaders)
     mockMetadataEndpoints(metadataResponse: jwtResponse)
 
     await XCTAssertThrowsErrorAsync(try await repository.fetchMetadata(from: Self.mockIssuerUrl)) { error in
-      XCTAssertEqual(error as? OpenIdRepositoryError, .invalidCredentialIssuerMetadataJWT)
+      XCTAssertEqual(error as? OpenID4VCIRepositoryError, .invalidCredentialIssuerMetadataJWT)
     }
   }
 
   func testFetchMetadataJwt_invalidCredentialIssuer_throws() async throws {
     let url = try XCTUnwrap(URL(string: "https://invalid.com"))
     _ = credentialIssuerMetadataJwtMocks(credentialIssuer: url)
-    repository = OpenIDRepository()
+    repository = OpenID4VCIRepository()
     let jwtResponse = createResponse(code: 200, data: Data(jwtResponseMock.utf8), headers: mockJWTHeaders)
     mockMetadataEndpoints(metadataResponse: jwtResponse)
 
     await XCTAssertThrowsErrorAsync(try await repository.fetchMetadata(from: Self.mockIssuerUrl)) { error in
-      XCTAssertEqual(error as? OpenIdRepositoryError, .invalidCredentialIssuerMetadataJWT)
+      XCTAssertEqual(error as? OpenID4VCIRepositoryError, .invalidCredentialIssuerMetadataJWT)
     }
   }
 
   func testFetchMetadataJwtValidationFails() async throws {
     _ = credentialIssuerMetadataJwtMocks(validatorError: JWSValidatorError.expired)
 
-    repository = OpenIDRepository()
+    repository = OpenID4VCIRepository()
 
     let jwtSample = createResponse(code: 200, data: Data(jwtResponseMock.utf8), headers: mockJWTHeaders)
     mockMetadataEndpoints(metadataResponse: jwtSample)
@@ -136,7 +137,7 @@ final class OpenIDRepositoryTests: XCTestCase {
   func testFetchMetadataJwtSignatureValidationFails() async throws {
     _ = credentialIssuerMetadataJwtMocks(validatorError: JWSSignatureValidatorError.invalidSignature)
 
-    repository = OpenIDRepository()
+    repository = OpenID4VCIRepository()
 
     let jwtSample = createResponse(code: 200, data: Data(jwtResponseMock.utf8), headers: mockJWTHeaders)
     mockMetadataEndpoints(metadataResponse: jwtSample)
@@ -157,7 +158,7 @@ final class OpenIDRepositoryTests: XCTestCase {
   func testFetchMetadata_metadataReturns500_fetchesMetadataFromOidConnectUrl() async throws {
     guard let mocks = credentialIssuerMetadataJwtMocks() else { return }
 
-    repository = OpenIDRepository()
+    repository = OpenID4VCIRepository()
 
     let jwtResponse = createResponse(code: 200, data: Data(jwtResponseMock.utf8), headers: mockJWTHeaders)
     mockMetadataEndpoints(metadataResponse: .networkResponse(500, Data()), oidConnectMetadataResponse: jwtResponse)
@@ -180,7 +181,7 @@ final class OpenIDRepositoryTests: XCTestCase {
   func testFetchOpenIdConfigurationJwtSuccess() async throws {
     guard let mocks = credentialOpenIdConfigurationJwtMocks() else { return }
 
-    repository = OpenIDRepository()
+    repository = OpenID4VCIRepository()
 
     let jwtResponse = createResponse(code: 200, data: Data(jwtResponseMock.utf8), headers: mockJWTHeaders)
     mockOpenIdConfigurationEndpoints(openIdConfigResponse: jwtResponse)
@@ -196,7 +197,7 @@ final class OpenIDRepositoryTests: XCTestCase {
   func testFetchOpenIdConfigurationJwtSuccess_oidConnectOpenIdConfiguration() async throws {
     guard let mocks = credentialOpenIdConfigurationJwtMocks() else { return }
 
-    repository = OpenIDRepository()
+    repository = OpenID4VCIRepository()
 
     let jwtResponse = createResponse(code: 200, data: Data(jwtResponseMock.utf8), headers: mockJWTHeaders)
     mockOpenIdConfigurationEndpoints(openIdConfigResponse: .networkResponse(500, Data()), oidConnectResponse: jwtResponse)
@@ -212,7 +213,7 @@ final class OpenIDRepositoryTests: XCTestCase {
   func testFetchOpenIdConfigurationJwtValidationFails() async throws {
     credentialOpenIdConfigurationJwtMocks(validatorError: JWSValidatorError.expired)
 
-    repository = OpenIDRepository()
+    repository = OpenID4VCIRepository()
 
     let jwtSample = createResponse(code: 200, data: Data(jwtResponseMock.utf8), headers: mockJWTHeaders)
     mockOpenIdConfigurationEndpoints(openIdConfigResponse: jwtSample)
@@ -225,7 +226,7 @@ final class OpenIDRepositoryTests: XCTestCase {
   func testFetchOpenIdConfigurationJwtSignatureValidationFails() async throws {
     credentialOpenIdConfigurationJwtMocks(validatorError: JWSSignatureValidatorError.invalidSignature)
 
-    repository = OpenIDRepository()
+    repository = OpenID4VCIRepository()
 
     let jwtSample = createResponse(code: 200, data: Data(jwtResponseMock.utf8), headers: mockJWTHeaders)
     mockOpenIdConfigurationEndpoints(openIdConfigResponse: jwtSample)
@@ -246,7 +247,7 @@ final class OpenIDRepositoryTests: XCTestCase {
   func testFetchOpenIdConfiguration_openIdConfigurationReturns500_fetchesConfigFromOidConnectUrl() async throws {
     guard let mocks = credentialOpenIdConfigurationJwtMocks() else { return }
 
-    repository = OpenIDRepository()
+    repository = OpenID4VCIRepository()
 
     let jwtSample = createResponse(code: 200, data: Data(jwtResponseMock.utf8), headers: mockJWTHeaders)
     mockOpenIdConfigurationEndpoints(openIdConfigResponse: .networkResponse(500, Data()), oidConnectResponse: jwtSample)
@@ -275,6 +276,7 @@ final class OpenIDRepositoryTests: XCTestCase {
     let authorization = try await repository.fetchAccessToken(
       from: mockUrl,
       preAuthorizedCode: preAuthorizedCode,
+      transactionCode: nil,
       dpopKeyPair: nil,
       dpopNonce: nil,
       dpopKeyAttestationJWS: nil)
@@ -291,6 +293,7 @@ final class OpenIDRepositoryTests: XCTestCase {
     _ = try await repository.fetchAccessToken(
       from: mockUrl,
       preAuthorizedCode: preAuthorizedCode,
+      transactionCode: nil,
       dpopKeyPair: dpopKeyPair,
       dpopNonce: "dpop-nonce",
       dpopKeyAttestationJWS: nil)
@@ -310,6 +313,7 @@ final class OpenIDRepositoryTests: XCTestCase {
     _ = try await repository.fetchAccessToken(
       from: mockUrl,
       preAuthorizedCode: "code",
+      transactionCode: nil,
       dpopKeyPair: VaultKeyPair.Mock.ES256,
       dpopNonce: nil,
       dpopKeyAttestationJWS: "attestation-jws")
@@ -327,6 +331,7 @@ final class OpenIDRepositoryTests: XCTestCase {
     let authorization = try await repository.fetchAccessToken(
       from: mockUrl,
       preAuthorizedCode: "code",
+      transactionCode: nil,
       dpopKeyPair: dpopKeyPair,
       dpopNonce: nil,
       dpopKeyAttestationJWS: nil)
@@ -336,7 +341,7 @@ final class OpenIDRepositoryTests: XCTestCase {
     XCTAssertEqual(authorization.accessToken, AccessToken.Mock.sample)
   }
 
-  func testFetchAccessToken_invalidRequest_returnsOpenIdRepositoryErrorInvalidRequest() async throws {
+  func testFetchAccessToken_invalidRequest_returnsOpenID4VCIRepositoryErrorInvalidRequest() async throws {
     let preAuthorizedCode = "code"
     let responseData = try JSONEncoder().encode(["error": "invalid_request"])
 
@@ -345,15 +350,16 @@ final class OpenIDRepositoryTests: XCTestCase {
     await XCTAssertThrowsErrorAsync(try await repository.fetchAccessToken(
       from: mockUrl,
       preAuthorizedCode: preAuthorizedCode,
+      transactionCode: nil,
       dpopKeyPair: nil,
       dpopNonce: nil,
       dpopKeyAttestationJWS: nil))
     { error in
-      XCTAssertEqual((error as! OpenIdRepositoryError), .invalidRequest("invalid_request"))
+      XCTAssertEqual((error as! OpenID4VCIRepositoryError), .invalidRequest("invalid_request"))
     }
   }
 
-  func testFetchAccessToken_invalidDPoPProof_returnsOpenIdRepositoryErrorInvalidDPoPProof() async throws {
+  func testFetchAccessToken_invalidDPoPProof_returnsOpenID4VCIRepositoryErrorInvalidDPoPProof() async throws {
     let preAuthorizedCode = "code"
     let responseData = try JSONEncoder().encode(["error": "invalid_dpop_proof"])
 
@@ -362,15 +368,33 @@ final class OpenIDRepositoryTests: XCTestCase {
     await XCTAssertThrowsErrorAsync(try await repository.fetchAccessToken(
       from: mockUrl,
       preAuthorizedCode: preAuthorizedCode,
+      transactionCode: nil,
       dpopKeyPair: nil,
       dpopNonce: nil,
       dpopKeyAttestationJWS: nil))
     { error in
-      XCTAssertEqual((error as! OpenIdRepositoryError), .invalidDPoPProof("invalid_dpop_proof"))
+      XCTAssertEqual((error as! OpenID4VCIRepositoryError), .invalidDPoPProof("invalid_dpop_proof"))
     }
   }
 
-  func testFetchAccessToken_useDPoPNonceWithoutHeader_returnsOpenIdRepositoryErrorUseDPoPNonce() async throws {
+  func testFetchAccessToken_invalidTransactionCode_returnsOpenID4VCIRepositoryErrorInvalidTransactionCode() async throws {
+    let responseData = try JSONEncoder().encode(["error": "invalid_tx_code", "error_description": "The transaction code is invalid"])
+
+    mockResponse(code: 400, data: responseData)
+
+    await XCTAssertThrowsErrorAsync(try await repository.fetchAccessToken(
+      from: mockUrl,
+      preAuthorizedCode: "code",
+      transactionCode: "123456",
+      dpopKeyPair: nil,
+      dpopNonce: nil,
+      dpopKeyAttestationJWS: nil))
+    { error in
+      XCTAssertEqual((error as! OpenID4VCIRepositoryError), .invalidTransactionCode("invalid_tx_code"))
+    }
+  }
+
+  func testFetchAccessToken_useDPoPNonceWithoutHeader_returnsOpenID4VCIRepositoryErrorUseDPoPNonce() async throws {
     let preAuthorizedCode = "code"
     let responseData = try JSONEncoder().encode(["error": "use_dpop_nonce"])
 
@@ -379,15 +403,16 @@ final class OpenIDRepositoryTests: XCTestCase {
     await XCTAssertThrowsErrorAsync(try await repository.fetchAccessToken(
       from: mockUrl,
       preAuthorizedCode: preAuthorizedCode,
+      transactionCode: nil,
       dpopKeyPair: nil,
       dpopNonce: nil,
       dpopKeyAttestationJWS: nil))
     { error in
-      XCTAssertEqual((error as! OpenIdRepositoryError), .useDPoPNonce("use_dpop_nonce", nil))
+      XCTAssertEqual((error as! OpenID4VCIRepositoryError), .useDPoPNonce("use_dpop_nonce", nil))
     }
   }
 
-  func testFetchAccessToken_useDPoPNonceAfterRetry_returnsOpenIdRepositoryErrorUseDPoPNonceWithHeaderNonce() async throws {
+  func testFetchAccessToken_useDPoPNonceAfterRetry_returnsOpenID4VCIRepositoryErrorUseDPoPNonceWithHeaderNonce() async throws {
     let dpopKeyPair = VaultKeyPair.Mock.ES256
     try mockResponses([
       (400, JSONEncoder().encode(["error": "use_dpop_nonce"]), ["DPoP-Nonce": "auth-server-nonce-1"]),
@@ -397,11 +422,12 @@ final class OpenIDRepositoryTests: XCTestCase {
     await XCTAssertThrowsErrorAsync(try await repository.fetchAccessToken(
       from: mockUrl,
       preAuthorizedCode: "code",
+      transactionCode: nil,
       dpopKeyPair: dpopKeyPair,
       dpopNonce: nil,
       dpopKeyAttestationJWS: nil))
     { error in
-      XCTAssertEqual((error as! OpenIdRepositoryError), .useDPoPNonce("use_dpop_nonce", "auth-server-nonce-2"))
+      XCTAssertEqual((error as! OpenID4VCIRepositoryError), .useDPoPNonce("use_dpop_nonce", "auth-server-nonce-2"))
     }
   }
 
@@ -415,6 +441,7 @@ final class OpenIDRepositoryTests: XCTestCase {
     await XCTAssertThrowsErrorAsync(try await repository.fetchAccessToken(
       from: mockUrl,
       preAuthorizedCode: preAuthorizedCode,
+      transactionCode: nil,
       dpopKeyPair: nil,
       dpopNonce: nil,
       dpopKeyAttestationJWS: nil))
@@ -430,6 +457,7 @@ final class OpenIDRepositoryTests: XCTestCase {
     await XCTAssertThrowsErrorAsync(try await repository.fetchAccessToken(
       from: mockUrl,
       preAuthorizedCode: preAuthorizedCode,
+      transactionCode: nil,
       dpopKeyPair: nil,
       dpopNonce: nil,
       dpopKeyAttestationJWS: nil))
@@ -491,7 +519,7 @@ final class OpenIDRepositoryTests: XCTestCase {
 
   func testFetchCredentialWithContext_success_returnsBatchCredential() async throws {
     Container.shared.isBatchIssuanceEnabled.register { true }
-    repository = OpenIDRepository()
+    repository = OpenID4VCIRepository()
     mockResponse(code: 200, data: mockBatchCredentialResponseData, headers: mockJWTHeaders)
     jweDecrypterMock.decryptPayloadPrivateKeyKeyTypeLimitReturnValue = mockBatchCredentialResponseData
 
@@ -557,7 +585,7 @@ final class OpenIDRepositoryTests: XCTestCase {
     }
   }
 
-  func testFetchCredentialWithContext_useDPoPNonceAfterRetry_returnsOpenIdRepositoryErrorUseDPoPNonceWithHeaderNonce() async throws {
+  func testFetchCredentialWithContext_useDPoPNonceAfterRetry_returnsOpenID4VCIRepositoryErrorUseDPoPNonceWithHeaderNonce() async throws {
     let authorization = IssuanceAuthorization(accessToken: AccessToken.Mock.sample, dpopKeyPair: VaultKeyPair.Mock.ES256)
     let challengedContext = mockFetchCredentialContext.changing(\.authorization, to: authorization)
     mockResponses([
@@ -572,7 +600,7 @@ final class OpenIDRepositoryTests: XCTestCase {
     ])
 
     await XCTAssertThrowsErrorAsync(try await repository.fetchCredential(with: challengedContext, credentialRequest: credentialRequest)) { error in
-      XCTAssertEqual(error as? OpenIdRepositoryError, .useDPoPNonce("use_dpop_nonce", "resource-server-nonce-2"))
+      XCTAssertEqual(error as? OpenID4VCIRepositoryError, .useDPoPNonce("use_dpop_nonce", "resource-server-nonce-2"))
     }
   }
 
@@ -580,7 +608,7 @@ final class OpenIDRepositoryTests: XCTestCase {
     mockResponse(code: 200, data: mockCredentialResponseData, headers: mockJWTHeaders)
 
     jweEncrypterMock.encryptDataPublicKeyEncryptionAlgorithmCompressionAlgorithmThrowableError = TestingError.error
-    repository = OpenIDRepository()
+    repository = OpenID4VCIRepository()
 
     await XCTAssertThrowsErrorAsync(try await repository.fetchCredential(with: mockFetchCredentialContext, credentialRequest: credentialRequest)) { error in
       XCTAssertEqual(error as? TestingError, .error)
@@ -591,7 +619,7 @@ final class OpenIDRepositoryTests: XCTestCase {
     mockResponse(code: 200, data: mockCredentialResponseData, headers: mockJWTHeaders)
 
     jweDecrypterMock.decryptPayloadPrivateKeyKeyTypeLimitThrowableError = TestingError.error
-    repository = OpenIDRepository()
+    repository = OpenID4VCIRepository()
 
     await XCTAssertThrowsErrorAsync(try await repository.fetchCredential(with: mockFetchCredentialContext, credentialRequest: credentialRequest)) { error in
       XCTAssertEqual(error as? TestingError, .error)
@@ -602,7 +630,7 @@ final class OpenIDRepositoryTests: XCTestCase {
     mockResponse(code: 201, data: mockCredentialResponseDeferredData, headers: mockJWTHeaders)
 
     await XCTAssertThrowsErrorAsync(try await repository.fetchCredential(with: mockFetchCredentialContext, credentialRequest: credentialRequest)) { error in
-      XCTAssertEqual(error as? OpenIdRepositoryError, .unsupportedCredentialStatusCode)
+      XCTAssertEqual(error as? OpenID4VCIRepositoryError, .unsupportedCredentialStatusCode)
     }
   }
 
@@ -671,7 +699,7 @@ final class OpenIDRepositoryTests: XCTestCase {
     mockResponse(code: 201, data: mockCredentialResponseDeferredData, headers: mockJWTHeaders)
 
     await XCTAssertThrowsErrorAsync(try await repository.fetchCredential(with: mockFetchDeferredCredentialContext, deferredCredentialRequest: deferredCredentialRequest)) { error in
-      XCTAssertEqual(error as? OpenIdRepositoryError, .unsupportedCredentialStatusCode)
+      XCTAssertEqual(error as? OpenID4VCIRepositoryError, .unsupportedCredentialStatusCode)
     }
   }
 
@@ -755,7 +783,7 @@ final class OpenIDRepositoryTests: XCTestCase {
     XCTAssertNil(dpopGeneratorSpy.generateMethodUrlKeyPairNonceAccessTokenRequestBodyAdditionalHeaderParametersReceivedArguments?.additionalHeaderParameters[ProofJWT.AdditionalHeaderParameter.keyAttestation.rawValue])
   }
 
-  func testRefreshAccessToken_invalidRequest_returnsOpenIdRepositoryErrorInvalidRequest() async throws {
+  func testRefreshAccessToken_invalidRequest_returnsOpenID4VCIRepositoryErrorInvalidRequest() async throws {
     let responseData = try JSONEncoder().encode(["error": "invalid_request"])
     mockResponse(code: 400, data: responseData)
 
@@ -767,7 +795,7 @@ final class OpenIDRepositoryTests: XCTestCase {
         dpopNonce: nil)
       XCTFail("Should have thrown an error")
     } catch {
-      guard case .invalidRequest = error as? OpenIdRepositoryError else {
+      guard case .invalidRequest = error as? OpenID4VCIRepositoryError else {
         return XCTFail("Expected invalidRequest")
       }
     }
@@ -822,7 +850,7 @@ final class OpenIDRepositoryTests: XCTestCase {
   private let mockResfrehToken = "refreshToken"
   private let keyIdentifierDidMock = "did:tdw:example"
 
-  private var repository = OpenIDRepository()
+  private var repository = OpenID4VCIRepository()
   private var jweEncrypterMock = JWEEncrypterProtocolSpy()
   private var jweDecrypterMock = JWEDecrypterProtocolSpy()
   private var dpopGeneratorSpy = DPoPGeneratorProtocolSpy()

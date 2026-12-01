@@ -1,15 +1,15 @@
 import BITActivity
 import BITCredentialShared
 import BITNonCompliance
-import Factory
+import FactoryKit
 import Spyable
 
 // MARK: - AcceptCredentialUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol AcceptCredentialUseCaseProtocol: Sendable {
   @discardableResult
-  func callAsFunction(_ credential: VerifiableCredential, trustInformation: TrustInformation, actorCompliance: ActorCompliance) async throws -> VerifiableCredential
+  func callAsFunction(_ credential: VerifiableCredential, actorCompliance: ActorCompliance) async throws -> VerifiableCredential
 }
 
 // MARK: - AcceptCredentialUseCase
@@ -18,11 +18,11 @@ struct AcceptCredentialUseCase: AcceptCredentialUseCaseProtocol {
 
   // MARK: Internal
 
-  func callAsFunction(_ credential: VerifiableCredential, trustInformation: TrustInformation, actorCompliance: ActorCompliance) async throws -> VerifiableCredential {
+  func callAsFunction(_ credential: VerifiableCredential, actorCompliance: ActorCompliance) async throws -> VerifiableCredential {
     var credentialCopy = credential
     credentialCopy.progressionState = .accepted
     let updatedCredential = try await credentialRepository.update(verifiableCredential: credentialCopy)
-    let activity = Activity(credential: credentialCopy, trustInformation: trustInformation, actorCompliance: actorCompliance)
+    let activity = Activity(credential: credentialCopy, actorCompliance: actorCompliance)
     try? activityService.create(activity, credentialId: credentialCopy.id)
     return updatedCredential
   }

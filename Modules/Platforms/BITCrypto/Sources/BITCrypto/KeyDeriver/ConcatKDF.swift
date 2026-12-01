@@ -5,7 +5,7 @@ import Spyable
 
 // MARK: - ConcatKeyDerivable
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol ConcatKeyDerivable: Sendable {
 
   /// Derives a symmetric key from an ECDH shared secret.

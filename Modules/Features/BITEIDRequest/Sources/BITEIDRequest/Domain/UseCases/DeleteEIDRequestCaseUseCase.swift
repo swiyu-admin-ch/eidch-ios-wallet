@@ -1,8 +1,8 @@
-import Factory
+import FactoryKit
 import Spyable
 
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol DeleteEIDRequestCaseUseCaseProtocol: Sendable {
   func execute(_ id: String) async throws
 }

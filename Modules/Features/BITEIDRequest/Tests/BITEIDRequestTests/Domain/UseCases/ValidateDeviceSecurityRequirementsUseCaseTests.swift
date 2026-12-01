@@ -1,3 +1,6 @@
+import FactoryKit
+import FactoryTesting
+import Testing
 @testable import BITAppAttestation
 @testable import BITAppAuth
 @testable import BITEIDRequest
@@ -6,194 +9,216 @@
 @testable import BITTestingCore
 @testable import BITVault
 
-// swiftlint:disable implicitly_unwrapped_optional
-import Factory
-import XCTest
+// MARK: - ValidateDeviceSecurityRequirementsUseCaseTests
 
-final class ValidateDeviceSecurityRequirementsUseCaseTests: XCTestCase {
+@Suite(.container)
+struct ValidateDeviceSecurityRequirementsUseCaseTests {
 
-  // MARK: Internal
+  // MARK: Lifecycle
 
-  override func setUp() {
-    super.setUp()
-    Container.shared.reset()
-    setupMocks()
-    success()
-  }
+  init() {
+    let clientAttestationRepository = ClientAttestationRepositoryProtocolSpy()
+    clientAttestationRepository.getUsingReturnValue = mockClientAttestation
+    self.clientAttestationRepository = clientAttestationRepository
 
-  func testCallAsFunction_success_callsCount() async throws {
-    try await useCase(userContext)
+    let attestationServiceRepository = AttestationServiceRepositoryProtocolSpy()
+    attestationServiceRepository.fetchKeyAttestationBodyClientAttestationReturnValue = mockKeyAttestation
+    self.attestationServiceRepository = attestationServiceRepository
 
-    XCTAssertEqual(clientAttestationRepository.getUsingCallsCount, 1)
-    XCTAssertEqual(appAttestationKeyRepository.createForWithCallsCount, 1)
-    XCTAssertEqual(attestationServiceRepository.fetchKeyAttestationBodyClientAttestationCallsCount, 1)
-    XCTAssertEqual(keyAttestationValidator.callAsFunctionKeyPairWithCallsCount, 1)
-    XCTAssertEqual(validateAttestationsUseCase.executeClientAttestationKeyAttestationCallsCount, 1)
-  }
+    let appAttestationKeyRepository = AppAttestationKeyRepositoryProtocolSpy()
+    appAttestationKeyRepository.createForWithReturnValue = mockKeyPair
+    self.appAttestationKeyRepository = appAttestationKeyRepository
 
-  func testCallAsFunction_success_receivedArguments() async throws {
-    try await useCase(userContext)
+    let keyAttestationValidator = KeyAttestationValidatorProtocolSpy()
+    keyAttestationValidator.callAsFunctionKeyPairWithReturnValue = true
+    self.keyAttestationValidator = keyAttestationValidator
 
-    XCTAssertEqual(appAttestationKeyRepository.createForWithReceivedArguments?.context.localizedReason, mockReason)
-    XCTAssertEqual(attestationServiceRepository.fetchKeyAttestationBodyClientAttestationReceivedArguments?.clientAttestation, mockClientAttestation)
-    XCTAssertEqual(keyAttestationValidator.callAsFunctionKeyPairWithReceivedArguments?.keyPair, mockKeyPair)
-    XCTAssertEqual(validateAttestationsUseCase.executeClientAttestationKeyAttestationReceivedArguments?.keyAttestation, mockKeyAttestation)
-    XCTAssertEqual(validateAttestationsUseCase.executeClientAttestationKeyAttestationReceivedArguments?.clientAttestation, mockClientAttestation)
-  }
+    let validateAttestationsUseCase = ValidateAttestationsUseCaseProtocolSpy()
+    self.validateAttestationsUseCase = validateAttestationsUseCase
 
-  func testCallAsFunction_clientAttestationThrows_throws() async throws {
-    clientAttestationRepository.getUsingThrowableError = TestingError.error
-
-    do {
-      _ = try await useCase(userContext)
-      XCTFail("An error was expected")
-    } catch {
-      XCTAssertEqual(error as? TestingError, .error)
-    }
-  }
-
-  func testCallAsFunction_invalidClientAttestation_throws() async throws {
-    clientAttestationRepository.getUsingThrowableError = AttestationServiceRepositoryError.invalidClientAttestation
-
-    do {
-      _ = try await useCase(userContext)
-      XCTFail("An error was expected")
-    } catch {
-      XCTAssertEqual(error as? SIDRepository.Error, .invalidClientAttestation)
-    }
-  }
-
-  func testCallAsFunction_clientAttestationThrowsNetworkError_throws() async throws {
-    clientAttestationRepository.getUsingThrowableError = NetworkError(status: .badRequest)
-
-    do {
-      _ = try await useCase(userContext)
-      XCTFail("An error was expected")
-    } catch {
-      XCTAssertEqual(error as? ValidateDeviceSecurityRequirementsUseCaseError, .networkError)
-    }
-  }
-
-  func testCallAsFunction_clientAttestationThrowsTimeout_throwsAttestationTimeout() async throws {
-    clientAttestationRepository.getUsingThrowableError = AttestationServiceRepositoryError.timeout
-
-    do {
-      _ = try await useCase(userContext)
-      XCTFail("An error was expected")
-    } catch {
-      XCTAssertEqual(error as? ValidateDeviceSecurityRequirementsUseCaseError, .attestationTimeout)
-    }
-  }
-
-  func testCallAsFunction_withDisabledClientAttestationRepository_throwsAttestationServiceDeactivated() async throws {
-    Container.shared.clientAttestationRepository.register { DisabledClientAttestationRepository() }
-    useCase = ValidateDeviceSecurityRequirementsUseCase()
-
-    do {
-      _ = try await useCase(userContext)
-      XCTFail("An error was expected")
-    } catch {
-      XCTAssertEqual(error as? ValidateDeviceSecurityRequirementsUseCaseError, .attestationServiceDeactivated)
-    }
-  }
-
-  func testCallAsFunction_keyRepositoryThrows_throws() async throws {
-    appAttestationKeyRepository.createForWithThrowableError = TestingError.error
-
-    do {
-      _ = try await useCase(userContext)
-      XCTFail("An error was expected")
-    } catch {
-      XCTAssertEqual(error as? TestingError, .error)
-    }
-  }
-
-  func testCallAsFunction_keyAttestationThrows_throws() async throws {
-    attestationServiceRepository.fetchKeyAttestationBodyClientAttestationThrowableError = TestingError.error
-
-    do {
-      _ = try await useCase(userContext)
-      XCTFail("An error was expected")
-    } catch {
-      XCTAssertEqual(error as? TestingError, .error)
-    }
-  }
-
-  func testCallAsFunction_keyAttestationThrowsServiceDeactivated_throwsAttestationServiceDeactivated() async throws {
-    attestationServiceRepository.fetchKeyAttestationBodyClientAttestationThrowableError =
-      AttestationServiceRepositoryError.serviceDeactivated
-
-    do {
-      _ = try await useCase(userContext)
-      XCTFail("An error was expected")
-    } catch {
-      XCTAssertEqual(error as? ValidateDeviceSecurityRequirementsUseCaseError, .attestationServiceDeactivated)
-    }
-  }
-
-  func testCallAsFunction_validateThrows_throws() async throws {
-    validateAttestationsUseCase.executeClientAttestationKeyAttestationThrowableError = TestingError.error
-
-    do {
-      _ = try await useCase(userContext)
-      XCTFail("An error was expected")
-    } catch {
-      XCTAssertEqual(error as? TestingError, .error)
-    }
-  }
-
-  func testCallAsFunction_invalidKeyAttestation_throws() async throws {
-    keyAttestationValidator.callAsFunctionKeyPairWithReturnValue = false
-
-    do {
-      _ = try await useCase(userContext)
-      XCTFail("An error was expected")
-    } catch {
-      XCTAssertEqual(error as? SIDRepository.Error, .invalidKeyAttestation)
-    }
-  }
-
-  // MARK: Private
-
-  private var useCase = ValidateDeviceSecurityRequirementsUseCase()
-
-  private let mockClientAttestation = ClientAttestationJWT.Mock.sample
-  private let mockKeyAttestation = KeyAttestationJWT.Mock.sample
-  private let mockKeyPair = VaultKeyPair.Mock.ES256
-  private let mockReason = "mockReason"
-
-  private var clientAttestationRepository = ClientAttestationRepositoryProtocolSpy()
-  private var attestationServiceRepository = AttestationServiceRepositoryProtocolSpy()
-  private var validateAttestationsUseCase = ValidateAttestationsUseCaseProtocolSpy()
-  private var appAttestationKeyRepository = AppAttestationKeyRepositoryProtocolSpy()
-  private var keyAttestationValidator = KeyAttestationValidatorProtocolSpy()
-  private var userContext = LAContextProtocolSpy()
-
-  private func setupMocks() {
-    let clientAttestationRepository = clientAttestationRepository
-    let attestationServiceRepository = attestationServiceRepository
-    let validateAttestationsUseCase = validateAttestationsUseCase
-    let appAttestationKeyRepository = appAttestationKeyRepository
-    let keyAttestationValidator = keyAttestationValidator
+    userContext.localizedReason = mockReason
 
     Container.shared.clientAttestationRepository.register { clientAttestationRepository }
     Container.shared.attestationServiceRepository.register { attestationServiceRepository }
     Container.shared.validateAttestationsUseCase.register { validateAttestationsUseCase }
     Container.shared.appAttestationKeyRepository.register { appAttestationKeyRepository }
     Container.shared.keyAttestationValidator.register { keyAttestationValidator }
-  }
 
-  private func success() {
-    userContext = LAContextProtocolSpy()
-    userContext.localizedReason = mockReason
     useCase = ValidateDeviceSecurityRequirementsUseCase()
-
-    clientAttestationRepository.getUsingReturnValue = mockClientAttestation
-    attestationServiceRepository.fetchKeyAttestationBodyClientAttestationReturnValue = mockKeyAttestation
-    appAttestationKeyRepository.createForWithReturnValue = mockKeyPair
-    keyAttestationValidator.callAsFunctionKeyPairWithReturnValue = true
   }
 
-}
+  // MARK: Internal
 
-// swiftlint:enable implicitly_unwrapped_optional
+  @Test
+  func callAsFunction_success_callsCount() async throws {
+    try await useCase(userContext)
+
+    #expect(clientAttestationRepository.getUsingCallsCount == 1)
+    #expect(appAttestationKeyRepository.createForWithCallsCount == 1)
+    #expect(attestationServiceRepository.fetchKeyAttestationBodyClientAttestationCallsCount == 1)
+    #expect(keyAttestationValidator.callAsFunctionKeyPairWithCallsCount == 1)
+    #expect(validateAttestationsUseCase.executeClientAttestationKeyAttestationCallsCount == 1)
+  }
+
+  @Test
+  func callAsFunction_success_receivedArguments() async throws {
+    try await useCase(userContext)
+
+    #expect(appAttestationKeyRepository.createForWithReceivedArguments?.context.localizedReason == mockReason)
+    #expect(attestationServiceRepository.fetchKeyAttestationBodyClientAttestationReceivedArguments?.clientAttestation == mockClientAttestation)
+    #expect(keyAttestationValidator.callAsFunctionKeyPairWithReceivedArguments?.keyPair == mockKeyPair)
+    #expect(validateAttestationsUseCase.executeClientAttestationKeyAttestationReceivedArguments?.keyAttestation == mockKeyAttestation)
+    #expect(validateAttestationsUseCase.executeClientAttestationKeyAttestationReceivedArguments?.clientAttestation == mockClientAttestation)
+  }
+
+  @Test
+  func callAsFunction_clientAttestationThrows_throws() async throws {
+    clientAttestationRepository.getUsingThrowableError = TestingError.error
+
+    await #expect(throws: TestingError.error) {
+      try await useCase(userContext)
+    }
+  }
+
+  @Test
+  func callAsFunction_invalidClientAttestation_throws() async throws {
+    clientAttestationRepository.getUsingThrowableError = AttestationServiceRepositoryError.invalidClientAttestation
+
+    await #expect(throws: ValidateDeviceSecurityRequirementsUseCaseError.invalidClientAttestation) {
+      try await useCase(userContext)
+    }
+  }
+
+  @Test
+  func callAsFunction_clientAttestationThrowsNetworkError_throws() async throws {
+    clientAttestationRepository.getUsingThrowableError = NetworkError(status: .badRequest)
+
+    await #expect(throws: ValidateDeviceSecurityRequirementsUseCaseError.networkError) {
+      try await useCase(userContext)
+    }
+  }
+
+  @Test
+  func callAsFunction_clientAttestationThrowsTimeout_throwsAttestationTimeout() async throws {
+    clientAttestationRepository.getUsingThrowableError = AttestationServiceRepositoryError.timeout
+
+    await #expect(throws: ValidateDeviceSecurityRequirementsUseCaseError.attestationTimeout) {
+      try await useCase(userContext)
+    }
+  }
+
+  @Test
+  func callAsFunction_withDisabledClientAttestationRepository_throwsAttestationServiceDeactivated() async throws {
+    Container.shared.clientAttestationRepository.register { DisabledClientAttestationRepository() }
+    let useCase = ValidateDeviceSecurityRequirementsUseCase()
+
+    await #expect(throws: ValidateDeviceSecurityRequirementsUseCaseError.attestationServiceDeactivated) {
+      try await useCase(userContext)
+    }
+  }
+
+  @Test
+  func callAsFunction_keyRepositoryThrows_throws() async throws {
+    appAttestationKeyRepository.createForWithThrowableError = TestingError.error
+
+    await #expect(throws: TestingError.error) {
+      try await useCase(userContext)
+    }
+  }
+
+  @Test
+  func callAsFunction_keyAttestationThrows_throws() async throws {
+    attestationServiceRepository.fetchKeyAttestationBodyClientAttestationThrowableError = TestingError.error
+
+    await #expect(throws: TestingError.error) {
+      try await useCase(userContext)
+    }
+  }
+
+  @Test
+  func callAsFunction_keyAttestationThrowsServiceDeactivated_throwsAttestationServiceDeactivated() async throws {
+    attestationServiceRepository.fetchKeyAttestationBodyClientAttestationThrowableError = AttestationServiceRepositoryError.serviceDeactivated
+
+    await #expect(throws: ValidateDeviceSecurityRequirementsUseCaseError.attestationServiceDeactivated) {
+      try await useCase(userContext)
+    }
+  }
+
+  @Test
+  func callAsFunction_validateThrows_throws() async throws {
+    validateAttestationsUseCase.executeClientAttestationKeyAttestationThrowableError = TestingError.error
+
+    await #expect(throws: TestingError.error) {
+      try await useCase(userContext)
+    }
+  }
+
+  @Test
+  func callAsFunction_invalidKeyAttestation_throws() async throws {
+    keyAttestationValidator.callAsFunctionKeyPairWithReturnValue = false
+
+    await #expect(throws: ValidateDeviceSecurityRequirementsUseCaseError.invalidKeyAttestation) {
+      try await useCase(userContext)
+    }
+  }
+
+  @Test
+  func callAsFunction_keyAttestationThrowsInvalidKeyAttestation_throwsInvalidKeyAttestation() async throws {
+    attestationServiceRepository.fetchKeyAttestationBodyClientAttestationThrowableError = AttestationServiceRepositoryError.invalidKeyAttestation
+
+    await #expect(throws: ValidateDeviceSecurityRequirementsUseCaseError.invalidKeyAttestation) {
+      try await useCase(userContext)
+    }
+  }
+
+  @Test
+  func callAsFunction_validateThrowsInvalidClientAttestation_throwsInvalidClientAttestation() async throws {
+    validateAttestationsUseCase.executeClientAttestationKeyAttestationThrowableError = SIDRepositoryError.invalidClientAttestation
+
+    await #expect(throws: ValidateDeviceSecurityRequirementsUseCaseError.invalidClientAttestation) {
+      try await useCase(userContext)
+    }
+  }
+
+  @Test
+  func callAsFunction_validateThrowsInvalidKeyAttestation_throwsInvalidKeyAttestation() async throws {
+    validateAttestationsUseCase.executeClientAttestationKeyAttestationThrowableError = SIDRepositoryError.invalidKeyAttestation
+
+    await #expect(throws: ValidateDeviceSecurityRequirementsUseCaseError.invalidKeyAttestation) {
+      try await useCase(userContext)
+    }
+  }
+
+  @Test
+  func callAsFunction_validateThrowsInsufficientKeyStorageResistance_throwsInsufficientKeyStorageResistance() async throws {
+    validateAttestationsUseCase.executeClientAttestationKeyAttestationThrowableError = SIDRepositoryError.insufficientKeyStorageResistance
+
+    await #expect(throws: ValidateDeviceSecurityRequirementsUseCaseError.insufficientKeyStorageResistance) {
+      try await useCase(userContext)
+    }
+  }
+
+  @Test
+  func callAsFunction_validateThrowsUnknownError_rethrows() async throws {
+    validateAttestationsUseCase.executeClientAttestationKeyAttestationThrowableError = SIDRepositoryError.unknownError
+
+    await #expect(throws: SIDRepositoryError.unknownError) {
+      try await useCase(userContext)
+    }
+  }
+
+  // MARK: Private
+
+  private let mockClientAttestation = ClientAttestationJWT.Mock.sample
+  private let mockKeyAttestation = KeyAttestationJWT.Mock.sample
+  private let mockKeyPair = VaultKeyPair.Mock.ES256
+  private let mockReason = "mockReason"
+
+  private let useCase: ValidateDeviceSecurityRequirementsUseCase
+  private let userContext = LAContextProtocolSpy()
+  private let clientAttestationRepository: ClientAttestationRepositoryProtocolSpy
+  private let attestationServiceRepository: AttestationServiceRepositoryProtocolSpy
+  private let validateAttestationsUseCase: ValidateAttestationsUseCaseProtocolSpy
+  private let appAttestationKeyRepository: AppAttestationKeyRepositoryProtocolSpy
+  private let keyAttestationValidator: KeyAttestationValidatorProtocolSpy
+}

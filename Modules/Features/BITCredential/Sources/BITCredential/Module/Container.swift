@@ -2,7 +2,7 @@ import BITCredentialShared
 import BITJWT
 import BITOpenID
 import BITVault
-import Factory
+import FactoryKit
 import Foundation
 import NavigatorUI
 
@@ -10,16 +10,16 @@ extension Container {
 
   // MARK: Public
 
-  public var trustInformationService: Factory<TrustInformationServiceProtocol> {
-    self { TrustInformationService() }
-  }
-
   public var selectCredentialBundleItemUseCase: Factory<SelectCredentialBundleItemUseCaseProtocol> {
     self { SelectCredentialBundleItemUseCase() }
   }
 
   public var rotateNextPresentableBundleItemUseCase: Factory<RotateNextPresentableBundleItemUseCaseProtocol> {
     self { RotateNextPresentableBundleItemUseCase() }
+  }
+
+  public var credentialExternalViewProvider: Factory<(any NavigationViewProviding<CredentialExternalDestinations>)?> {
+    self { nil }
   }
 
   // MARK: Internal
@@ -71,6 +71,14 @@ extension Container {
   var swissProfileStatusEvaluator: Factory<SwissProfileStatusEvaluatorProtocol> {
     self { SwissProfileStatusEvaluator() }
   }
+
+  var fetchMetadataUseCase: Factory<FetchMetadataUseCaseProtocol> {
+    self { FetchMetadataUseCase() }
+  }
+
+  var isCredentialRefreshableUseCase: Factory<IsCredentialRefreshableUseCaseProtocol> {
+    self { IsCredentialRefreshableUseCase() }
+  }
 }
 
 // MARK: - Credential detail
@@ -79,12 +87,12 @@ extension Container {
 
   @MainActor
   var credentialDetailViewModel: ParameterFactory<UUID, CredentialDetailViewModel> {
-    self { @MainActor in CredentialDetailViewModel($0, getActivityHistoryEnabledSubject: self.getActivityHistoryEnabledSubjectUseCase()) }
+    self { CredentialDetailViewModel($0, getActivityHistoryEnabledSubject: self.getActivityHistoryEnabledSubjectUseCase()) }
   }
 
   @MainActor
   var credentialDetailUpdateViewModel: ParameterFactory<CredentialProtocol, CredentialDetailUpdateViewModel> {
-    self { @MainActor in CredentialDetailUpdateViewModel(credential: $0) }
+    self { CredentialDetailUpdateViewModel(credential: $0) }
   }
 }
 
@@ -110,24 +118,20 @@ extension Container {
     self { FetchCredentialUseCase() }
   }
 
-  public var getCredentialDisplayUseCase: Factory<GetCredentialDisplayUseCaseProtocol> {
-    self { GetCredentialDisplayUseCase() }
+  public var prepareCredentialIssuanceUseCase: Factory<PrepareCredentialIssuanceUseCaseProtocol> {
+    self { PrepareCredentialIssuanceUseCase() }
   }
 
-  public var saveDeferredCredentialUseCase: Factory<SaveDeferredCredentialUseCaseProtocol> {
-    self { SaveDeferredCredentialUseCase() }
+  public var getCredentialDisplayUseCase: Factory<GetCredentialDisplayUseCaseProtocol> {
+    self { GetCredentialDisplayUseCase() }
   }
 
   public var refreshCredentialsUseCase: Factory<RefreshCredentialsUseCaseProtocol> {
     self { RefreshCredentialsUseCase() }
   }
 
-  public var refreshCredentialUseCase: Factory<RefreshVerifiableCredentialUseCaseProtocol> {
-    self { RefreshVerifiableCredentialUseCase() }
-  }
-
-  public var fetchIssuanceTrustInformationUseCase: Factory<FetchIssuanceTrustInformationUseCaseProtocol> {
-    self { FetchIssuanceTrustInformationUseCase() }
+  public var checkIdentityTrustAndActorComplianceUseCase: Factory<CheckIdentityTrustAndActorComplianceUseCaseProtocol> {
+    self { CheckIdentityTrustAndActorComplianceUseCase() }
   }
 
   public var acceptCredentialUseCase: Factory<AcceptCredentialUseCaseProtocol> {
@@ -160,8 +164,16 @@ extension Container {
     self { RefreshVerifiableCredentialsUseCase() }
   }
 
+  var refreshCredentialUseCase: Factory<RefreshVerifiableCredentialUseCaseProtocol> {
+    self { RefreshVerifiableCredentialUseCase() }
+  }
+
   var maxConcurrentVerifiableCredentialRefreshes: Factory<Int> {
     self { 3 }
+  }
+
+  var maxConcurrentStatusChecks: Factory<Int> {
+    self { 10 }
   }
 
   var credentialExpiryRefreshRange: Factory<TimeInterval> {

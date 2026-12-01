@@ -1,17 +1,18 @@
 import BITCore
 import BITNavigation
 import BITOpenID
-import Factory
+import BITTheming
+import FactoryKit
 import Foundation
 import NavigatorUI
 
 @MainActor
 @Observable
-final class NoCompatibleCredentialViewModel {
+final class NoCompatibleCredentialViewModel: ViewModel {
 
   // MARK: Lifecycle
 
-  init(context: PresentationRequestContext) {
+  init(context: AuthorizationRequestContext) {
     self.context = context
   }
 
@@ -31,17 +32,19 @@ final class NoCompatibleCredentialViewModel {
         navigator.returnToHomeSafely()
         return
       }
-      destination = .resultState(.deny(presentationResponse), context)
-    } catch is PresentationResponseValidationError {
-      destination = .error(.invalidRedirectUri, nil)
+      destination = .result(.deny(presentationResponse), context)
+    } catch let error as PresentationResponseValidationError {
+      let errorCode = log(error)
+      destination = .error(ErrorDataset.createInvalidRedirectUri(errorCode), nil)
     } catch {
+      _ = log(error)
       navigator.returnToHomeSafely()
     }
   }
 
   // MARK: Private
 
-  private let context: PresentationRequestContext
+  private let context: AuthorizationRequestContext
 
   @ObservationIgnored @Injected(\.declinePresentationRequestDelay) private var declinePresentationRequestDelay
   @ObservationIgnored @Injected(\.preferredUserLanguageCodes) private var preferredUserLanguageCodes: [UserLanguageCode]

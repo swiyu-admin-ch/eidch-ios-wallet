@@ -2,14 +2,14 @@ import BITAppAttestation
 import BITEIDRequestShared
 import BITNetworking
 import BITOpenID
-import Factory
+import FactoryKit
 import Foundation
 import Moya
 import Spyable
 
 // MARK: - AVRepositoryProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol AVRepositoryProtocol: Sendable {
   func submitFile(_ file: EIDRequestCaseFile, caseId: String, authJwt: String, _ progress: ProgressBlock?) async throws
   func submitRequest(caseId: String, authJwt: String, files: [EIDRequestCaseFile]) async throws

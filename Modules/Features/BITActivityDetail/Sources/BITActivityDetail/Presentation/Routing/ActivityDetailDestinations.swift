@@ -4,19 +4,18 @@ import SwiftUI
 
 public enum ActivityDetailDestinations: NavigationDestination {
   case activityDetail(activityId: UUID)
+  case external(ActivityDetailExternalDestinations)
 
-  // MARK: Internal
+  // MARK: Public
 
   public var method: NavigationMethod {
     switch self {
     case .activityDetail: .push
+    case .external: .managedSheet
     }
   }
 
   public var body: some View {
-    switch self {
-    case .activityDetail(let activityId):
-      ActivityDetailView(activityId)
-    }
+    ActivityDetailDestinationsView(destination: self)
   }
 }

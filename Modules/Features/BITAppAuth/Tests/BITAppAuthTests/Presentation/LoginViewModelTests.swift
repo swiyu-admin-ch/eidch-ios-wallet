@@ -1,34 +1,38 @@
+import BITCore
 import BITNetworking
 import Combine
-import Factory
+import FactoryKit
 import Foundation
-import XCTest
+import Testing
+@testable import BITAnalytics
 @testable import BITAppAuth
 @testable import BITAppInfo
+@testable import BITDataStore
 @testable import BITTestingCore
 
 // MARK: - LoginViewModelTests
 
+@Suite(.serialized, .container)
 @MainActor
-final class LoginViewModelTests: XCTestCase {
+final class LoginViewModelTests {
 
-  // MARK: Internal
+  // MARK: Lifecycle
 
-  let inputPinCode = "123456"
-
-  override func setUp() async throws {
-    try await super.setUp()
+  init() {
+    Container.shared.reset()
 
     mockGetBiometricStateUseCase = GetBiometricStateUseCaseProtocolSpy()
     mockLoginPinCodeUseCase = LoginPinCodeUseCaseProtocolSpy()
     mockLoginBiometricUseCase = LoginBiometricUseCaseProtocolSpy()
+    mockGetUniquePassphraseUseCase = GetUniquePassphraseUseCaseProtocolSpy()
+    mockRequestBiometricAuthUseCase = RequestBiometricAuthUseCaseProtocolSpy()
     mockIsBiometricInvalidatedUseCase = IsBiometricInvalidatedUseCaseProtocolSpy()
     mockGetBiometricTypeUseCase = GetBiometricTypeUseCaseProtocolSpy()
     mockLockWalletUseCase = LockWalletUseCaseProtocolSpy()
     mockUnlockWalletUseCase = UnlockWalletUseCaseProtocolSpy()
     mockGetLockedWalletTimeLeftUseCase = GetLockedWalletTimeLeftUseCaseProtocolSpy()
     mockGetLoginAttemptCounterUseCase = GetLoginAttemptCounterUseCaseProtocolSpy()
-    mockRegisterLoginAttemptCounterUseCase = RegisterLoginAttemptCounterUseCaseProtocolSpy()
+    mockRegisterLoginAttemptUseCase = RegisterLoginAttemptUseCaseProtocolSpy()
     mockResetLoginAttemptCounterUseCase = ResetLoginAttemptCounterUseCaseProtocolSpy()
     mockFetchVersionEnforcementUseCase = FetchVersionEnforcementUseCaseProtocolSpy()
 
@@ -44,26 +48,39 @@ final class LoginViewModelTests: XCTestCase {
     mockUseCases.getBiometricStateUseCase = mockGetBiometricStateUseCase
     mockUseCases.loginPinCode = mockLoginPinCodeUseCase
     mockUseCases.loginBiometric = mockLoginBiometricUseCase
+    mockUseCases.getUniquePassphraseUseCase = mockGetUniquePassphraseUseCase
+    mockUseCases.requestBiometricAuthUseCase = mockRequestBiometricAuthUseCase
     mockUseCases.isBiometricInvalidatedUseCase = mockIsBiometricInvalidatedUseCase
     mockUseCases.getBiometricTypeUseCase = mockGetBiometricTypeUseCase
     mockUseCases.lockWalletUseCase = mockLockWalletUseCase
     mockUseCases.getLockedWalletTimeLeftUseCase = mockGetLockedWalletTimeLeftUseCase
     mockUseCases.unlockWalletUseCase = mockUnlockWalletUseCase
     mockUseCases.getLoginAttemptCounterUseCase = mockGetLoginAttemptCounterUseCase
-    mockUseCases.registerLoginAttemptCounterUseCase = mockRegisterLoginAttemptCounterUseCase
+    mockUseCases.registerLoginAttemptUseCase = mockRegisterLoginAttemptUseCase
     mockUseCases.resetLoginAttemptCounterUseCase = mockResetLoginAttemptCounterUseCase
     mockUseCases.fetchVersionEnforcementUseCase = mockFetchVersionEnforcementUseCase
 
+    let mockWarmDatabaseUseCase = WarmDatabaseUseCaseProtocolSpy()
+    let mockAnalytics = AnalyticsProtocolSpy()
+    self.mockWarmDatabaseUseCase = mockWarmDatabaseUseCase
+    self.mockAnalytics = mockAnalytics
+
     mockRouter = LoginRouterMock()
-    Container.shared.loginUseCases.register { @MainActor in mockUseCases }
+    Container.shared.loginUseCases.register { mockUseCases }
+    Container.shared.warmDatabaseUseCase.register { mockWarmDatabaseUseCase }
+    Container.shared.analytics.register { mockAnalytics }
   }
 
-  override func tearDown() async throws {
+  deinit {
     Container.shared.reset()
-    try await super.tearDown()
   }
 
-  func testLoginProductionValues() {
+  // MARK: Internal
+
+  let inputPinCode = "123456"
+
+  @Test
+  func loginProductionValues() {
     let expectedAttemptNumber = 5
     let expectedLockDelay: TimeInterval = 60 * 5
     let expectedPinCodeSize = 6
@@ -72,119 +89,145 @@ final class LoginViewModelTests: XCTestCase {
     let lockDelay = Container.shared.lockDelay()
     let pinCodeSize = Container.shared.pinCodeSize()
 
-    XCTAssertEqual(attemptNumber, expectedAttemptNumber)
-    XCTAssertEqual(lockDelay, expectedLockDelay)
-    XCTAssertEqual(pinCodeSize, expectedPinCodeSize)
+    #expect(attemptNumber == expectedAttemptNumber)
+    #expect(lockDelay == expectedLockDelay)
+    #expect(pinCodeSize == expectedPinCodeSize)
   }
 
-  func testWithInitialData_withBiometricsTypeNone() {
+  @Test
+  func initialData_withBiometricsTypeNone() {
     mockGetBiometricStateUseCase.callAsFunctionReturnValue = .enabled
     mockGetBiometricTypeUseCase.callAsFunctionReturnValue = BiometricType.none
 
-    viewModel = LoginViewModel(router: mockRouter)
-    XCTAssertTrue(viewModel.pinCode.isEmpty)
-    XCTAssertEqual(viewModel.pinCodeState, PinCodeState.normal)
-    XCTAssertEqual(viewModel.attempts, 0)
-    XCTAssertTrue(viewModel.isBiometricAuthenticationAvailable)
-    XCTAssertFalse(viewModel.isBiometricTriggered)
-    XCTAssertFalse(viewModel.isLocked)
-    XCTAssertNil(viewModel.countdown)
-    XCTAssertNil(viewModel.timeLeft)
+    viewModel = LoginViewModel(mode: .login(mockRouter))
+    #expect(viewModel.pinCode.isEmpty)
+    #expect(viewModel.pinCodeErrorCode == nil)
+    #expect(viewModel.attempts == 0)
+    #expect(viewModel.isBiometricAuthenticationAvailable)
+    #expect(!viewModel.isBiometricTriggered)
+    #expect(!viewModel.isLocked)
+    #expect(viewModel.countdown == nil)
+    #expect(viewModel.timeLeft == nil)
 
-    XCTAssertEqual(viewModel.state, .loginPassword)
-    XCTAssertEqual(viewModel.biometricType, .none)
+    #expect(viewModel.state == .loginPassword)
+    #expect(viewModel.biometricType == BiometricType.none)
 
-    XCTAssertTrue(mockGetLoginAttemptCounterUseCase.callAsFunctionKindCalled)
-    XCTAssertEqual(mockGetLoginAttemptCounterUseCase.callAsFunctionKindCallsCount, 2)
+    #expect(mockGetLoginAttemptCounterUseCase.callAsFunctionKindCalled)
+    #expect(mockGetLoginAttemptCounterUseCase.callAsFunctionKindCallsCount == 2)
 
-    XCTAssertFalse(mockRegisterLoginAttemptCounterUseCase.callAsFunctionKindCalled)
-    XCTAssertFalse(mockResetLoginAttemptCounterUseCase.callAsFunctionCalled)
-    XCTAssertFalse(mockResetLoginAttemptCounterUseCase.callAsFunctionKindCalled)
-    XCTAssertFalse(mockLockWalletUseCase.callAsFunctionCalled)
+    #expect(!mockRegisterLoginAttemptUseCase.callAsFunctionKindCalled)
+    #expect(!mockResetLoginAttemptCounterUseCase.callAsFunctionCalled)
+    #expect(!mockResetLoginAttemptCounterUseCase.callAsFunctionKindCalled)
+    #expect(!mockLockWalletUseCase.callAsFunctionCalled)
   }
 
-  func testWithInitialData_withBiometricsAvailable() {
+  @Test
+  func initialData_withBiometricsAvailable() {
     mockGetBiometricStateUseCase.callAsFunctionReturnValue = .enabled
 
-    viewModel = LoginViewModel(router: mockRouter)
-    XCTAssertTrue(viewModel.pinCode.isEmpty)
-    XCTAssertEqual(viewModel.pinCodeState, PinCodeState.normal)
-    XCTAssertEqual(viewModel.attempts, 0)
-    XCTAssertTrue(viewModel.isBiometricAuthenticationAvailable)
-    XCTAssertFalse(viewModel.isBiometricTriggered)
-    XCTAssertFalse(viewModel.isLocked)
-    XCTAssertNil(viewModel.countdown)
-    XCTAssertNil(viewModel.timeLeft)
+    viewModel = LoginViewModel(mode: .login(mockRouter))
+    #expect(viewModel.pinCode.isEmpty)
+    #expect(viewModel.pinCodeErrorCode == nil)
+    #expect(viewModel.attempts == 0)
+    #expect(viewModel.isBiometricAuthenticationAvailable)
+    #expect(!viewModel.isBiometricTriggered)
+    #expect(!viewModel.isLocked)
+    #expect(viewModel.countdown == nil)
+    #expect(viewModel.timeLeft == nil)
 
-    XCTAssertEqual(viewModel.state, .loginBiometrics)
+    #expect(viewModel.state == .loginBiometrics)
 
-    XCTAssertTrue(mockGetLoginAttemptCounterUseCase.callAsFunctionKindCalled)
-    XCTAssertEqual(mockGetLoginAttemptCounterUseCase.callAsFunctionKindCallsCount, 2)
+    #expect(mockGetLoginAttemptCounterUseCase.callAsFunctionKindCalled)
+    #expect(mockGetLoginAttemptCounterUseCase.callAsFunctionKindCallsCount == 2)
 
-    XCTAssertFalse(mockRegisterLoginAttemptCounterUseCase.callAsFunctionKindCalled)
-    XCTAssertFalse(mockResetLoginAttemptCounterUseCase.callAsFunctionCalled)
-    XCTAssertFalse(mockResetLoginAttemptCounterUseCase.callAsFunctionKindCalled)
-    XCTAssertFalse(mockLockWalletUseCase.callAsFunctionCalled)
+    #expect(!mockRegisterLoginAttemptUseCase.callAsFunctionKindCalled)
+    #expect(!mockResetLoginAttemptCounterUseCase.callAsFunctionCalled)
+    #expect(!mockResetLoginAttemptCounterUseCase.callAsFunctionKindCalled)
+    #expect(!mockLockWalletUseCase.callAsFunctionCalled)
 
-    XCTAssertEqual(mockIsBiometricInvalidatedUseCase.callAsFunctionCallsCount, 1)
-    XCTAssertEqual(mockGetBiometricStateUseCase.callAsFunctionCallsCount, 1)
+    #expect(mockIsBiometricInvalidatedUseCase.callAsFunctionCallsCount == 1)
+    #expect(mockGetBiometricStateUseCase.callAsFunctionCallsCount == 1)
   }
 
-  func testInitLockWithExceededAttempts() {
+  @Test
+  func initLockWithExceededAttempts() {
     let attemptLimit = 2
     mockGetLoginAttemptCounterUseCase.callAsFunctionKindReturnValue = attemptLimit
     mockGetLockedWalletTimeLeftUseCase.callAsFunctionReturnValue = 10
-    viewModel = LoginViewModel(router: mockRouter)
-    XCTAssertTrue(viewModel.pinCode.isEmpty)
-    XCTAssertEqual(viewModel.pinCodeState, PinCodeState.normal)
-    XCTAssertEqual(viewModel.attempts, attemptLimit)
-    XCTAssertFalse(viewModel.isBiometricAuthenticationAvailable)
-    XCTAssertFalse(viewModel.isBiometricTriggered)
-    XCTAssertTrue(viewModel.isLocked)
-    XCTAssertNotNil(viewModel.countdown)
-    XCTAssertNotNil(viewModel.timeLeft)
+    viewModel = LoginViewModel(mode: .login(mockRouter))
 
-    XCTAssertEqual(viewModel.state, .locked)
+    #expect(viewModel.pinCode.isEmpty)
+    #expect(viewModel.pinCodeErrorCode == nil)
+    #expect(viewModel.attempts == attemptLimit)
+    #expect(!viewModel.isBiometricAuthenticationAvailable)
+    #expect(!viewModel.isBiometricTriggered)
+    #expect(viewModel.isLocked)
+    #expect(viewModel.countdown != nil)
+    #expect(viewModel.timeLeft != nil)
 
-    XCTAssertTrue(mockGetLoginAttemptCounterUseCase.callAsFunctionKindCalled)
-    XCTAssertEqual(mockGetLoginAttemptCounterUseCase.callAsFunctionKindCallsCount, 2)
-    XCTAssertEqual(mockGetLoginAttemptCounterUseCase.callAsFunctionKindReceivedInvocations, [.appPin, .biometric])
-    XCTAssertFalse(mockRegisterLoginAttemptCounterUseCase.callAsFunctionKindCalled)
-    XCTAssertFalse(mockResetLoginAttemptCounterUseCase.callAsFunctionCalled)
-    XCTAssertFalse(mockResetLoginAttemptCounterUseCase.callAsFunctionKindCalled)
-    XCTAssertFalse(mockLockWalletUseCase.callAsFunctionCalled)
-    XCTAssertFalse(mockFetchVersionEnforcementUseCase.callAsFunctionCalled)
+    #expect(viewModel.state == .locked)
+
+    #expect(mockGetLoginAttemptCounterUseCase.callAsFunctionKindCalled)
+    #expect(mockGetLoginAttemptCounterUseCase.callAsFunctionKindCallsCount == 2)
+    #expect(mockGetLoginAttemptCounterUseCase.callAsFunctionKindReceivedInvocations == [.appPin, .biometric])
+    #expect(!mockRegisterLoginAttemptUseCase.callAsFunctionKindCalled)
+    #expect(!mockResetLoginAttemptCounterUseCase.callAsFunctionCalled)
+    #expect(!mockResetLoginAttemptCounterUseCase.callAsFunctionKindCalled)
+    #expect(!mockLockWalletUseCase.callAsFunctionCalled)
+    #expect(!mockFetchVersionEnforcementUseCase.callAsFunctionCalled)
   }
 
-  func testInitLockWithExceededAttemptsButLockTimeIsDone() {
+  @Test
+  func initLockWithExceededAttemptsButLockTimeIsDone() {
     let attemptLimit = 2
     mockGetLoginAttemptCounterUseCase.callAsFunctionKindReturnValue = attemptLimit
     mockGetLockedWalletTimeLeftUseCase.callAsFunctionReturnValue = -10
 
-    Container.shared.attemptsLimit.register { @MainActor in attemptLimit }
-    viewModel = LoginViewModel(router: mockRouter)
-    XCTAssertTrue(viewModel.pinCode.isEmpty)
-    XCTAssertEqual(viewModel.pinCodeState, PinCodeState.normal)
-    XCTAssertEqual(viewModel.attempts, 0)
-    XCTAssertFalse(viewModel.isBiometricAuthenticationAvailable)
-    XCTAssertFalse(viewModel.isBiometricTriggered)
-    XCTAssertFalse(viewModel.isLocked)
-    XCTAssertNil(viewModel.countdown)
-    XCTAssertNil(viewModel.timeLeft)
+    Container.shared.attemptsLimit.register { attemptLimit }
+    viewModel = LoginViewModel(mode: .login(mockRouter))
 
-    XCTAssertEqual(viewModel.state, .loginPassword)
+    #expect(viewModel.pinCode.isEmpty)
+    #expect(viewModel.pinCodeErrorCode == nil)
+    #expect(viewModel.attempts == 0)
+    #expect(!viewModel.isBiometricAuthenticationAvailable)
+    #expect(!viewModel.isBiometricTriggered)
+    #expect(!viewModel.isLocked)
+    #expect(viewModel.countdown == nil)
+    #expect(viewModel.timeLeft == nil)
 
-    XCTAssertTrue(mockGetLoginAttemptCounterUseCase.callAsFunctionKindCalled)
+    #expect(viewModel.state == .loginPassword)
+
+    #expect(mockGetLoginAttemptCounterUseCase.callAsFunctionKindCalled)
     // 2 call in the configure
-    XCTAssertEqual(mockGetLoginAttemptCounterUseCase.callAsFunctionKindCallsCount, 2)
+    #expect(mockGetLoginAttemptCounterUseCase.callAsFunctionKindCallsCount == 2)
 
-    XCTAssertFalse(mockRegisterLoginAttemptCounterUseCase.callAsFunctionKindCalled)
-    XCTAssertTrue(mockResetLoginAttemptCounterUseCase.callAsFunctionCalled)
-    XCTAssertFalse(mockLockWalletUseCase.callAsFunctionCalled)
-    XCTAssertFalse(mockFetchVersionEnforcementUseCase.callAsFunctionCalled)
+    #expect(!mockRegisterLoginAttemptUseCase.callAsFunctionKindCalled)
+    #expect(mockResetLoginAttemptCounterUseCase.callAsFunctionCalled)
+    #expect(!mockLockWalletUseCase.callAsFunctionCalled)
+    #expect(!mockFetchVersionEnforcementUseCase.callAsFunctionCalled)
   }
 
-  func testRestartTimerAfterRebootWithTooManyAttempts() {
+  @Test
+  func init_getLoginAttemptsThrows_logsErrors() {
+    mockGetLoginAttemptCounterUseCase.callAsFunctionKindThrowableError = TestingError.error
+
+    viewModel = LoginViewModel(mode: .login(mockRouter))
+
+    #expect(viewModel.attempts == 0)
+    #expect(viewModel.biometricAttempts == 0)
+
+    #expect(mockAnalytics.logErrorEventCallsCount == 2)
+
+    assertAnalyticsEvent {
+      if case .couldNotGetLoginAttemptCounter = $0 { true } else { false }
+    }
+    assertAnalyticsEvent(index: 1) {
+      if case .couldNotGetLoginAttemptCounter = $0 { true } else { false }
+    }
+  }
+
+  @Test
+  func restartTimerAfterRebootWithTooManyAttempts() {
     let attemptLimit = 2
     let lockDelay: TimeInterval = 10
     mockGetLoginAttemptCounterUseCase.callAsFunctionKindReturnValue = attemptLimit
@@ -193,29 +236,31 @@ final class LoginViewModelTests: XCTestCase {
       // 100000 simulates a reboot value. So the first call on getLockedWallet (in configure will return 100000 aka a reboot)
     }
 
-    Container.shared.attemptsLimit.register { @MainActor in attemptLimit }
-    viewModel = LoginViewModel(router: mockRouter)
-    XCTAssertTrue(viewModel.pinCode.isEmpty)
-    XCTAssertEqual(viewModel.pinCodeState, PinCodeState.normal)
-    XCTAssertEqual(viewModel.attempts, attemptLimit)
-    XCTAssertFalse(viewModel.isBiometricAuthenticationAvailable)
-    XCTAssertFalse(viewModel.isBiometricTriggered)
-    XCTAssertTrue(viewModel.isLocked)
-    XCTAssertNotNil(viewModel.countdown)
-    XCTAssertEqual(viewModel.countdown, lockDelay)
+    Container.shared.attemptsLimit.register { attemptLimit }
+    viewModel = LoginViewModel(mode: .login(mockRouter))
 
-    XCTAssertEqual(viewModel.state, .locked)
+    #expect(viewModel.pinCode.isEmpty)
+    #expect(viewModel.pinCodeErrorCode == nil)
+    #expect(viewModel.attempts == attemptLimit)
+    #expect(!viewModel.isBiometricAuthenticationAvailable)
+    #expect(!viewModel.isBiometricTriggered)
+    #expect(viewModel.isLocked)
+    #expect(viewModel.countdown != nil)
+    #expect(viewModel.countdown == lockDelay)
 
-    XCTAssertTrue(mockGetLoginAttemptCounterUseCase.callAsFunctionKindCalled)
+    #expect(viewModel.state == .locked)
+
+    #expect(mockGetLoginAttemptCounterUseCase.callAsFunctionKindCalled)
     // 2 call in the configure
-    XCTAssertEqual(mockGetLoginAttemptCounterUseCase.callAsFunctionKindCallsCount, 2)
+    #expect(mockGetLoginAttemptCounterUseCase.callAsFunctionKindCallsCount == 2)
 
-    XCTAssertFalse(mockRegisterLoginAttemptCounterUseCase.callAsFunctionKindCalled)
-    XCTAssertFalse(mockResetLoginAttemptCounterUseCase.callAsFunctionCalled)
-    XCTAssertTrue(mockLockWalletUseCase.callAsFunctionCalled)
+    #expect(!mockRegisterLoginAttemptUseCase.callAsFunctionKindCalled)
+    #expect(!mockResetLoginAttemptCounterUseCase.callAsFunctionCalled)
+    #expect(mockLockWalletUseCase.callAsFunctionCalled)
   }
 
-  func testRestartTimerAfterReboot() {
+  @Test
+  func restartTimerAfterReboot() {
     let attemptLimit = 2
     let lockDelay: TimeInterval = 10
     mockGetLoginAttemptCounterUseCase.callAsFunctionKindReturnValue = attemptLimit
@@ -224,264 +269,430 @@ final class LoginViewModelTests: XCTestCase {
       // 100000 simulates a reboot value. So the first call on getLockedWallet (in configure will return 100000 aka a reboot)
     }
 
-    Container.shared.attemptsLimit.register { @MainActor in attemptLimit }
-    Container.shared.lockDelay.register { @MainActor in lockDelay }
+    Container.shared.attemptsLimit.register { attemptLimit }
+    Container.shared.lockDelay.register { lockDelay }
+    viewModel = LoginViewModel(mode: .login(mockRouter))
 
-    viewModel = LoginViewModel(router: mockRouter)
-    XCTAssertTrue(viewModel.pinCode.isEmpty)
-    XCTAssertEqual(viewModel.pinCodeState, PinCodeState.normal)
-    XCTAssertEqual(viewModel.attempts, attemptLimit)
-    XCTAssertFalse(viewModel.isBiometricAuthenticationAvailable)
-    XCTAssertFalse(viewModel.isBiometricTriggered)
-    XCTAssertTrue(viewModel.isLocked)
-    XCTAssertNotNil(viewModel.countdown)
-    XCTAssertEqual(viewModel.countdown, lockDelay)
+    #expect(viewModel.pinCode.isEmpty)
+    #expect(viewModel.pinCodeErrorCode == nil)
+    #expect(viewModel.attempts == attemptLimit)
+    #expect(!viewModel.isBiometricAuthenticationAvailable)
+    #expect(!viewModel.isBiometricTriggered)
+    #expect(viewModel.isLocked)
+    #expect(viewModel.countdown != nil)
+    #expect(viewModel.countdown == lockDelay)
 
-    XCTAssertEqual(viewModel.state, .locked)
+    #expect(viewModel.state == .locked)
 
-    XCTAssertTrue(mockGetLoginAttemptCounterUseCase.callAsFunctionKindCalled)
+    #expect(mockGetLoginAttemptCounterUseCase.callAsFunctionKindCalled)
     // 2 call in the configure
-    XCTAssertEqual(mockGetLoginAttemptCounterUseCase.callAsFunctionKindCallsCount, 2)
+    #expect(mockGetLoginAttemptCounterUseCase.callAsFunctionKindCallsCount == 2)
 
-    XCTAssertFalse(mockRegisterLoginAttemptCounterUseCase.callAsFunctionKindCalled)
-    XCTAssertFalse(mockResetLoginAttemptCounterUseCase.callAsFunctionCalled)
-    XCTAssertTrue(mockLockWalletUseCase.callAsFunctionCalled)
+    #expect(!mockRegisterLoginAttemptUseCase.callAsFunctionKindCalled)
+    #expect(!mockResetLoginAttemptCounterUseCase.callAsFunctionCalled)
+    #expect(mockLockWalletUseCase.callAsFunctionCalled)
   }
 
-  func testPinCodeHappyPath() async {
-    Container.shared.loadingDelay.register { 0 }
-    viewModel = LoginViewModel(router: mockRouter)
+  @Test
+  func pinCodeHappyPath() async {
+    viewModel = LoginViewModel(mode: .login(mockRouter))
     viewModel.pinCode = inputPinCode
 
-    XCTAssertFalse(viewModel.pinCode.isEmpty)
-    XCTAssertEqual(viewModel.attempts, 0)
-    XCTAssertFalse(mockRouter.closeCalled)
+    #expect(!viewModel.pinCode.isEmpty)
+    #expect(viewModel.attempts == 0)
+    #expect(!mockRouter.closeCalled)
 
     viewModel.pinCodeAuthentication()
 
+    #expect(viewModel.state == .authenticated)
+
     try? await Task.sleep(nanoseconds: 100_000_000)
 
-    XCTAssertTrue(viewModel.pinCode.isEmpty)
+    #expect(viewModel.pinCode.isEmpty)
 
-    XCTAssertFalse(viewModel.isBiometricAuthenticationAvailable)
-    XCTAssertFalse(mockIsBiometricInvalidatedUseCase.callAsFunctionCalled)
-    XCTAssertTrue(mockLoginPinCodeUseCase.callAsFunctionFromCalled)
-    XCTAssertEqual(mockLoginPinCodeUseCase.callAsFunctionFromCallsCount, 1)
-    XCTAssertFalse(mockLoginBiometricUseCase.callAsFunctionCalled)
-    XCTAssertEqual(1, mockGetBiometricStateUseCase.callAsFunctionCallsCount)
-    XCTAssertFalse(mockRegisterLoginAttemptCounterUseCase.callAsFunctionKindCalled)
-    XCTAssertTrue(mockFetchVersionEnforcementUseCase.callAsFunctionCalled)
+    #expect(!viewModel.isBiometricAuthenticationAvailable)
+    #expect(!mockIsBiometricInvalidatedUseCase.callAsFunctionCalled)
+    #expect(mockLoginPinCodeUseCase.callAsFunctionFromCalled)
+    #expect(mockLoginPinCodeUseCase.callAsFunctionFromCallsCount == 1)
+    #expect(!mockLoginBiometricUseCase.callAsFunctionCalled)
+    #expect(mockGetBiometricStateUseCase.callAsFunctionCallsCount == 1)
+    #expect(!mockRegisterLoginAttemptUseCase.callAsFunctionKindCalled)
+    #expect(mockFetchVersionEnforcementUseCase.callAsFunctionCalled)
+    #expect(mockWarmDatabaseUseCase.callAsFunctionCallsCount == 1)
   }
 
-  func testPinCodeAttemptFailure() async {
-    mockRegisterLoginAttemptCounterUseCase.callAsFunctionKindReturnValue = 1
+  @Test
+  func successfulLogin_resetAttemptsThrows_logsError() {
+    mockResetLoginAttemptCounterUseCase.callAsFunctionThrowableError = TestingError.error
+    viewModel = LoginViewModel(mode: .login(mockRouter))
+
+    viewModel.pinCode = inputPinCode
+    viewModel.pinCodeAuthentication()
+
+    assertAnalyticsEvent {
+      if case .couldNotResetLoginAttemptCounter = $0 { true } else { false }
+    }
+  }
+
+  @Test
+  func successfulLogin_unlockThrows_logsError() {
+    mockUnlockWalletUseCase.callAsFunctionThrowableError = TestingError.error
+    viewModel = LoginViewModel(mode: .login(mockRouter))
+
+    viewModel.pinCode = inputPinCode
+    viewModel.pinCodeAuthentication()
+
+    assertAnalyticsEvent {
+      if case .couldNotUnlockWallet = $0 { true } else { false }
+    }
+  }
+
+  @Test
+  func pinCodeAttemptFailure() async {
+    mockRegisterLoginAttemptUseCase.callAsFunctionKindReturnValue = 1
     Container.shared.lockDelay.register { 0 }
-    let viewModel = LoginViewModel(router: mockRouter)
+    let viewModel = LoginViewModel(mode: .login(mockRouter))
+
     await attemptWithFailure(viewModel: viewModel)
+
+    #expect(!mockWarmDatabaseUseCase.callAsFunctionCalled)
   }
 
-  func testPinCodeAttemptFailure_thenSuccess() async {
-    mockRegisterLoginAttemptCounterUseCase.callAsFunctionKindReturnValue = 1
+  @Test
+  func pinCodeAttemptFailure_thenSuccess() async {
+    mockRegisterLoginAttemptUseCase.callAsFunctionKindReturnValue = 1
     mockGetLoginAttemptCounterUseCase.callAsFunctionKindReturnValue = 1
-    Container.shared.loadingDelay.register { 0 }
-    let viewModel = LoginViewModel(router: mockRouter)
+    let viewModel = LoginViewModel(mode: .login(mockRouter))
+
     await attemptWithFailure(viewModel: viewModel)
 
-    XCTAssertTrue(viewModel.pinCode.isEmpty)
-    XCTAssertEqual(viewModel.attempts, 1)
+    #expect(viewModel.pinCode.isEmpty)
+    #expect(viewModel.attempts == 1)
 
     mockLoginPinCodeUseCase.callAsFunctionFromThrowableError = nil
 
-    viewModel.pinCode = "123456"
+    viewModel.pinCode = inputPinCode
 
     viewModel.pinCodeAuthentication()
 
     try? await Task.sleep(nanoseconds: 100_000_000)
 
-    XCTAssertTrue(viewModel.pinCode.isEmpty)
-    XCTAssertEqual(viewModel.attempts, 0)
-    XCTAssertFalse(mockRouter.closeCalled)
-    XCTAssertTrue(mockRouter.closeWithCompletionCalled)
-    XCTAssertFalse(viewModel.isBiometricAuthenticationAvailable)
+    #expect(viewModel.pinCode.isEmpty)
+    #expect(viewModel.attempts == 0)
+    #expect(!mockRouter.closeCalled)
+    #expect(mockRouter.closeWithCompletionCalled)
+    #expect(!viewModel.isBiometricAuthenticationAvailable)
 
-    XCTAssertFalse(mockIsBiometricInvalidatedUseCase.callAsFunctionCalled)
-    XCTAssertTrue(mockLoginPinCodeUseCase.callAsFunctionFromCalled)
-    XCTAssertEqual(2, mockLoginPinCodeUseCase.callAsFunctionFromCallsCount)
-    XCTAssertFalse(mockLoginBiometricUseCase.callAsFunctionCalled)
-    XCTAssertEqual(1, mockGetBiometricStateUseCase.callAsFunctionCallsCount)
+    #expect(!mockIsBiometricInvalidatedUseCase.callAsFunctionCalled)
+    #expect(mockLoginPinCodeUseCase.callAsFunctionFromCalled)
+    #expect(mockLoginPinCodeUseCase.callAsFunctionFromCallsCount == 2)
+    #expect(!mockLoginBiometricUseCase.callAsFunctionCalled)
+    #expect(mockGetBiometricStateUseCase.callAsFunctionCallsCount == 1)
   }
 
-  func testBiometricAuthHappyPath() async {
+  @Test
+  func pinCodeFailure_registerAttemptThrows_logsError() {
+    mockLoginPinCodeUseCase.callAsFunctionFromThrowableError = TestingError.error
+    mockRegisterLoginAttemptUseCase.callAsFunctionKindThrowableError = TestingError.error
+    viewModel = LoginViewModel(mode: .login(mockRouter))
+    viewModel.pinCode = inputPinCode
+
+    viewModel.pinCodeAuthentication()
+
+    #expect(viewModel.attempts == 1)
+
+    assertAnalyticsEvent(index: 1) {
+      if case .couldNotRegisterLoginAttempt = $0 { true } else { false }
+    }
+  }
+
+  @Test
+  func biometricAuthHappyPath() async {
     mockGetBiometricStateUseCase.callAsFunctionReturnValue = .enabled
     mockIsBiometricInvalidatedUseCase.callAsFunctionReturnValue = false
 
-    Container.shared.loadingDelay.register { 0 }
-    viewModel = LoginViewModel(router: mockRouter)
+    viewModel = LoginViewModel(mode: .login(mockRouter))
     await viewModel.promptBiometricAuthentication()
 
     try? await Task.sleep(nanoseconds: 200_000_000)
 
-    XCTAssertTrue(viewModel.pinCode.isEmpty)
-    XCTAssertEqual(viewModel.attempts, 0)
-    XCTAssertFalse(mockRouter.closeCalled)
-    XCTAssertTrue(viewModel.isBiometricAuthenticationAvailable)
-    XCTAssertFalse(viewModel.isBiometricTriggered)
+    #expect(viewModel.pinCode.isEmpty)
+    #expect(viewModel.attempts == 0)
+    #expect(!mockRouter.closeCalled)
+    #expect(viewModel.isBiometricAuthenticationAvailable)
+    #expect(!viewModel.isBiometricTriggered)
 
-    XCTAssertTrue(mockGetBiometricStateUseCase.callAsFunctionCalled)
-    XCTAssertTrue(mockIsBiometricInvalidatedUseCase.callAsFunctionCalled)
-    XCTAssertFalse(mockLoginPinCodeUseCase.callAsFunctionFromCalled)
-    XCTAssertTrue(mockLoginBiometricUseCase.callAsFunctionCalled)
-    XCTAssertEqual(1, mockLoginBiometricUseCase.callAsFunctionCallsCount) // because of the configure in init
-    XCTAssertTrue(mockFetchVersionEnforcementUseCase.callAsFunctionCalled)
+    #expect(mockGetBiometricStateUseCase.callAsFunctionCalled)
+    #expect(mockIsBiometricInvalidatedUseCase.callAsFunctionCalled)
+    #expect(!mockLoginPinCodeUseCase.callAsFunctionFromCalled)
+    #expect(mockLoginBiometricUseCase.callAsFunctionCalled)
+    #expect(mockLoginBiometricUseCase.callAsFunctionCallsCount == 1) // because of the configure in init
+    #expect(mockFetchVersionEnforcementUseCase.callAsFunctionCalled)
   }
 
-  func testBiometricAttemptFailure_deviceHasBiometric() async {
+  @Test
+  func biometricAttemptFailure_deviceHasBiometric() async {
     mockGetBiometricStateUseCase.callAsFunctionReturnValue = .declined
     mockIsBiometricInvalidatedUseCase.callAsFunctionReturnValue = false
 
-    viewModel = LoginViewModel(router: mockRouter)
+    viewModel = LoginViewModel(mode: .login(mockRouter))
     await viewModel.promptBiometricAuthentication()
 
-    XCTAssertTrue(viewModel.pinCode.isEmpty)
-    XCTAssertEqual(viewModel.attempts, 0)
-    XCTAssertFalse(mockRouter.closeCalled)
-    XCTAssertFalse(viewModel.isBiometricAuthenticationAvailable)
+    #expect(viewModel.pinCode.isEmpty)
+    #expect(viewModel.attempts == 0)
+    #expect(!mockRouter.closeCalled)
+    #expect(!viewModel.isBiometricAuthenticationAvailable)
 
-    XCTAssertFalse(mockIsBiometricInvalidatedUseCase.callAsFunctionCalled)
-    XCTAssertFalse(mockLoginPinCodeUseCase.callAsFunctionFromCalled)
-    XCTAssertFalse(mockLoginBiometricUseCase.callAsFunctionCalled)
+    #expect(!mockIsBiometricInvalidatedUseCase.callAsFunctionCalled)
+    #expect(!mockLoginPinCodeUseCase.callAsFunctionFromCalled)
+    #expect(!mockLoginBiometricUseCase.callAsFunctionCalled)
   }
 
-  func testBiometricAttemptFailure_biometricNotAllowed() async {
+  @Test
+  func biometricAttemptFailure_biometricNotAllowed() async {
     mockGetBiometricStateUseCase.callAsFunctionReturnValue = .disabled
     mockIsBiometricInvalidatedUseCase.callAsFunctionReturnValue = false
 
-    viewModel = LoginViewModel(router: mockRouter)
+    viewModel = LoginViewModel(mode: .login(mockRouter))
     await viewModel.promptBiometricAuthentication()
 
-    XCTAssertTrue(viewModel.pinCode.isEmpty)
-    XCTAssertEqual(viewModel.attempts, 0)
-    XCTAssertFalse(mockRouter.closeCalled)
-    XCTAssertFalse(viewModel.isBiometricAuthenticationAvailable)
+    #expect(viewModel.pinCode.isEmpty)
+    #expect(viewModel.attempts == 0)
+    #expect(!mockRouter.closeCalled)
+    #expect(!viewModel.isBiometricAuthenticationAvailable)
 
-    XCTAssertTrue(mockGetBiometricStateUseCase.callAsFunctionCalled)
-    XCTAssertFalse(mockLoginPinCodeUseCase.callAsFunctionFromCalled)
-    XCTAssertFalse(mockLoginBiometricUseCase.callAsFunctionCalled)
+    #expect(mockGetBiometricStateUseCase.callAsFunctionCalled)
+    #expect(!mockLoginPinCodeUseCase.callAsFunctionFromCalled)
+    #expect(!mockLoginBiometricUseCase.callAsFunctionCalled)
   }
 
-  func testBiometricAttemptFailure() async {
+  @Test
+  func biometricAttemptFailure() async {
     mockGetBiometricStateUseCase.callAsFunctionReturnValue = .enabled
     mockIsBiometricInvalidatedUseCase.callAsFunctionReturnValue = false
     mockLoginBiometricUseCase.callAsFunctionThrowableError = TestingError.error
-    mockRegisterLoginAttemptCounterUseCase.callAsFunctionKindReturnValue = 1
+    mockRegisterLoginAttemptUseCase.callAsFunctionKindReturnValue = 1
 
-    viewModel = LoginViewModel(router: mockRouter)
+    viewModel = LoginViewModel(mode: .login(mockRouter))
     await viewModel.promptBiometricAuthentication()
 
     try? await Task.sleep(nanoseconds: 1_000_000_000)
 
-    XCTAssertTrue(viewModel.pinCode.isEmpty)
-    XCTAssertEqual(viewModel.attempts, 0)
-    XCTAssertEqual(viewModel.biometricAttempts, 1)
-    XCTAssertFalse(mockRouter.closeCalled)
-    XCTAssertTrue(viewModel.isBiometricAuthenticationAvailable)
-    XCTAssertFalse(viewModel.isBiometricTriggered)
+    #expect(viewModel.pinCode.isEmpty)
+    #expect(viewModel.attempts == 0)
+    #expect(viewModel.biometricAttempts == 1)
+    #expect(!mockRouter.closeCalled)
+    #expect(viewModel.isBiometricAuthenticationAvailable)
+    #expect(!viewModel.isBiometricTriggered)
 
-    XCTAssertTrue(mockGetBiometricStateUseCase.callAsFunctionCalled)
-    XCTAssertTrue(mockIsBiometricInvalidatedUseCase.callAsFunctionCalled)
-    XCTAssertTrue(mockLoginBiometricUseCase.callAsFunctionCalled)
-    XCTAssertFalse(mockLoginPinCodeUseCase.callAsFunctionFromCalled)
-    XCTAssertTrue(mockRegisterLoginAttemptCounterUseCase.callAsFunctionKindCalled)
-    XCTAssertEqual(mockRegisterLoginAttemptCounterUseCase.callAsFunctionKindCallsCount, 1)
+    #expect(mockGetBiometricStateUseCase.callAsFunctionCalled)
+    #expect(mockIsBiometricInvalidatedUseCase.callAsFunctionCalled)
+    #expect(mockLoginBiometricUseCase.callAsFunctionCalled)
+    #expect(!mockLoginPinCodeUseCase.callAsFunctionFromCalled)
+    #expect(mockRegisterLoginAttemptUseCase.callAsFunctionKindCalled)
+    #expect(mockRegisterLoginAttemptUseCase.callAsFunctionKindCallsCount == 1)
   }
 
-  func testLockedState() async {
+  @Test
+  func lockedStateAfterMaxAttempts() async {
     let maxAttempts = 3
     let delay: TimeInterval = 5
     await lockedState(maxAttempts: maxAttempts, delay: delay)
 
-    XCTAssertTrue(mockLockWalletUseCase.callAsFunctionCalled)
-    XCTAssertEqual(mockLockWalletUseCase.callAsFunctionCallsCount, 1)
-    XCTAssertTrue(viewModel.isLocked)
-    XCTAssertEqual(viewModel.biometricAttempts, 0)
-    XCTAssertEqual(viewModel.attempts, maxAttempts)
-    XCTAssertEqual(mockRegisterLoginAttemptCounterUseCase.callAsFunctionKindCallsCount, maxAttempts)
+    #expect(mockLockWalletUseCase.callAsFunctionCalled)
+    #expect(mockLockWalletUseCase.callAsFunctionCallsCount == 1)
+    #expect(viewModel.isLocked)
+    #expect(viewModel.biometricAttempts == 0)
+    #expect(viewModel.attempts == maxAttempts)
+    #expect(mockRegisterLoginAttemptUseCase.callAsFunctionKindCallsCount == maxAttempts)
   }
 
-  func testLockedStateMoreAttempts() async {
+  @Test
+  func lockedStateAfterMoreAttempts() async {
     let maxAttempts = 5
     let delay: TimeInterval = 5
     await lockedState(maxAttempts: maxAttempts, delay: delay)
 
-    XCTAssertTrue(viewModel.isLocked)
-    XCTAssertEqual(viewModel.biometricAttempts, 0)
-    XCTAssertEqual(viewModel.attempts, maxAttempts)
+    #expect(viewModel.isLocked)
+    #expect(viewModel.biometricAttempts == 0)
+    #expect(viewModel.attempts == maxAttempts)
 
-    XCTAssertTrue(mockLockWalletUseCase.callAsFunctionCalled)
-    XCTAssertEqual(mockLockWalletUseCase.callAsFunctionCallsCount, 1)
-    XCTAssertTrue(mockGetLockedWalletTimeLeftUseCase.callAsFunctionCalled)
-    XCTAssertEqual(mockGetLockedWalletTimeLeftUseCase.callAsFunctionCallsCount, 2)
-    XCTAssertFalse(mockUnlockWalletUseCase.callAsFunctionCalled)
+    #expect(mockLockWalletUseCase.callAsFunctionCalled)
+    #expect(mockLockWalletUseCase.callAsFunctionCallsCount == 1)
+    #expect(mockGetLockedWalletTimeLeftUseCase.callAsFunctionCalled)
+    #expect(mockGetLockedWalletTimeLeftUseCase.callAsFunctionCallsCount == 2)
+    #expect(!mockUnlockWalletUseCase.callAsFunctionCalled)
   }
 
-  func testBiometricLoginWithVersionEnforcementBlock() async {
+  @Test
+  func willEnterForeground_whenNotLocked_keepsPinCode() async {
+    viewModel = LoginViewModel(mode: .login(mockRouter), state: .loginPassword)
+    viewModel.pinCode = inputPinCode
+    let timeLeftCallsCount = mockGetLockedWalletTimeLeftUseCase.callAsFunctionCallsCount
+
+    NotificationCenter.default.post(name: .willEnterForeground, object: nil)
+    await Task.yield()
+
+    #expect(viewModel.state == .loginPassword)
+    #expect(viewModel.pinCode == inputPinCode)
+    #expect(mockGetLockedWalletTimeLeftUseCase.callAsFunctionCallsCount == timeLeftCallsCount)
+  }
+
+  @Test
+  func lockWalletThrows_logsError() {
+    Container.shared.attemptsLimit.register { 1 }
+
+    mockLoginPinCodeUseCase.callAsFunctionFromThrowableError = TestingError.error
+    mockRegisterLoginAttemptUseCase.callAsFunctionKindReturnValue = 1
+    mockLockWalletUseCase.callAsFunctionThrowableError = TestingError.error
+
+    viewModel = LoginViewModel(mode: .login(mockRouter))
+
+    viewModel.pinCode = inputPinCode
+    viewModel.pinCodeAuthentication()
+
+    #expect(viewModel.state == .locked)
+
+    assertAnalyticsEvent(index: 1) {
+      if case .couldNotLockWallet = $0 { true } else { false }
+    }
+  }
+
+  @Test
+  func biometricLoginWithVersionEnforcementBlock() async {
     mockFetchVersionEnforcementUseCase.callAsFunctionReturnValue = mockVersionEnforcement
 
-    await testBiometricAuthHappyPath()
+    await biometricAuthHappyPath()
 
-    XCTAssertFalse(mockRouter.closeWithCompletionCalled)
-    XCTAssertTrue(mockRouter.didCallversionEnforcement)
-    XCTAssertTrue(mockFetchVersionEnforcementUseCase.callAsFunctionCalled)
-    XCTAssertEqual(mockRouter.versionEnforcement, mockVersionEnforcement)
+    #expect(!mockRouter.closeWithCompletionCalled)
+    #expect(mockRouter.didCallversionEnforcement)
+    #expect(mockFetchVersionEnforcementUseCase.callAsFunctionCalled)
+    #expect(mockRouter.versionEnforcement == mockVersionEnforcement)
   }
 
-  func testBiometricLoginWithoutVersionEnforcementBlock() async {
+  @Test
+  func biometricLoginWithoutVersionEnforcementBlock() async {
     mockFetchVersionEnforcementUseCase.callAsFunctionReturnValue = nil
 
-    await testBiometricAuthHappyPath()
+    await biometricAuthHappyPath()
 
-    XCTAssertTrue(mockRouter.closeWithCompletionCalled)
-    XCTAssertFalse(mockRouter.didCallversionEnforcement)
-    XCTAssertTrue(mockFetchVersionEnforcementUseCase.callAsFunctionCalled)
+    #expect(mockRouter.closeWithCompletionCalled)
+    #expect(!mockRouter.didCallversionEnforcement)
+    #expect(mockFetchVersionEnforcementUseCase.callAsFunctionCalled)
   }
 
-  func testPinLoginWithoutVersionEnforcementBlock() async {
+  @Test
+  func biometricFailure_registerAttemptThrows_logsError() async {
+    mockGetBiometricStateUseCase.callAsFunctionReturnValue = .enabled
+    mockLoginBiometricUseCase.callAsFunctionThrowableError = TestingError.error
+    mockRegisterLoginAttemptUseCase.callAsFunctionKindThrowableError = TestingError.error
+    viewModel = LoginViewModel(mode: .login(mockRouter))
+
+    await viewModel.promptBiometricAuthentication()
+
+    assertAnalyticsEvent(index: 1) {
+      if case .couldNotRegisterLoginAttempt = $0 { true } else { false }
+    }
+  }
+
+  @Test
+  func pinLoginWithoutVersionEnforcementBlock() async {
     mockFetchVersionEnforcementUseCase.callAsFunctionReturnValue = nil
 
-    await testPinCodeHappyPath()
+    await pinCodeHappyPath()
 
-    XCTAssertTrue(mockRouter.closeWithCompletionCalled)
-    XCTAssertFalse(mockRouter.didCallversionEnforcement)
-    XCTAssertTrue(mockFetchVersionEnforcementUseCase.callAsFunctionCalled)
+    #expect(mockRouter.closeWithCompletionCalled)
+    #expect(!mockRouter.didCallversionEnforcement)
+    #expect(mockFetchVersionEnforcementUseCase.callAsFunctionCalled)
   }
 
-  func testPinLoginWithVersionEnforcementBlock() async {
+  @Test
+  func pinLoginWithVersionEnforcementBlock() async {
     mockFetchVersionEnforcementUseCase.callAsFunctionReturnValue = mockVersionEnforcement
 
-    await testPinCodeHappyPath()
+    await pinCodeHappyPath()
 
-    XCTAssertFalse(mockRouter.closeWithCompletionCalled)
-    XCTAssertTrue(mockRouter.didCallversionEnforcement)
-    XCTAssertTrue(mockFetchVersionEnforcementUseCase.callAsFunctionCalled)
-    XCTAssertEqual(mockRouter.versionEnforcement, mockVersionEnforcement)
+    #expect(!mockRouter.closeWithCompletionCalled)
+    #expect(mockRouter.didCallversionEnforcement)
+    #expect(mockFetchVersionEnforcementUseCase.callAsFunctionCalled)
+    #expect(mockRouter.versionEnforcement == mockVersionEnforcement)
   }
 
-  func testVersionEnforcementGenericErrorSilentFail() async {
+  @Test
+  func versionEnforcementThrows_logsError() async {
     mockFetchVersionEnforcementUseCase.callAsFunctionThrowableError = TestingError.error
 
-    await testPinCodeHappyPath()
+    await pinCodeHappyPath()
 
-    XCTAssertTrue(mockRouter.closeWithCompletionCalled)
-    XCTAssertFalse(mockRouter.didCallversionEnforcement)
-    XCTAssertTrue(mockFetchVersionEnforcementUseCase.callAsFunctionCalled)
+    #expect(mockRouter.closeWithCompletionCalled)
+
+    assertAnalyticsEvent {
+      if case .couldNotFetchVersionEnforcement = $0 { true } else { false }
+    }
   }
 
-  func testDidDismissVersionEnforcement() {
-    viewModel = LoginViewModel(router: mockRouter)
+  @Test
+  func didDismissVersionEnforcement() {
+    viewModel = LoginViewModel(mode: .login(mockRouter))
 
     viewModel.didDismissVersionEnforcement()
 
-    XCTAssertTrue(mockRouter.closeWithCompletionCalled == true)
+    #expect(mockRouter.closeWithCompletionCalled)
+  }
+
+  @Test
+  func confirmation_biometrics_success() async {
+    mockGetBiometricStateUseCase.callAsFunctionReturnValue = .enabled
+    viewModel = LoginViewModel(mode: .confirmation)
+
+    await viewModel.authenticate()
+
+    #expect(viewModel.state == .authenticated)
+    #expect(mockRequestBiometricAuthUseCase.callAsFunctionReasonContextCallsCount == 1)
+  }
+
+  @Test
+  func confirmation_biometricsError_requiresPassword() async {
+    mockGetBiometricStateUseCase.callAsFunctionReturnValue = .enabled
+    mockRequestBiometricAuthUseCase.callAsFunctionReasonContextThrowableError = TestingError.error
+    mockRegisterLoginAttemptUseCase.callAsFunctionKindReturnValue = 1
+    viewModel = LoginViewModel(mode: .confirmation)
+
+    await viewModel.authenticate()
+
+    #expect(viewModel.state == .loginPassword)
+    #expect(mockRegisterLoginAttemptUseCase.callAsFunctionKindReceivedKind == .biometric)
+  }
+
+  @Test
+  func confirmation_withoutBiometrics_validatesPassword() async {
+    mockGetUniquePassphraseUseCase.callAsFunctionFromReturnValue = Data([1, 2, 3])
+    viewModel = LoginViewModel(mode: .confirmation)
+
+    await viewModel.authenticate()
+
+    #expect(viewModel.state == .loginPassword)
+    #expect(!mockRequestBiometricAuthUseCase.callAsFunctionReasonContextCalled)
+
+    viewModel.pinCode = inputPinCode
+    viewModel.pinCodeAuthentication()
+
+    #expect(viewModel.state == .authenticated)
+    #expect(mockGetUniquePassphraseUseCase.callAsFunctionFromReceivedPinCode == inputPinCode)
+  }
+
+  @Test
+  func confirmation_invalidPassword_countsAttempts() {
+    mockGetUniquePassphraseUseCase.callAsFunctionFromThrowableError = TestingError.error
+    mockRegisterLoginAttemptUseCase.callAsFunctionKindReturnValue = 1
+    viewModel = LoginViewModel(mode: .confirmation)
+    viewModel.pinCode = inputPinCode
+
+    viewModel.pinCodeAuthentication()
+
+    #expect(viewModel.state == .loginPassword)
+    #expect(viewModel.pinCodeErrorCode != nil)
+    #expect(viewModel.attempts == 1)
   }
 
   // MARK: Private
@@ -490,16 +701,20 @@ final class LoginViewModelTests: XCTestCase {
   private var mockGetBiometricStateUseCase: GetBiometricStateUseCaseProtocolSpy!
   private var mockLoginPinCodeUseCase: LoginPinCodeUseCaseProtocolSpy!
   private var mockLoginBiometricUseCase: LoginBiometricUseCaseProtocolSpy!
+  private var mockGetUniquePassphraseUseCase: GetUniquePassphraseUseCaseProtocolSpy!
+  private var mockRequestBiometricAuthUseCase: RequestBiometricAuthUseCaseProtocolSpy!
   private var mockIsBiometricInvalidatedUseCase: IsBiometricInvalidatedUseCaseProtocolSpy!
   private var mockGetBiometricTypeUseCase: GetBiometricTypeUseCaseProtocolSpy!
   private var mockLockWalletUseCase: LockWalletUseCaseProtocolSpy!
   private var mockUnlockWalletUseCase: UnlockWalletUseCaseProtocolSpy!
   private var mockGetLockedWalletTimeLeftUseCase: GetLockedWalletTimeLeftUseCaseProtocolSpy!
   private var mockGetLoginAttemptCounterUseCase: GetLoginAttemptCounterUseCaseProtocolSpy!
-  private var mockRegisterLoginAttemptCounterUseCase: RegisterLoginAttemptCounterUseCaseProtocolSpy!
+  private var mockRegisterLoginAttemptUseCase: RegisterLoginAttemptUseCaseProtocolSpy!
   private var mockResetLoginAttemptCounterUseCase: ResetLoginAttemptCounterUseCaseProtocolSpy!
   private var mockFetchVersionEnforcementUseCase: FetchVersionEnforcementUseCaseProtocolSpy!
   private var mockUseCases: LoginUseCasesProtocolSpy!
+  private var mockWarmDatabaseUseCase: WarmDatabaseUseCaseProtocolSpy!
+  private var mockAnalytics: AnalyticsProtocolSpy!
   private var mockRouter: LoginRouterMock!
   private var viewModel: LoginViewModel!
   // swiftlint:enable implicitly_unwrapped_optional
@@ -507,13 +722,13 @@ final class LoginViewModelTests: XCTestCase {
 
   private func lockedState(maxAttempts: Int, delay: TimeInterval) async {
     mockGetLockedWalletTimeLeftUseCase.callAsFunctionReturnValue = nil
-    Container.shared.attemptsLimit.register { @MainActor in maxAttempts }
-    viewModel = LoginViewModel(router: mockRouter)
-    XCTAssertFalse(mockLockWalletUseCase.callAsFunctionCalled)
-    XCTAssertFalse(mockUnlockWalletUseCase.callAsFunctionCalled)
+    Container.shared.attemptsLimit.register { maxAttempts }
+    viewModel = LoginViewModel(mode: .login(mockRouter))
+    #expect(!mockLockWalletUseCase.callAsFunctionCalled)
+    #expect(!mockUnlockWalletUseCase.callAsFunctionCalled)
 
     for i in 1...maxAttempts {
-      mockRegisterLoginAttemptCounterUseCase.callAsFunctionKindReturnValue = i
+      mockRegisterLoginAttemptUseCase.callAsFunctionKindReturnValue = i
       if i == maxAttempts {
         let timeInterval = delay
         mockGetLockedWalletTimeLeftUseCase.callAsFunctionReturnValue = timeInterval
@@ -524,19 +739,19 @@ final class LoginViewModelTests: XCTestCase {
         }
       }
       await attemptWithFailure(viewModel: viewModel)
-      XCTAssertEqual(viewModel.attempts, i)
+      #expect(viewModel.attempts == i)
     }
   }
 
   private func biometricLockedState(maxAttempts: Int, delay: TimeInterval) async {
     mockGetLockedWalletTimeLeftUseCase.callAsFunctionReturnValue = nil
-    Container.shared.attemptsLimit.register { @MainActor in maxAttempts }
-    viewModel = LoginViewModel(router: mockRouter)
-    XCTAssertFalse(mockLockWalletUseCase.callAsFunctionCalled)
-    XCTAssertFalse(mockUnlockWalletUseCase.callAsFunctionCalled)
+    Container.shared.attemptsLimit.register { maxAttempts }
+    viewModel = LoginViewModel(mode: .login(mockRouter))
+    #expect(!mockLockWalletUseCase.callAsFunctionCalled)
+    #expect(!mockUnlockWalletUseCase.callAsFunctionCalled)
 
     for i in 1...maxAttempts {
-      mockRegisterLoginAttemptCounterUseCase.callAsFunctionKindReturnValue = i
+      mockRegisterLoginAttemptUseCase.callAsFunctionKindReturnValue = i
       if i == maxAttempts {
         let timeInterval = delay
         mockGetLockedWalletTimeLeftUseCase.callAsFunctionReturnValue = timeInterval
@@ -547,7 +762,7 @@ final class LoginViewModelTests: XCTestCase {
         }
       }
       await biometricAttemptFailure(viewModel: viewModel)
-      XCTAssertEqual(viewModel.biometricAttempts, i)
+      #expect(viewModel.biometricAttempts == i)
     }
   }
 
@@ -556,12 +771,12 @@ final class LoginViewModelTests: XCTestCase {
 
     await viewModel.promptBiometricAuthentication()
 
-    XCTAssertTrue(viewModel.isBiometricAuthenticationAvailable)
+    #expect(viewModel.isBiometricAuthenticationAvailable)
 
-    XCTAssertTrue(mockGetBiometricStateUseCase.callAsFunctionCalled)
-    XCTAssertTrue(mockIsBiometricInvalidatedUseCase.callAsFunctionCalled)
-    XCTAssertFalse(mockLoginPinCodeUseCase.callAsFunctionFromCalled)
-    XCTAssertTrue(mockLoginBiometricUseCase.callAsFunctionCalled)
+    #expect(mockGetBiometricStateUseCase.callAsFunctionCalled)
+    #expect(mockIsBiometricInvalidatedUseCase.callAsFunctionCalled)
+    #expect(!mockLoginPinCodeUseCase.callAsFunctionFromCalled)
+    #expect(mockLoginBiometricUseCase.callAsFunctionCalled)
   }
 
   private func attemptWithFailure(viewModel: LoginViewModel) async {
@@ -573,15 +788,27 @@ final class LoginViewModelTests: XCTestCase {
 
     try? await Task.sleep(nanoseconds: 100_000_000)
 
-    XCTAssertTrue(viewModel.pinCode.isEmpty)
-    XCTAssertFalse(mockRouter.closeCalled)
-    XCTAssertFalse(viewModel.isBiometricAuthenticationAvailable)
+    #expect(viewModel.pinCode.isEmpty)
+    #expect(!mockRouter.closeCalled)
+    #expect(!viewModel.isBiometricAuthenticationAvailable)
 
-    XCTAssertTrue(mockGetBiometricStateUseCase.callAsFunctionCalled)
-    XCTAssertFalse(mockIsBiometricInvalidatedUseCase.callAsFunctionCalled)
-    XCTAssertTrue(mockLoginPinCodeUseCase.callAsFunctionFromCalled)
-    XCTAssertFalse(mockLoginBiometricUseCase.callAsFunctionCalled)
-    XCTAssertEqual(1, mockGetBiometricStateUseCase.callAsFunctionCallsCount)
-    XCTAssertFalse(mockFetchVersionEnforcementUseCase.callAsFunctionCalled)
+    #expect(mockGetBiometricStateUseCase.callAsFunctionCalled)
+    #expect(!mockIsBiometricInvalidatedUseCase.callAsFunctionCalled)
+    #expect(mockLoginPinCodeUseCase.callAsFunctionFromCalled)
+    #expect(!mockLoginBiometricUseCase.callAsFunctionCalled)
+    #expect(mockGetBiometricStateUseCase.callAsFunctionCallsCount == 1)
+    #expect(!mockFetchVersionEnforcementUseCase.callAsFunctionCalled)
+  }
+
+  private func assertAnalyticsEvent(index: Int = 0, matches predicate: (LoginViewModel.AnalyticsErrorEvent) -> Bool) {
+    guard
+      let event = mockAnalytics.logErrorEventReceivedInvocations[index] as? LoginViewModel.AnalyticsErrorEvent
+    else {
+      Issue.record("No analytics event")
+      return
+    }
+
+    #expect(predicate(event))
+    #expect(event.error() as? TestingError == .error)
   }
 }

@@ -3,7 +3,7 @@ import Foundation
 
 extension EIDRequestContext {
   struct Mock {
-    nonisolated(unsafe) static let documentRecordingSample = EIDRequestContext(
+    static let documentRecordingSample = EIDRequestContext(
       caseId: "caseId",
       autoVerificationResponse: AutoVerificationResponse(
         jwt: "jwt",
@@ -11,7 +11,7 @@ extension EIDRequestContext {
         isScanDocumentRequired: false,
         isDocumentVideoRecordingRequired: true))
 
-    nonisolated(unsafe) static let scanDocumentSample = EIDRequestContext(
+    static let scanDocumentSample = EIDRequestContext(
       caseId: "caseId",
       autoVerificationResponse: AutoVerificationResponse(
         jwt: "jwt",
@@ -19,7 +19,7 @@ extension EIDRequestContext {
         isScanDocumentRequired: true,
         isDocumentVideoRecordingRequired: false))
 
-    nonisolated(unsafe) static let nfcSample = EIDRequestContext(
+    static let nfcSample = EIDRequestContext(
       caseId: "caseId",
       autoVerificationResponse: AutoVerificationResponse(
         jwt: "jwt",
@@ -27,7 +27,7 @@ extension EIDRequestContext {
         isScanDocumentRequired: false,
         isDocumentVideoRecordingRequired: false))
 
-    nonisolated(unsafe) static let sample = EIDRequestContext(
+    static let sample = EIDRequestContext(
       caseId: "caseId",
       autoVerificationResponse: AutoVerificationResponse(
         jwt: "jwt",

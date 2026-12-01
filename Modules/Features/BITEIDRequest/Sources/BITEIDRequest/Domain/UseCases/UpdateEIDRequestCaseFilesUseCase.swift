@@ -1,9 +1,9 @@
 import BITAVWrapper
-import Factory
+import FactoryKit
 import Spyable
 
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol UpdateEIDRequestCaseFilesUseCaseProtocol: Sendable {
   func callAsFunction(for caseId: String, scanDocumentOutput: ScanDocumentOutput) async throws
 }

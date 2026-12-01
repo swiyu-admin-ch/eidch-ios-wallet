@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITAnalytics
 @testable import BITAppAttestation
@@ -21,7 +21,6 @@ final class HolderBindingsGeneratorTests: XCTestCase {
     try await super.setUp()
 
     userSession.context = mockContext
-    analytics.register(analyticsProvider)
     registerMocks()
     success()
 
@@ -38,7 +37,7 @@ final class HolderBindingsGeneratorTests: XCTestCase {
 
     XCTAssertFalse(credentialKeyRepository.createAlgorithmIsHardwareBoundCalled)
     XCTAssert(bindings.isEmpty)
-    XCTAssertEqual(analyticsProvider.logCounter, 0)
+    XCTAssertEqual(analytics.logErrorEventCallsCount, 0)
   }
 
   func testGenerate_metadataWithProofTypesNoKeyAttestationRequired_returnsValidContext() async throws {
@@ -49,7 +48,7 @@ final class HolderBindingsGeneratorTests: XCTestCase {
     let bindings = try await generator(batchSize: nil, proofTypes: [.Mock.jwtSoftware256])
     XCTAssertEqual(credentialKeyRepository.createAlgorithmIsHardwareBoundCallsCount, 1)
     XCTAssertEqual(credentialKeyRepository.createAlgorithmIsHardwareBoundReceivedArguments?.isHardwareBound, false)
-    XCTAssertEqual(analyticsProvider.logCounter, 0)
+    XCTAssertEqual(analytics.logErrorEventCallsCount, 0)
 
     XCTAssertEqual(bindings.count, 1)
     XCTAssertEqual(bindings.first?.keyPair, softwareBoundKeyPair)
@@ -77,7 +76,7 @@ final class HolderBindingsGeneratorTests: XCTestCase {
     XCTAssertEqual(credentialKeyRepository.createAlgorithmIsHardwareBoundReceivedArguments?.isHardwareBound, true)
     XCTAssertEqual(bindings.first?.keyPair, mockKeyPair)
     XCTAssertEqual(bindings.first?.keyAttestationJWS, mockKeyAttestation.rawJWS)
-    XCTAssertEqual(analyticsProvider.logCounter, 0)
+    XCTAssertEqual(analytics.logErrorEventCallsCount, 0)
   }
 
   func testGenerate_withKeyAttestationRequired_withDisabledClientAttestationRepository_throwsServiceDeactivated() async throws {
@@ -139,7 +138,7 @@ final class HolderBindingsGeneratorTests: XCTestCase {
     }
   }
 
-  func testGenerate_credentialKeyPairGeneratorThrowsError_throwsErrorAndLoggs() async {
+  func testGenerate_credentialKeyPairGeneratorThrowsError_throwsError() async {
     credentialKeyRepository.createAlgorithmIsHardwareBoundThrowableError = TestingError.error
 
     generator = HolderBindingsGenerator()
@@ -149,7 +148,6 @@ final class HolderBindingsGeneratorTests: XCTestCase {
       XCTFail("Expected an error")
     } catch {
       XCTAssertEqual(error as? TestingError, .error)
-      XCTAssertEqual(analyticsProvider.logCounter, 1)
     }
   }
 
@@ -321,8 +319,7 @@ final class HolderBindingsGeneratorTests: XCTestCase {
   private let credentialKeyRepository = CredentialKeyRepositoryProtocolSpy()
   private let userSession = SessionSpy()
 
-  private let analytics = AnalyticsSpy()
-  private let analyticsProvider = MockProvider()
+  private let analytics = AnalyticsProtocolSpy()
 
   private func registerMocks() {
     let userSession = userSession
@@ -360,9 +357,9 @@ final class HolderBindingsGeneratorTests: XCTestCase {
     do {
       _ = try await generator(batchSize: nil, proofTypes: [.Mock.jwtSoftware256])
       XCTFail("An error was expected")
-    } catch FetchAnyVerifiableCredentialError.unsupportedAlgorithm {
+    } catch HolderBindingsGeneratorError.unsupportedAlgorithm {
       XCTAssertFalse(supportedAlgos.contains { preferredAlgos.map(\.rawValue).contains($0) })
-      XCTAssertEqual(analyticsProvider.logCounter, 0)
+      XCTAssertEqual(analytics.logErrorEventCallsCount, 0)
     } catch {
       XCTFail("Not the expected error")
     }

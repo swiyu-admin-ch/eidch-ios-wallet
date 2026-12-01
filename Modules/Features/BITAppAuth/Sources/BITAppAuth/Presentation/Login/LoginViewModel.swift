@@ -1,28 +1,34 @@
+import BITAnalytics
 import BITAppInfo
 import BITCore
+import BITDataStore
 import BITL10n
 import Combine
-import Factory
+import FactoryKit
+import LocalAuthentication
 import SwiftUI
 
 // MARK: - LoginViewModel
 
 @MainActor
 @Observable
-public class LoginViewModel {
+public class LoginViewModel: ViewModel {
 
   // MARK: Lifecycle
 
-  public init(router: LoginRouterRoutes, state: ViewState = ViewState.loginBiometrics) {
-    self.router = router
+  init(mode: AuthenticationMode, state: ViewState = .loginBiometrics) {
+    self.mode = mode
     self.state = state
+    super.init()
 
     updateBiometricContext()
     configureObservers()
     restoreAttempts()
     evaluateLockedWallet()
 
-    NotificationCenter.default.post(name: .loginRequired, object: nil)
+    if case .login = mode {
+      NotificationCenter.default.post(name: .loginRequired, object: nil)
+    }
   }
 
   // MARK: Public
@@ -31,36 +37,67 @@ public class LoginViewModel {
     case loginBiometrics
     case loginPassword
     case locked
-    case loading
+    case authenticated
+    case cancelled
+  }
+
+  public var state: ViewState
+
+  public func authenticate() async {
+    guard case .confirmation = mode else { return }
+
+    stopCountdown()
+    state = .loginBiometrics
+    pinCode = ""
+    pinCodeErrorCode = nil
+    isBiometricTriggered = false
+    updateBiometricContext()
+    restoreAttempts()
+    evaluateLockedWallet()
+
+    guard state == .loginBiometrics else { return }
+    await promptBiometricAuthentication()
+  }
+
+  public func cancel() {
+    state = .cancelled
+    pinCode = ""
+    stopCountdown()
   }
 
   // MARK: Internal
 
+  enum AuthenticationMode {
+    case login(LoginRouterRoutes)
+    case confirmation
+  }
+
   var isBiometricAuthenticationAvailable = false
   var isBiometricTriggered = false
   var biometricType = BiometricType.faceID
-  var pinCodeState = PinCodeState.normal
+  var pinCodeErrorCode: String?
   var biometricAttempts = 0
   var attempts = 0
   var countdown: TimeInterval?
-
-  var state: ViewState
 
   @ObservationIgnored @Injected(\.attemptsLimit) var attemptsLimit: Int
 
   var pinCode: PinCode = "" {
     didSet {
-      guard !pinCode.isEmpty, pinCodeState == .error else { return }
+      guard !pinCode.isEmpty, pinCodeErrorCode != nil else { return }
       Task { @MainActor in
         try? await Task.sleep(for: .seconds(pinCodeObserverDelay))
         guard !pinCode.isEmpty else { return }
-        pinCodeState = .normal
+        pinCodeErrorCode = nil
       }
     }
   }
 
   var inputFieldMessage: String {
-    "\(pinCodeState == .error ? L10n.tkLoginPasswordfailedNotification : "") \(L10n.tkLoginPasswordfailedIosSubtitle(attemptsLeft))"
+    guard let pinCodeErrorCode else {
+      return L10n.tkLoginPasswordfailedIosSubtitle(attemptsLeft)
+    }
+    return L10n.tkLoginPasswordfailedNotification + pinCodeErrorCode
   }
 
   var timeLeft: String? {
@@ -84,31 +121,41 @@ public class LoginViewModel {
 
   func openHelp() {
     guard let url = URL(string: L10n.tkLoginLockedSecondarybuttonValue) else { return }
-    router.openExternalLink(url: url)
+    UIApplication.shared.open(url)
   }
 
   func pinCodeAuthentication() {
-    if pinCode.isEmpty { return }
-
-    guard (try? useCases.loginPinCode(from: pinCode)) != nil else {
-      return loginWithPasswordFailed()
+    guard !pinCode.isEmpty else { return }
+    if case .confirmation = mode {
+      guard state == .loginPassword else { return }
     }
 
-    didLogin()
+    do {
+      switch mode {
+      case .login:
+        try useCases.loginPinCode(from: pinCode)
+      case .confirmation:
+        try useCases.getUniquePassphraseUseCase(from: pinCode)
+      }
+      didLogin()
+    } catch {
+      handlePinCodeError(error)
+    }
   }
 
   // MARK: Private
 
   @ObservationIgnored @Injected(\.loginUseCases) private var useCases: LoginUseCasesProtocol
   @ObservationIgnored @Injected(\.awaitTimeBeforeBiometrics) private var awaitTimeOnAppear: UInt64
-  @ObservationIgnored @Injected(\.pinCodeErrorAnimationDuration) private var pinCodeErrorAnimationDuration: CGFloat
   @ObservationIgnored @Injected(\.pinCodeObserverDelay) private var pinCodeObserverDelay: CGFloat
   @ObservationIgnored @Injected(\.lockDelay) private var lockDelay: TimeInterval
-  @ObservationIgnored @Injected(\.loadingDelay) private var loadingDelay: UInt64
   @ObservationIgnored @Injected(\.pinCodeSize) private var pinCodeSize: Int
+  @ObservationIgnored @Injected(\.warmDatabaseUseCase) private var warmDatabaseUseCase: WarmDatabaseUseCaseProtocol
+  @ObservationIgnored @Injected(\.analytics) private var analytics
 
   @ObservationIgnored private var timer: Timer?
-  private let router: LoginRouterRoutes
+
+  private let mode: AuthenticationMode
 
   private func configureObservers() {
     NotificationCenter.default.addObserver(forName: .willEnterForeground, object: nil, queue: .main) { [weak self] _ in
@@ -125,12 +172,14 @@ public class LoginViewModel {
   }
 
   private func didLogin() {
-    state = .loading
+    state = .authenticated
 
     unlockApp()
 
+    guard case .login(let router) = mode else { return }
+
     Task {
-      try? await Task.sleep(nanoseconds: loadingDelay)
+      await warmDatabaseUseCase()
       if let versionEnforcement = await checkVersionEnforcement() {
         return router.versionEnforcement(versionEnforcement, delegate: self)
       }
@@ -140,36 +189,51 @@ public class LoginViewModel {
   }
 
   private func close() {
+    guard case .login(let router) = mode else { return }
+
     router.close(onComplete: {
       NotificationCenter.default.post(name: .didLoginClose, object: nil)
     })
   }
 
-  private func loginWithPasswordFailed() {
-    pinCodeState = .error
+  private func handlePinCodeError(_ error: Error) {
+    vibrate()
+    var displayCode = ""
+    if error as? UniquePassphraseRepositoryError != .missingUniquePassphrase {
+      displayCode = " (\(log(error).displayCode))"
+    }
+    pinCodeErrorCode = displayCode
+
     withAnimation {
       pinCode = ""
-      vibrate()
-      registerLoginAttempt()
+      attempts = registerLoginAttempt(kind: .appPin)
+      if attempts >= attemptsLimit {
+        lockApp()
+      }
     }
   }
 
   private func resetState() {
-    resetAttempts()
-    timer?.invalidate()
-    timer = nil
-    pinCode = ""
-    countdown = nil
-    pinCodeState = .normal
-    isBiometricTriggered = false
+    stopCountdown()
+    withAnimation {
+      resetAttempts()
+      pinCode = ""
+      countdown = nil
+      pinCodeErrorCode = nil
+      isBiometricTriggered = false
+    }
   }
 
   private func resetAttempts() {
-    try? useCases.resetLoginAttemptCounterUseCase()
+    do {
+      try useCases.resetLoginAttemptCounterUseCase()
+    } catch {
+      analytics.log(errorEvent: AnalyticsErrorEvent.couldNotResetLoginAttemptCounter(error: error))
+    }
+
     attempts = 0
     biometricAttempts = 0
   }
-
 }
 
 // MARK: - Lock login
@@ -177,7 +241,7 @@ public class LoginViewModel {
 extension LoginViewModel {
 
   private func startCountdown() {
-    guard timer == nil else { return }
+    guard timer == nil, state == .locked else { return }
 
     countdown = useCases.getLockedWalletTimeLeftUseCase()
 
@@ -186,7 +250,7 @@ extension LoginViewModel {
       unlockApp()
     }
 
-    timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true, block: { _ in
+    timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
       Task { @MainActor [weak self] in
         guard let self else { return }
         countdown = useCases.getLockedWalletTimeLeftUseCase()
@@ -196,7 +260,7 @@ extension LoginViewModel {
           unlockApp()
         }
       }
-    })
+    }
   }
 
   private func stopCountdown() {
@@ -206,11 +270,11 @@ extension LoginViewModel {
 
   private func evaluateLockedWallet() {
     countdown = useCases.getLockedWalletTimeLeftUseCase()
-    let tooManyAttempts = (attempts >= attemptsLimit || biometricAttempts >= attemptsLimit)
+
+    let tooManyAttempts = attempts >= attemptsLimit || biometricAttempts >= attemptsLimit
 
     if isLocked {
-      state = .locked
-      return startCountdown()
+      return handleLockedWallet()
     }
 
     guard let countdown else { return }
@@ -230,49 +294,71 @@ extension LoginViewModel {
     do {
       try useCases.unlockWalletUseCase()
       resetState()
-    } catch {}
+    } catch {
+      analytics.log(errorEvent: AnalyticsErrorEvent.couldNotUnlockWallet(error: error))
+    }
   }
 
   private func lockApp() {
     do {
       try useCases.lockWalletUseCase()
-      state = .locked
+    } catch {
+      analytics.log(errorEvent: AnalyticsErrorEvent.couldNotLockWallet(error: error))
+    }
+    handleLockedWallet()
+  }
+
+  private func handleLockedWallet() {
+    state = .locked
+    switch mode {
+    case .login:
       startCountdown()
-    } catch {}
+    case .confirmation:
+      NotificationCenter.default.post(name: .logout, object: nil)
+    }
   }
 
   private func restoreAttempts() {
-    attempts = (try? useCases.getLoginAttemptCounterUseCase(kind: .appPin)) ?? 0
-    biometricAttempts = (try? useCases.getLoginAttemptCounterUseCase(kind: .biometric)) ?? 0
+    attempts = getLoginAttempts(kind: .appPin)
+    biometricAttempts = getLoginAttempts(kind: .biometric)
   }
 
-  private func registerLoginAttempt() {
-    attempts = (try? useCases.registerLoginAttemptCounterUseCase(kind: .appPin)) ?? attempts + 1
-    evaluateAttempts(attempts)
+  private func getLoginAttempts(kind: AuthMethod) -> Int {
+    do {
+      return try useCases.getLoginAttemptCounterUseCase(kind: kind)
+    } catch {
+      analytics.log(errorEvent: AnalyticsErrorEvent.couldNotGetLoginAttemptCounter(error: error))
+    }
+    return 0
   }
 
-  private func registerBiometricAttempt() {
-    if let attempts = try? useCases.registerLoginAttemptCounterUseCase(kind: .biometric) {
-      biometricAttempts = attempts
-    } else {
-      biometricAttempts += 1
+  private func registerLoginAttempt(kind: AuthMethod) -> Int {
+    do {
+      return try useCases.registerLoginAttemptUseCase(kind: kind)
+    } catch {
+      analytics.log(errorEvent: AnalyticsErrorEvent.couldNotRegisterLoginAttempt(error: error))
     }
 
-    evaluateAttempts(biometricAttempts)
+    return switch kind {
+    case .appPin:
+      attempts + 1
+    case .biometric:
+      biometricAttempts + 1
+    }
   }
-
-  private func evaluateAttempts(_ attempts: Int) {
-    guard attempts >= attemptsLimit else { return }
-    lockApp()
-  }
-
 }
 
 // MARK: - Version enforcement
 
 extension LoginViewModel {
+
   private func checkVersionEnforcement() async -> VersionEnforcement? {
-    try? await useCases.fetchVersionEnforcementUseCase()
+    do {
+      return try await useCases.fetchVersionEnforcementUseCase()
+    } catch {
+      analytics.log(errorEvent: AnalyticsErrorEvent.couldNotFetchVersionEnforcement(error: error))
+      return nil
+    }
   }
 }
 
@@ -297,22 +383,45 @@ extension LoginViewModel {
 
     isBiometricTriggered = true
     do {
-      try await useCases.loginBiometric()
+      switch mode {
+      case .login:
+        try await useCases.loginBiometric()
+      case .confirmation:
+        try await useCases.requestBiometricAuthUseCase(
+          reason: L10n.biometricSetupReason,
+          context: LAContext())
+      }
       didLogin()
     } catch {
-      isBiometricTriggered = false
-      guard state != .locked else { return }
-
-      state = .loginPassword
-      registerBiometricAttempt()
+      if case .confirmation = mode, state == .cancelled {
+        cancel()
+        return
+      }
+      handleBiometricError(error)
     }
   }
 
   // MARK: Private
 
+  private func handleBiometricError(_ error: Error) {
+    switch error as? AuthError {
+    case .LAContextError: break // expected, don't log
+    default: _ = log(error)
+    }
+    isBiometricTriggered = false
+    guard state != .locked else { return }
+
+    state = .loginPassword
+    biometricAttempts = registerLoginAttempt(kind: .biometric)
+    if biometricAttempts >= attemptsLimit {
+      lockApp()
+    }
+  }
+
   private func updateBiometricContext() {
-    isBiometricAuthenticationAvailable = useCases.getBiometricStateUseCase() == .enabled
-      && !useCases.isBiometricInvalidatedUseCase()
+    isBiometricAuthenticationAvailable =
+      useCases.getBiometricStateUseCase() == .enabled &&
+      !useCases.isBiometricInvalidatedUseCase()
 
     biometricType = useCases.getBiometricTypeUseCase()
 
@@ -320,7 +429,6 @@ extension LoginViewModel {
       state = .loginPassword
     }
   }
-
 }
 
 // MARK: Vibrating
@@ -332,5 +440,32 @@ extension LoginViewModel: Vibrating {}
 extension LoginViewModel: @MainActor VersionEnforcementDelegate {
   public func didDismissVersionEnforcement() {
     close()
+  }
+}
+
+// MARK: LoginViewModel.AnalyticsErrorEvent
+
+extension LoginViewModel {
+
+  enum AnalyticsErrorEvent: AnalyticsErrorEventProtocol {
+
+    case couldNotGetLoginAttemptCounter(error: Error)
+    case couldNotRegisterLoginAttempt(error: Error)
+    case couldNotResetLoginAttemptCounter(error: Error)
+    case couldNotLockWallet(error: Error)
+    case couldNotUnlockWallet(error: Error)
+    case couldNotFetchVersionEnforcement(error: Error)
+
+    func error() -> any Error {
+      switch self {
+      case .couldNotFetchVersionEnforcement(let error),
+           .couldNotGetLoginAttemptCounter(let error),
+           .couldNotLockWallet(let error),
+           .couldNotRegisterLoginAttempt(let error),
+           .couldNotResetLoginAttemptCounter(let error),
+           .couldNotUnlockWallet(let error):
+        error
+      }
+    }
   }
 }

@@ -3,7 +3,7 @@ import BITCredentialShared
 import BITL10n
 import BITOpenID
 import BITTheming
-import Factory
+import FactoryKit
 import RegexBuilder
 import SwiftUI
 
@@ -76,6 +76,10 @@ public struct VerifiableCredentialViewModel: CredentialCardViewModelProtocol, Cr
     credential.bundleItems.count == 1
       ? L10n.tkCredentialIssuanceTypeSingle
       : L10n.tkCredentialIssuanceTypeBatch
+  }
+
+  public var issuanceDate: String {
+    credential.createdAt.formatted(.numericDateAndTime)
   }
 
   public func view() -> some View {

@@ -54,8 +54,17 @@ struct VcSdJwtCredentialConfigurationSupportedTests {
   }
 
   @Test
+  func vcSchemaId_returnsVct() throws {
+    let config = try decoder.decode(Config.self, from: Config.Mock.sampleData)
+
+    #expect(config.vcSchemaId == "vct")
+  }
+
+  @Test
   func decodeMetadataWithoutProofTypes() throws {
-    let data = try Config.Mock.sampleData.removeJsonKey(Config.CodingKeys.proofTypesSupported.rawValue)
+    let data = try Config.Mock.sampleData
+      .removeJsonKey(Config.CodingKeys.proofTypesSupported.rawValue)
+      .removeJsonKey(Config.CodingKeys.cryptographicBindingMethodsSupported.rawValue)
 
     let config = try decoder.decode(Config.self, from: data)
 

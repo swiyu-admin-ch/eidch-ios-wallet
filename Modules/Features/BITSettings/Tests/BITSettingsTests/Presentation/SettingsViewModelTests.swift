@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITOTP
 @testable import BITSettings
@@ -18,8 +18,8 @@ final class SettingsViewModelTests: XCTestCase {
     self.setOTPEnabledUseCase = setOTPEnabledUseCase
 
     Container.shared.isOTPDebugToggleEnabled.register { true }
-    Container.shared.isOTPEnabledUseCase.register { @MainActor in isOTPEnabledUseCase }
-    Container.shared.setOTPEnabledUseCase.register { @MainActor in setOTPEnabledUseCase }
+    Container.shared.isOTPEnabledUseCase.register { isOTPEnabledUseCase }
+    Container.shared.setOTPEnabledUseCase.register { setOTPEnabledUseCase }
   }
 
   override func tearDown() async throws {

@@ -13,11 +13,10 @@ struct ActivityIssuanceTests {
 
   @Test
   func init_mapsDataCorrectly() throws {
-    let activity = Activity(credential: credentialMock, trustInformation: trustInformationMock, actorCompliance: .compliant)
+    let activity = Activity(credential: credentialMock, actorCompliance: .compliant)
 
     #expect(activity.type == .issuance)
-    #expect(activity.actorTrust == .trusted)
-    #expect(activity.vcSchemaTrust == .trusted)
+    #expect(activity.isCheckApp == false)
     #expect(activity.nonComplianceData == nil)
 
     #expect(activity.actorDisplays.count == credentialMock.issuerDisplays.count)
@@ -35,7 +34,7 @@ struct ActivityIssuanceTests {
     presentable.status = .suspended
     credential.bundleItems = [BundleItem(payload: Data("other-token".utf8), status: .valid), presentable]
 
-    let activity = Activity(credential: credential, trustInformation: trustInformationMock, actorCompliance: .compliant)
+    let activity = Activity(credential: credential, actorCompliance: .compliant)
 
     #expect(activity.bundleItem?.statusListState == .suspended)
     #expect(activity.bundleItem?.payload == presentable.payload)
@@ -46,7 +45,7 @@ struct ActivityIssuanceTests {
     var credential = credentialMock
     credential.bundleItems = []
 
-    let activity = Activity(credential: credential, trustInformation: trustInformationMock, actorCompliance: .compliant)
+    let activity = Activity(credential: credential, actorCompliance: .compliant)
 
     #expect(activity.bundleItem == nil)
   }
@@ -54,5 +53,4 @@ struct ActivityIssuanceTests {
   // MARK: Private
 
   private let credentialMock = VerifiableCredential.Mock.sample
-  private let trustInformationMock = TrustInformation.Mock.fullyTrusted
 }

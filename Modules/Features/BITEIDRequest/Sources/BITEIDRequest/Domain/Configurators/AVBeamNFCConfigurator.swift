@@ -1,20 +1,20 @@
 import BITAVWrapper
 import BITEIDRequestShared
 import BITL10n
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - AVBeamNFCConfiguratorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol AVBeamNFCConfiguratorProtocol: Sendable {
   func configure(for caseId: String, authenticationToken: String) async throws -> AVBeamScanNfcConfig
 }
 
 // MARK: - AVBeamNFCConfigurator
 
-struct AVBeamNFCConfigurator: AVBeamNFCConfiguratorProtocol, @unchecked Sendable {
+struct AVBeamNFCConfigurator: AVBeamNFCConfiguratorProtocol {
 
   // MARK: Internal
 
@@ -31,21 +31,19 @@ struct AVBeamNFCConfigurator: AVBeamNFCConfiguratorProtocol, @unchecked Sendable
         "reading": L10n.tkEidRequestNfcScanScannerReadingHint,
         "done": L10n.tkEidRequestNfcScanScannerDoneHint,
       ],
-      saveAdditionalFiles: true,
-      saveNfcResult: true,
+      saveDebugInfo: true,
       processId: caseId)
   }
 
   // MARK: Private
 
   private static let scanResultXmlFileName = "result.xml"
-  private static let scanResultJsonFileName = "result.json"
 
   @Injected(\.avSocketUrl) private var avSocketUrl
   @Injected(\.eIDRequestCaseRepository) private var eIDRequestCaseRepository: EIDRequestCaseRepositoryProtocol
 
   private func fetchDocumentScanResultFiles(for caseId: String) async throws -> [AVBeamFile] {
-    let scanResultJsonFile = try await eIDRequestCaseRepository.getFile(forRequestCaseId: caseId, name: Self.scanResultJsonFileName, category: .documentScan)
+    let scanResultJsonFile = try await eIDRequestCaseRepository.getFile(forRequestCaseId: caseId, name: EIDRequestCaseFile.resultJsonFileName, category: .documentScan)
     let scanResultXmlFile = try await eIDRequestCaseRepository.getFile(forRequestCaseId: caseId, name: Self.scanResultXmlFileName, category: .documentScan)
 
     let jsonFile = AVBeamFile(scanResultJsonFile)

@@ -1,6 +1,6 @@
 import BITCore
 import BITCrypto
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 import Testing

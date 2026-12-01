@@ -1,5 +1,7 @@
+import BITCore
 import BITL10n
 import BITTheming
+import FactoryKit
 import Foundation
 import SwiftUI
 
@@ -7,15 +9,11 @@ import SwiftUI
 
 @MainActor
 @Observable
-class PinCodeInformationViewModel {
-
-  // MARK: Lifecycle
-
-  init(router: OnboardingInternalRoutes) {
-    self.router = router
-  }
+class PinCodeInformationViewModel: ViewModel {
 
   // MARK: Internal
+
+  var destination: OnboardingDestinations?
 
   var primaryText: String = L10n.tkOnboardingPasswordIntroductionPrimary
   var secondaryText: String = L10n.tkOnboardingPasswordIntroductionSecondary
@@ -24,8 +22,8 @@ class PinCodeInformationViewModel {
   let buttonLabelText: String = L10n.tkOnboardingPasswordIntroductionButtonPrimary
 
   func nextOnboardingStep() {
-    router.context.pinCodeDelegate = self
-    router.pinCode()
+    context.pinCodeDelegate = self
+    destination = .pinCode
   }
 
   func onAppear() {
@@ -40,7 +38,7 @@ class PinCodeInformationViewModel {
 
   private var hasTooManyAttemptsBeingTried = false
 
-  private let router: OnboardingInternalRoutes
+  @ObservationIgnored @Injected(\.onboardingContext) private var context
 
   private func resetTexts() {
     secondaryText = L10n.tkOnboardingPasswordIntroductionSecondary

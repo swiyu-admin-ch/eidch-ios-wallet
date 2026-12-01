@@ -3,7 +3,7 @@ import Spyable
 
 // MARK: - KeyManagerProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol KeyManagerProtocol: Sendable {
   @discardableResult
   func generateKeyPair(withIdentifier identifier: String, algorithm: VaultAlgorithm, options: VaultOptions, query: Query?) throws -> VaultKeyPair

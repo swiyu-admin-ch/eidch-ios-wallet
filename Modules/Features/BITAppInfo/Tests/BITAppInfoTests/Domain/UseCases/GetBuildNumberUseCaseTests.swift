@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import FactoryTesting
 import Foundation
 import Spyable
@@ -40,8 +40,8 @@ struct GetBuildNumberUseCaseTests {
   }
 
   @Test
-  func getVersion_failurePath() {
-    repository.getBuildNumberThrowableError = AppVersionError.notFound
+  func getBuildNumber_failurePath() {
+    repository.getBuildNumberThrowableError = AppVersionError.buildNumberNotFound
     #expect(throws: Error.self, performing: useCase.callAsFunction)
     #expect(repository.getBuildNumberCalled == true)
   }

@@ -1,9 +1,9 @@
-import Factory
+import FactoryKit
 import Spyable
 
 // MARK: - UpdateBiometricUsageUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol UpdateBiometricUsageUseCaseProtocol: Sendable {
   func callAsFunction(_ usage: BiometricUsage)
 }

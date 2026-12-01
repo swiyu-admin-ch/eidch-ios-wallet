@@ -1,13 +1,13 @@
 import BITAnyCredentialFormat
 import BITNetworking
 import BITVault
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - RefreshAnyVerifiableCredentialUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol RefreshAnyVerifiableCredentialUseCaseProtocol: Sendable {
   func callAsFunction(
     metadataWrapper: CredentialIssuerMetadataWrapper,
@@ -38,9 +38,9 @@ struct RefreshAnyVerifiableCredentialUseCase: RefreshAnyVerifiableCredentialUseC
         authorization: authorization,
         credentialEndpoint: credentialEndpoint,
         credentialEncryptionContext: credentialEncryptionContext)
-    } catch OpenIdRepositoryError.expiredAccessToken {
+    } catch OpenID4VCIRepositoryError.expiredAccessToken {
       guard let refreshToken = authorization.refreshToken else {
-        throw OpenIdRepositoryError.expiredAccessToken
+        throw OpenID4VCIRepositoryError.expiredAccessToken
       }
 
       let refreshedAuthorization = try await refreshAccessToken(
@@ -65,7 +65,7 @@ struct RefreshAnyVerifiableCredentialUseCase: RefreshAnyVerifiableCredentialUseC
 
   // MARK: Private
 
-  @Injected(\.openIDRepository) private var repository: OpenIDRepositoryProtocol
+  @Injected(\.openID4VCIRepository) private var repository: OpenID4VCIRepositoryProtocol
   @Injected(\.anyFetchCredentialDispatcher) private var dispatcher: [CredentialFormat: FetchAnyCredentialUseCaseProtocol]
   @Injected(\.credentialEncryptionContextGenerator) private var credentialEncryptionContextGenerator: CredentialEncryptionContextGeneratorProtocol
 

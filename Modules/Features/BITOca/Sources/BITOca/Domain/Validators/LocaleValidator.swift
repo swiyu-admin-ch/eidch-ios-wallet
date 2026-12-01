@@ -3,7 +3,7 @@ import Spyable
 
 // MARK: - LocaleValidatorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol LocaleValidatorProtocol: Sendable {
   func validate(_ locale: String) -> Bool
 }

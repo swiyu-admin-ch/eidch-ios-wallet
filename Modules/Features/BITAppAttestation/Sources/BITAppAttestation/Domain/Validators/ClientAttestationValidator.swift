@@ -1,14 +1,15 @@
 import BITAppInfo
+import BITCore
 import BITCrypto
 import BITJsonCanonicalizer
 import BITJWT
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - ClientAttestationValidatorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol ClientAttestationValidatorProtocol: Sendable {
   func callAsFunction(_ clientAttestation: ClientAttestation) async -> Bool
 }
@@ -106,7 +107,14 @@ struct ClientAttestationValidator: ClientAttestationValidatorProtocol {
 
 // MARK: - ClientAttestationValidatorError
 
-enum ClientAttestationValidatorError: Error {
-  case invalidHeader
-  case invalidPayload
+enum ClientAttestationValidatorError: String, AppError {
+  case invalidHeader = "AV400"
+  case invalidPayload = "AV401"
+
+  var failureReason: String? {
+    switch self {
+    case .invalidHeader: "Client attestation header has missing or invalid fields"
+    case .invalidPayload: "Client attestation payload has missing or invalid fields"
+    }
+  }
 }

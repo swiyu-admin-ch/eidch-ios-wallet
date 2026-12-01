@@ -15,7 +15,7 @@ let package = Package(
   ],
   dependencies: [
     .package(path: "../BITCore"),
-    .package(url: "https://github.com/Matejkob/swift-spyable", exact: "0.8.0"),
+    .package(url: "https://github.com/Matejkob/swift-spyable", exact: "0.9.0"),
     .package(url: "https://github.com/hmlongco/Navigator", exact: "2.0.2"),
   ],
   targets: [

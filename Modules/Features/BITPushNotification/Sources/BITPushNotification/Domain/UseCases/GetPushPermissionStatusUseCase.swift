@@ -1,11 +1,11 @@
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 import UserNotifications
 
 // MARK: - GetPushPermissionStatusUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol GetPushPermissionStatusUseCaseProtocol: Sendable {
   func callAsFunction() async -> UNAuthorizationStatus
 }

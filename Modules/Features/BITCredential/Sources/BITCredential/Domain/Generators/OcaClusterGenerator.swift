@@ -3,12 +3,12 @@ import BITClaimsPathPointer
 import BITCore
 import BITCredentialShared
 import BITOca
-import Factory
+import FactoryKit
 import Spyable
 
 // MARK: - OcaClusterGeneratorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol OcaClusterGeneratorProtocol: Sendable {
   func generate(
     from payload: JSON,

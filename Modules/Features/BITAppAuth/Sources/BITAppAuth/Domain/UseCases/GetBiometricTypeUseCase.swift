@@ -1,11 +1,11 @@
 import BITLocalAuthentication
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - GetBiometricTypeUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol GetBiometricTypeUseCaseProtocol {
   func callAsFunction() -> BiometricType
 }

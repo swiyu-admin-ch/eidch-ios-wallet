@@ -1,3 +1,4 @@
+import BITCore
 import BITL10n
 import Foundation
 import NavigatorUI
@@ -9,84 +10,43 @@ public struct ErrorDataset {
 
   // MARK: Lifecycle
 
-  public init(
-    primary: String = L10n.tkErrorViewDefaultPrimaryButton,
-    secondary: String,
-    tertiary: String? = nil,
-    primaryAction: VoidAction? = nil,
-    primaryActionLabel: String? = L10n.tkErrorViewDefaultPrimaryButton,
-    secondaryAction: VoidAction? = nil,
-    secondaryActionLabel: String? = nil,
-    tertiaryAction: VoidAction? = nil)
-  {
-    var contents = [InformationView2.ContentType]()
-    var actions = [InformationView2.ActionType]()
-
-    contents.append(.title(primary))
-    contents.append(.body(secondary))
-    if let tertiary {
-      if let tertiaryAction {
-        contents.append(.captionButton(tertiary, { _ in tertiaryAction() }))
-      } else {
-        contents.append(.caption(tertiary))
-      }
-    }
-
-    if let primaryAction, let primaryActionLabel {
-      actions.append(.primary(primaryActionLabel, { _ in
-        primaryAction()
-      }))
-    }
-    if let secondaryAction, let secondaryActionLabel {
-      actions.append(.secondary(secondaryActionLabel, { _ in
-        secondaryAction()
-      }))
-    }
-
-    self.init(contents, actions: actions)
-  }
-
-  public init(_ contents: [InformationView2.ContentType], actions: [InformationView2.ActionType] = []) {
+  public init(_ contents: [InformationView2.ContentType], actions: [InformationView2.ActionType] = [], errorEvent: AppErrorEvent? = nil) {
     self.contents = contents
     if self.contents.containsHero() == false {
       self.contents = [.hero(image: ThemingAssets.closeCircle.swiftUIImage)] + self.contents
     }
     self.actions = actions
+    error = errorEvent?.error()
   }
 
   @MainActor
-  public init(_ error: Error, _ actions: [InformationView2.ActionType]) {
+  public init(_ errorEvent: AppErrorEvent, _ actions: [InformationView2.ActionType] = []) {
+    let error = errorEvent.error()
     self.init([
       .title(L10n.tkErrorGenericPrimary),
       .body(L10n.tkErrorGenericSecondary),
-      .captionButton(L10n.tkErrorGenericHelpLinkLabel, { _ in
+      .captionButton(L10n.tkErrorGenericHelpLinkLabel) {
         guard let url = URL(string: L10n.tkErrorGenericHelpLinkValue) else { return }
         UIApplication.shared.open(url)
-      }),
+      },
+      .captionErrorCode(errorEvent),
       .captionErrorDescription(error),
     ], actions: actions)
+    self.error = error
   }
 
-  @MainActor
-  public init(_ error: Error) {
-    self.init([
-      .title(L10n.tkErrorGenericPrimary),
-      .body(L10n.tkErrorGenericSecondary),
-      .captionButton(L10n.tkErrorGenericHelpLinkLabel, { _ in
-        guard let url = URL(string: L10n.tkErrorGenericHelpLinkValue) else { return }
-        UIApplication.shared.open(url)
-      }),
-      .captionErrorDescription(error),
-    ], actions: [
-      .primary(L10n.tkErrorGenericButtonPrimary) { $0.pop() },
-    ])
+  // MARK: Public
+
+  public func appendingErrorCode(_ errorCode: String?) -> Self {
+    guard let errorCode else { return self }
+    return Self(contents + [.caption(errorCode)], actions: actions)
   }
 
   // MARK: Internal
 
   var contents: [InformationView2.ContentType]
   let actions: [InformationView2.ActionType]
-
+  var error: Error?
 }
 
 extension ErrorDataset {
@@ -98,11 +58,6 @@ extension ErrorDataset {
       .caption(rawErrorCode),
       .caption(errorDescription),
     ])
-  }
-
-  @MainActor
-  public static func retry(_ error: Error, _ action: @escaping NavigatorAction) -> Self {
-    ErrorDataset(error, [.primary(L10n.tkErrorGenericButtonPrimary, action)])
   }
 }
 
@@ -136,6 +91,8 @@ extension ErrorDataset: Hashable {
         label
       case .title(let label, _, _):
         label
+      case .captionErrorCode(let error):
+        error.displayCode
       case .captionErrorDescription(let error, _, _):
         "\(String(describing: error))\n\(error.localizedDescription)"
       case .anyView,
@@ -149,14 +106,13 @@ extension ErrorDataset: Hashable {
     actions.compactMap { action in
       switch action {
       case .primary(let label, _, _, _, _),
-           .primaryAsync(let label, _, _, _, _),
+           .primaryAsync(let label, _, _, _, _, _),
            .secondary(let label, _, _, _),
-           .secondaryAsync(let label, _, _, _, _):
+           .secondaryAsync(let label, _, _, _, _, _):
         label
       case .anyView:
         nil
       }
     }
   }
-
 }

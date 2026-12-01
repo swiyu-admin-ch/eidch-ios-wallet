@@ -1,14 +1,16 @@
+import BITCore
 import BITL10n
 import BITTheming
-import Foundation
+import NavigatorUI
 import SwiftUI
 
 // MARK: - CompletionErrorView
 
 struct CompletionErrorView: View {
 
-  let router: OnboardingInternalRoutes
-  weak var delegate: SetupDelegate?
+  // MARK: Internal
+
+  let errorEvent: AppErrorEvent
 
   var body: some View {
     InformationView(
@@ -17,16 +19,20 @@ struct CompletionErrorView: View {
       content: {
         DefaultInformationContentView(
           primary: L10n.tkOnboardingDoneErrorPrimary,
-          secondary: L10n.tkOnboardingDoneErrorSecondary)
+          secondary: L10n.tkOnboardingDoneErrorSecondary,
+          tertiary: errorEvent.displayCode)
       },
       footer: {
         DefaultInformationFooterView(
           primaryButtonLabel: L10n.tkOnboardingDoneErrorButtonPrimary,
           primaryButtonAction: {
-            delegate?.restartSetup()
-            router.pop()
+            navigator.returnToCheckpoint(OnboardingCheckpoints.setup)
           })
       })
       .navigationBarBackButtonHidden()
   }
+
+  // MARK: Private
+
+  @Environment(\.navigator) private var navigator: Navigator
 }

@@ -1,50 +1,64 @@
-import Factory
-import XCTest
+import Foundation
+import Testing
 @testable import BITAVWrapper
 @testable import BITEIDRequest
 @testable import BITEIDRequestShared
 
-// swiftlint:disable implicitly_unwrapped_optional force_unwrapping init_with_name
-
-final class AVBeamNFCServiceTests: XCTestCase {
+struct AVBeamNFCServiceTests {
 
   // MARK: Internal
 
-  override func setUp() {
-    super.setUp()
+  @Test
+  func fetchResult_success() throws {
+    let packageResult = AVBeamPackageResult.Mock.with(files: [mockFaceImageFile, resultJsonFile])
 
-    Container.shared.reset()
-    service = AVBeamNFCService()
+    let result = try service.fetchResult(for: mockCaseId, packageResult: packageResult)
+
+    #expect(result.facePicture == mockFaceImageFile.data)
+
+    let summary = try #require(mockScanResult.steps.first?.summary)
+    #expect(result.surname == summary.lastName)
+    #expect(result.givenName == summary.firstName)
+    #expect(result.passportNumber == summary.documentNumber)
+    #expect(result.expirationDate == summary.dateOfExpiry)
   }
 
-  func testFetchResult_success() throws {
-    let result = try service.fetchResult(for: mockCaseId, packageResult: .Mock.with(
-      extractedData: AVBeamPackageResult.Mock.defaultExtractedData,
-      files: [.init(type: .jpg, description: "images/id_document_nfc/NFCAvatar.jpg", data: Data())]))
+  @Test
+  func fetchResult_withNoPicture_throwsError() throws {
+    let mockAvBeamPackageResultWithoutPicture = AVBeamPackageResult.Mock.with(files: [resultJsonFile])
 
-    XCTAssertEqual(result.facePicture, mockAvBeamPackageResult.files.first?.data)
-    XCTAssertEqual(result.surname, mockAvBeamPackageResult.data.extractedData[AVBeamNFCService.ExtractedDataIndex.surname.rawValue])
-    XCTAssertEqual(result.givenName, mockAvBeamPackageResult.data.extractedData[AVBeamNFCService.ExtractedDataIndex.givenName.rawValue])
-    XCTAssertEqual(result.passportNumber, mockAvBeamPackageResult.data.extractedData[AVBeamNFCService.ExtractedDataIndex.passportNumber.rawValue])
-    XCTAssertEqual(result.expirationDate, mockAvBeamPackageResult.data.extractedData[AVBeamNFCService.ExtractedDataIndex.expirationDate.rawValue])
-  }
-
-  func testFetchResult_withNoPicture_throwsError() throws {
-    let mockAvBeamPackageResultWithoutPicture = AVBeamPackageResult(data: .Mock.sample, files: [])
-
-    do {
+    #expect(throws: AVBeamNFCServiceError.cannotReadPicture) {
       _ = try service.fetchResult(for: mockCaseId, packageResult: mockAvBeamPackageResultWithoutPicture)
-      XCTFail("Expected an error")
-    } catch {
-      XCTAssertEqual(error as? NFCScanServiceError, .cannotReadPicture)
+    }
+  }
+
+  @Test
+  func fetchResult_withNoResultFile_throwsError() throws {
+    let mockAvBeamPackageResultWithoutResultFile = AVBeamPackageResult.Mock.with(files: [])
+
+    #expect(throws: AVBeamNFCServiceError.cannotFindResultFile) {
+      _ = try service.fetchResult(for: mockCaseId, packageResult: mockAvBeamPackageResultWithoutResultFile)
+    }
+  }
+
+  @Test
+  func fetchResult_withIncompleteResultData_throwsError() throws {
+    let incompleteResultJsonFile = AVBeamFile(type: .json, description: EIDRequestCaseFile.resultJsonFileName, data: ScanExtractedData.incompleteSampleData)
+    let mockAvBeamPackageResult = AVBeamPackageResult.Mock.with(files: [mockFaceImageFile, incompleteResultJsonFile])
+
+    #expect(throws: AVBeamNFCServiceError.invalidExtractedData) {
+      _ = try service.fetchResult(for: mockCaseId, packageResult: mockAvBeamPackageResult)
     }
   }
 
   // MARK: Private
 
   private let mockCaseId = "mockCaseId"
-  private let mockAvBeamPackageResult: AVBeamPackageResult = .Mock.sample
 
-  private var service: AVBeamNFCService!
+  private let mockScanResult = ScanExtractedData.sample
+  private let resultJsonFile = AVBeamFile(type: .json, description: EIDRequestCaseFile.resultJsonFileName, data: ScanExtractedData.sampleData)
+  private let mockFaceImageFile = AVBeamFile(type: .jpg, description: "image_path", data: Data())
+
+  private let service = AVBeamNFCService()
 
 }

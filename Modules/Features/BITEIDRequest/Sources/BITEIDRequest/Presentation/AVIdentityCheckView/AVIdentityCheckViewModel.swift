@@ -1,18 +1,21 @@
 import BITAVWrapper
+import BITCore
+import BITEIDRequestShared
 import BITL10n
 import BITNavigation
 import BITTheming
-import Factory
+import FactoryKit
 import NavigatorUI
 import SwiftUI
 
 @MainActor
 @Observable
-final class AVIdentityCheckViewModel {
+final class AVIdentityCheckViewModel: ViewModel {
 
   // MARK: Lifecycle
 
   init(caseId: String) {
+    super.init()
     context.caseId = caseId
   }
 
@@ -34,23 +37,19 @@ final class AVIdentityCheckViewModel {
 
       let (_, response) = try await (avBeamInit, startAutoVerification)
       context.autoVerificationResponse = response
-      context.identityType = response.isNFCRequired ? .passport : .identityCard
+      context.identityType = identityType(for: response)
 
       try await compareWalletPairingUseCase(for: caseId)
 
       destination = getNextDestination(from: response)
     } catch CompareWalletPairingUseCaseError.invalidPairingCount {
-      let errorDataset = ErrorDataset(
-        [
-          .title(L10n.tkErrorGenericPrimary),
-          .body(L10n.tkEidRequestWalletPairingInvalidPairingCountErrorSecondary),
-        ],
-        actions: [.primaryAsync(L10n.tkGlobalClose) { navigator in
-          await self.cancelRequestCase(navigator: navigator)
-        }])
-      destination = .error(errorDataset)
+      destination = .error(.invalidPairingCount(log(CompareWalletPairingUseCaseError.invalidPairingCount)) { [weak self] navigator in
+        Task {
+          await self?.cancelRequestCase(navigator: navigator)
+        }
+      })
     } catch {
-      destination = .error(.retry(error, { navigator in
+      destination = .error(.retry(log(error), { navigator in
         navigator.pop()
       }))
     }
@@ -64,6 +63,13 @@ final class AVIdentityCheckViewModel {
   @ObservationIgnored @Injected(\.startAutoVerificationUseCase) private var startAutoVerificationUseCase
   @ObservationIgnored @Injected(\.compareWalletPairingUseCase) private var compareWalletPairingUseCase: CompareWalletPairingUseCaseProtocol
   @ObservationIgnored @Injected(\.cancelRequestCaseUseCase) private var cancelRequestCaseUseCase: CancelRequestCaseUseCaseProtocol
+
+  private func identityType(for response: AutoVerificationResponse) -> IdentityType {
+    guard response.isNFCRequired else {
+      return .identityCard
+    }
+    return context.identityType ?? .passport
+  }
 
   private func getNextDestination(from response: AutoVerificationResponse) -> EIDRequestDestinations {
     if response.isNFCRequired {
@@ -79,7 +85,6 @@ final class AVIdentityCheckViewModel {
     return .avIntroSelfieVideo
   }
 
-  @MainActor
   private func cancelRequestCase(navigator: Navigator) async {
     guard let caseId = context.caseId else {
       return
@@ -88,5 +93,4 @@ final class AVIdentityCheckViewModel {
     try? await cancelRequestCaseUseCase(for: caseId)
     navigator.returnToHomeSafely()
   }
-
 }

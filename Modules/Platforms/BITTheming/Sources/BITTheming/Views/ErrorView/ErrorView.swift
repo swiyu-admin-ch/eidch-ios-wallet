@@ -19,11 +19,9 @@ public struct ErrorView: View {
       contents: dataset.contents,
       actions: dataset.actions)
       .navigationBarBackButtonHidden()
-      .toolbar {
-        CloseButtonToolbar {
-          onClose?()
-          navigator.dismiss()
-        }
+      .closeButtonToolbar {
+        onClose?()
+        navigator.dismiss()
       }
   }
 

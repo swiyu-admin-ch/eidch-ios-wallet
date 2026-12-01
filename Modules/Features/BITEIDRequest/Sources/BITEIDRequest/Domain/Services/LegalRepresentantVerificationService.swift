@@ -1,11 +1,12 @@
+import BITCore
 import BITQRCode
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - LegalRepresentantVerificationServiceProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol LegalRepresentantVerificationServiceProtocol: Sendable {
   func getURL(for caseId: String) async throws -> URL
   func getQRCode(for caseId: String) async throws -> (imageData: Data, shareLink: URL)
@@ -40,6 +41,12 @@ struct LegalRepresentantVerificationService: LegalRepresentantVerificationServic
 
 // MARK: - LegalRepresentantVerificationServiceError
 
-enum LegalRepresentantVerificationServiceError: Error {
-  case failedToGenerateQRCode
+enum LegalRepresentantVerificationServiceError: String, AppError {
+  case failedToGenerateQRCode = "LR000"
+
+  var failureReason: String? {
+    switch self {
+    case .failedToGenerateQRCode: "Failed to generate QR code for legal representant verification"
+    }
+  }
 }

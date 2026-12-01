@@ -1,203 +1,351 @@
-import Factory
-import Spyable
-import XCTest
+// swiftlint:disable implicitly_unwrapped_optional
+import FactoryKit
+import Foundation
+import Testing
+@testable import BITAnalytics
 @testable import BITAppAuth
+@testable import BITCore
 @testable import BITTestingCore
 
-final class BiometricChangeViewModelTests: XCTestCase {
+@MainActor
+@Suite(.container)
+struct BiometricChangeViewModelTests {
+
+  // MARK: Lifecycle
+
+  init() {
+    registerMocks()
+    createSuccessState()
+    viewModel = BiometricChangeViewModel(router: router)
+    viewModel.pinCode = Self.pinCode
+  }
 
   // MARK: Internal
 
-  override func tearDown() {
-    super.tearDown()
-    Container.shared.reset()
+  @Test
+  mutating func initialState_biometricsEnabled() {
+    viewModel = BiometricChangeViewModel(router: router)
+
+    #expect(viewModel.state == .password)
+    #expect(viewModel.inputFieldMessage == nil)
+    #expect(viewModel.attempts == 0)
+    #expect(viewModel.inputFieldState == .normal)
+    #expect(viewModel.biometricType == .faceID)
+    #expect(viewModel.pinCode.isEmpty)
+    #expect(!viewModel.isSubmitEnabled)
   }
 
-  @MainActor
-  func testInitialState_hasBiometricAuth() {
-    let dependencies = makeDependencies()
-    let viewModel = BiometricChangeViewModel(router: dependencies.router)
-    XCTAssertEqual(viewModel.state, .password)
-    XCTAssertNil(viewModel.inputFieldMessage)
-    XCTAssertEqual(viewModel.attempts, 0)
-    XCTAssertEqual(viewModel.inputFieldState, .normal)
-    XCTAssertEqual(viewModel.biometricType, .faceID)
-    XCTAssertTrue(viewModel.pinCode.isEmpty)
-    XCTAssertFalse(viewModel.isSubmitEnabled)
+  @Test
+  mutating func initialState_biometricsNotEnrolled() {
+    getBiometricStateUseCase.callAsFunctionReturnValue = .notEnrolled
+
+    viewModel = BiometricChangeViewModel(router: router)
+
+    #expect(viewModel.state == .disabledBiometrics)
+    #expect(viewModel.inputFieldMessage == nil)
+    #expect(viewModel.attempts == 0)
+    #expect(viewModel.inputFieldState == .normal)
+    #expect(viewModel.biometricType == .faceID)
+    #expect(viewModel.pinCode.isEmpty)
   }
 
-  @MainActor
-  func testInitialState_noBiometricAuth() {
-    let dependencies = makeDependencies()
-    dependencies.getBiometricStateUseCase.callAsFunctionReturnValue = .notEnrolled
-    let viewModel = BiometricChangeViewModel(router: dependencies.router)
-    XCTAssertEqual(viewModel.state, .disabledBiometrics)
-    XCTAssertNil(viewModel.inputFieldMessage)
-    XCTAssertEqual(viewModel.attempts, 0)
-    XCTAssertEqual(viewModel.inputFieldState, .normal)
-    XCTAssertEqual(viewModel.biometricType, .faceID)
-    XCTAssertTrue(viewModel.pinCode.isEmpty)
+  @Test
+  mutating func initialState_attemptsGreaterThanZero() {
+    getLoginAttemptCounterUseCase.callAsFunctionKindReturnValue = 3
+
+    viewModel = BiometricChangeViewModel(router: router)
+
+    #expect(viewModel.attempts == 3)
+    #expect(viewModel.inputFieldState == .normal)
+    #expect(viewModel.inputFieldMessage != nil)
   }
 
-  @MainActor
-  func testHappyPath() async {
-    let dependencies = makeDependencies()
-    let pinCode = "123456"
-    let mockData = Data()
-    dependencies.getUniquePassphraseUseCase.callAsFunctionFromReturnValue = mockData
+  @Test
+  mutating func initialState_getAttemptsThrows_logsError() {
+    getLoginAttemptCounterUseCase.callAsFunctionKindThrowableError = TestingError.error
 
-    let viewModel = BiometricChangeViewModel(router: dependencies.router)
+    viewModel = BiometricChangeViewModel(router: router)
+
+    #expect(analytics.logErrorEventCallsCount == 1)
+
+    assertAnalyticsEvent {
+      if case .couldNotGetLoginAttemptCounter = $0 { true } else { false }
+    }
+  }
+
+  @Test
+  mutating func pinCode_userTypesAfterError_resetsErrorState() async {
+    getUniquePassphraseUseCase.callAsFunctionFromThrowableError = TestingError.error
+    await viewModel.submit()
+    #expect(viewModel.inputFieldState == .error)
+
+    viewModel.pinCode = Self.pinCode
+
+    #expect(viewModel.inputFieldState == .normal)
+  }
+
+  @Test(arguments: ["", "12345", " 12345", " 12345 ", "123 4"])
+  mutating func isSubmitEnabled_invalidPin_returnsFalse(pinCode: String) {
     viewModel.pinCode = pinCode
-    await viewModel.submit()
 
-    XCTAssertTrue(viewModel.isSubmitEnabled)
-    XCTAssertFalse(viewModel.pinCode.isEmpty)
-    XCTAssertEqual(dependencies.getUniquePassphraseUseCase.callAsFunctionFromReceivedPinCode, pinCode)
-    XCTAssertTrue(dependencies.getBiometricStateUseCase.callAsFunctionCalled)
-    XCTAssertTrue(dependencies.changeBiometricStatusUseCase.callAsFunctionWithCalled)
+    #expect(!viewModel.isSubmitEnabled)
   }
 
-  @MainActor
-  func testPassphraseFailure() async {
-    let dependencies = makeDependencies()
-    let pinCode = "123456"
-    dependencies.registerLoginAttemptCounterUseCase.callAsFunctionKindReturnValue = 1
-    dependencies.getUniquePassphraseUseCase.callAsFunctionFromThrowableError = TestingError.error
-
-    let viewModel = BiometricChangeViewModel(router: dependencies.router)
+  @Test(arguments: ["123456", " 123456", " 123456 ", "123 45"])
+  mutating func isSubmitEnabled_validPin_returnsTrue(pinCode: String) {
     viewModel.pinCode = pinCode
-    await viewModel.submit()
 
-    XCTAssertFalse(viewModel.pinCode.isEmpty)
-    XCTAssertEqual(dependencies.getUniquePassphraseUseCase.callAsFunctionFromReceivedInvocations.first, pinCode)
-    XCTAssertEqual(viewModel.inputFieldState, .error)
-    XCTAssertNotNil(viewModel.inputFieldMessage)
-    XCTAssertEqual(viewModel.attempts, 1)
+    #expect(viewModel.isSubmitEnabled)
   }
 
-  @MainActor
-  func testPassphraseFailure_thenSuccess() async {
-    let dependencies = makeDependencies()
-    let pinCode = "123456"
-    dependencies.registerLoginAttemptCounterUseCase.callAsFunctionKindReturnValue = 1
-    dependencies.getUniquePassphraseUseCase.callAsFunctionFromThrowableError = TestingError.error
-
-    let viewModel = BiometricChangeViewModel(router: dependencies.router)
-    viewModel.pinCode = pinCode
+  @Test
+  mutating func submit_success_changesBiometricStatusAndNavigates() async {
     await viewModel.submit()
 
-    XCTAssertFalse(viewModel.pinCode.isEmpty)
-    XCTAssertEqual(viewModel.inputFieldState, .error)
-    XCTAssertNotNil(viewModel.inputFieldMessage)
-    XCTAssertEqual(viewModel.attempts, 1)
+    #expect(viewModel.pinCode.isEmpty)
+    #expect(viewModel.inputFieldMessage == nil)
+    #expect(viewModel.attempts == 0)
+    #expect(viewModel.inputFieldState == .normal)
 
-    XCTAssertEqual(dependencies.getUniquePassphraseUseCase.callAsFunctionFromReceivedInvocations.first, pinCode)
+    #expect(getUniquePassphraseUseCase.callAsFunctionFromCallsCount == 1)
+    #expect(getUniquePassphraseUseCase.callAsFunctionFromReceivedPinCode == Self.pinCode)
 
-    let data = Data()
-    dependencies.getUniquePassphraseUseCase.callAsFunctionFromThrowableError = nil
-    dependencies.getUniquePassphraseUseCase.callAsFunctionFromReturnValue = data
+    #expect(changeBiometricStatusUseCase.callAsFunctionWithCallsCount == 1)
+    #expect(changeBiometricStatusUseCase.callAsFunctionWithReceivedUniquePassphrase == uniquePassphrase)
 
-    await viewModel.submit()
+    #expect(resetLoginAttemptCounterUseCase.callAsFunctionCallsCount == 1)
 
-    XCTAssertFalse(viewModel.pinCode.isEmpty)
-    XCTAssertEqual(dependencies.getUniquePassphraseUseCase.callAsFunctionFromReceivedInvocations.first, pinCode)
-    XCTAssertTrue(dependencies.getBiometricStateUseCase.callAsFunctionCalled)
-    XCTAssertEqual(dependencies.changeBiometricStatusUseCase.callAsFunctionWithReceivedUniquePassphrase, data)
+    #expect(router.popCalled)
   }
 
-  @MainActor
-  func testChangeBiometricStatus_failure() async {
-    let dependencies = makeDependencies()
-    let pinCode = "123456"
-    let data = Data()
-    dependencies.getUniquePassphraseUseCase.callAsFunctionFromReturnValue = data
-    dependencies.changeBiometricStatusUseCase.callAsFunctionWithThrowableError = TestingError.error
+  @Test
+  mutating func submit_getUniquePassphraseThrows_showsAndLogsError() async {
+    viewModel.pinCode = Self.pinCode
+    getUniquePassphraseUseCase.callAsFunctionFromThrowableError = TestingError.error
 
-    let viewModel = BiometricChangeViewModel(router: dependencies.router)
-    viewModel.pinCode = pinCode
     await viewModel.submit()
 
-    XCTAssertFalse(viewModel.pinCode.isEmpty)
-    XCTAssertEqual(viewModel.inputFieldState, .error)
-    XCTAssertNotNil(viewModel.inputFieldMessage)
-    XCTAssertEqual(viewModel.attempts, 0)
+    #expect(viewModel.pinCode == Self.pinCode)
+    #expect(viewModel.inputFieldMessage?.contains(TestingError.error.code) == true)
+    #expect(viewModel.attempts == registeredAttempts)
+    #expect(viewModel.inputFieldState == .error)
+    #expect(!router.popCalled)
 
-    XCTAssertEqual(dependencies.getUniquePassphraseUseCase.callAsFunctionFromReceivedInvocations.first, pinCode)
+    #expect(changeBiometricStatusUseCase.callAsFunctionWithCallsCount == 0)
+
+    #expect(analytics.logErrorEventCallsCount == 1)
+    #expect(analytics.logErrorEventReceivedErrorEvent?.error() as? TestingError == .error)
   }
 
-  @MainActor
-  func testChangeBiometricStatus_userCancel() async {
-    let dependencies = makeDependencies()
-    let pinCode = "123456"
-    let data = Data()
-    dependencies.getUniquePassphraseUseCase.callAsFunctionFromReturnValue = data
-    dependencies.changeBiometricStatusUseCase.callAsFunctionWithThrowableError = ChangeBiometricStatusError.userCancel
+  @Test
+  mutating func submit_getUniquePassphraseWrongPassphrase_showsError() async {
+    viewModel.pinCode = Self.pinCode
+    getUniquePassphraseUseCase.callAsFunctionFromThrowableError = UniquePassphraseRepositoryError.missingUniquePassphrase
 
-    let viewModel = BiometricChangeViewModel(router: dependencies.router)
-    viewModel.pinCode = pinCode
     await viewModel.submit()
 
-    XCTAssertFalse(viewModel.pinCode.isEmpty)
-    XCTAssertEqual(viewModel.inputFieldState, .normal)
-    XCTAssertNil(viewModel.inputFieldMessage)
-    XCTAssertEqual(viewModel.attempts, 0)
+    #expect(viewModel.pinCode == Self.pinCode)
+    #expect(viewModel.inputFieldMessage?.contains(UniquePassphraseRepositoryError.missingUniquePassphrase.code) == false)
+    #expect(viewModel.attempts == registeredAttempts)
+    #expect(viewModel.inputFieldState == .error)
+    #expect(!router.popCalled)
 
-    XCTAssertEqual(dependencies.getUniquePassphraseUseCase.callAsFunctionFromReceivedInvocations.first, pinCode)
+    #expect(changeBiometricStatusUseCase.callAsFunctionWithCallsCount == 0)
+
+    #expect(!analytics.logErrorEventCalled)
+  }
+
+  @Test
+  mutating func submit_changeBiometricStatusFailure_showsError() async {
+    viewModel.pinCode = Self.pinCode
+    changeBiometricStatusUseCase.callAsFunctionWithThrowableError = TestingError.error
+
+    await viewModel.submit()
+
+    #expect(viewModel.pinCode == Self.pinCode)
+    #expect(viewModel.inputFieldMessage?.contains(TestingError.error.code) == true)
+    #expect(viewModel.attempts == registeredAttempts)
+    #expect(viewModel.inputFieldState == .error)
+    #expect(!router.popCalled)
+
+    #expect(analytics.logErrorEventCallsCount == 1)
+    #expect(analytics.logErrorEventReceivedErrorEvent?.error() as? TestingError == .error)
+  }
+
+  @Test
+  mutating func submit_userCancel_resetsState() async {
+    viewModel.pinCode = Self.pinCode
+    changeBiometricStatusUseCase.callAsFunctionWithThrowableError = ChangeBiometricStatusError.userCancel
+
+    await viewModel.submit()
+
+    #expect(viewModel.pinCode.isEmpty)
+    #expect(viewModel.inputFieldState == .normal)
+    #expect(viewModel.inputFieldMessage == nil)
+    #expect(viewModel.attempts == 0)
+    #expect(!router.popCalled)
+
+    #expect(registerLoginAttemptUseCase.callAsFunctionKindCallsCount == 0)
+  }
+
+  @Test
+  mutating func submit_registerAttemptThrows_logsError() async {
+    viewModel.pinCode = Self.pinCode
+    getUniquePassphraseUseCase.callAsFunctionFromThrowableError = UniquePassphraseRepositoryError.missingUniquePassphrase
+    registerLoginAttemptUseCase.callAsFunctionKindThrowableError = TestingError.error
+
+    await viewModel.submit()
+
+    #expect(viewModel.attempts == 1)
+    #expect(!router.popCalled)
+    #expect(!changeBiometricStatusUseCase.callAsFunctionWithCalled)
+
+    #expect(analytics.logErrorEventCallsCount == 1)
+
+    assertAnalyticsEvent {
+      if case .couldNotRegisterLoginAttempt = $0 { true } else { false }
+    }
+  }
+
+  @Test
+  mutating func submit_resetCounterThrows_logsError() async {
+    viewModel.pinCode = Self.pinCode
+    resetLoginAttemptCounterUseCase.callAsFunctionThrowableError = TestingError.error
+
+    await viewModel.submit()
+
+    #expect(router.popCalled)
+    #expect(analytics.logErrorEventCallsCount == 1)
+
+    assertAnalyticsEvent {
+      if case .couldNotResetLoginAttemptCounter = $0 { true } else { false }
+    }
+  }
+
+  @Test
+  mutating func submit_reachingAttemptsLimit_locksWallet() async {
+    getUniquePassphraseUseCase.callAsFunctionFromThrowableError = PinCodeError.wrongPinCode
+    Container.shared.attemptsLimit.register { 1 }
+    viewModel = BiometricChangeViewModel(router: router)
+    let notifications = NotificationCenter.default.notifications(named: .logout)
+    viewModel.pinCode = Self.pinCode
+
+    await viewModel.submit()
+
+    let iterator = notifications.makeAsyncIterator()
+    _ = await iterator.next()
+
+    #expect(viewModel.attempts == registeredAttempts)
+    #expect(viewModel.inputFieldState == .error)
+
+    #expect(!router.popCalled)
+    #expect(lockWalletUseCase.callAsFunctionCallsCount == 1)
+  }
+
+  @Test
+  mutating func submit_reachingAttemptsLimitAndLockThrows_logsAndLogouts() async {
+    getUniquePassphraseUseCase.callAsFunctionFromThrowableError = UniquePassphraseRepositoryError.missingUniquePassphrase
+    lockWalletUseCase.callAsFunctionThrowableError = TestingError.error
+    Container.shared.attemptsLimit.register { 1 }
+    viewModel = BiometricChangeViewModel(router: router)
+
+    let notifications = NotificationCenter.default.notifications(named: .logout)
+
+    viewModel.pinCode = Self.pinCode
+    await viewModel.submit()
+
+    let iterator = notifications.makeAsyncIterator()
+    _ = await iterator.next()
+
+    #expect(!router.popCalled)
+    #expect(analytics.logErrorEventCallsCount == 1)
+
+    assertAnalyticsEvent {
+      if case .couldNotLockWallet = $0 { true } else { false }
+    }
+  }
+
+  @Test
+  mutating func onAppear_withAttempts_resetsInputFieldState() {
+    viewModel.attempts = 1
+    viewModel.inputFieldState = .error
+
+    viewModel.onAppear()
+
+    #expect(viewModel.inputFieldMessage == nil)
+    #expect(viewModel.attempts == 0)
+    #expect(viewModel.inputFieldState == .normal)
   }
 
   // MARK: Private
 
-  private struct Dependencies {
-    let router: BiometricChangeRouterRoutes
-    let getUniquePassphraseUseCase: GetUniquePassphraseUseCaseProtocolSpy
-    let lockWalletUseCase: LockWalletUseCaseProtocolSpy
-    let registerLoginAttemptCounterUseCase: RegisterLoginAttemptCounterUseCaseProtocolSpy
-    let getLoginAttemptCounterUseCase: GetLoginAttemptCounterUseCaseProtocolSpy
-    let resetLoginAttemptCounterUseCase: ResetLoginAttemptCounterUseCaseProtocolSpy
-    let changeBiometricStatusUseCase: ChangeBiometricStatusUseCaseProtocolSpy
-    let getBiometricStateUseCase: GetBiometricStateUseCaseProtocolSpy
-    let getBiometricTypeUseCase: GetBiometricTypeUseCaseProtocolSpy
-  }
+  private static let pinCode = "123456"
 
-  @MainActor
-  private func makeDependencies() -> Dependencies {
+  private let uniquePassphrase = Data(pinCode.utf8)
+  private let registeredAttempts = 2
+
+  private var router: BiometricChangeRouterRoutesMock!
+  private var getUniquePassphraseUseCase: GetUniquePassphraseUseCaseProtocolSpy!
+  private var changeBiometricStatusUseCase: ChangeBiometricStatusUseCaseProtocolSpy!
+  private var getBiometricStateUseCase: GetBiometricStateUseCaseProtocolSpy!
+  private var getLoginAttemptCounterUseCase: GetLoginAttemptCounterUseCaseProtocolSpy!
+  private var resetLoginAttemptCounterUseCase: ResetLoginAttemptCounterUseCaseProtocolSpy!
+  private var registerLoginAttemptUseCase: RegisterLoginAttemptUseCaseProtocolSpy!
+  private var lockWalletUseCase: LockWalletUseCaseProtocolSpy!
+  private var analytics: AnalyticsProtocolSpy!
+
+  private var viewModel: BiometricChangeViewModel!
+
+  private mutating func registerMocks() {
     let router = BiometricChangeRouterRoutesMock()
+
     let getUniquePassphraseUseCase = GetUniquePassphraseUseCaseProtocolSpy()
     let changeBiometricStatusUseCase = ChangeBiometricStatusUseCaseProtocolSpy()
     let getBiometricStateUseCase = GetBiometricStateUseCaseProtocolSpy()
-    getBiometricStateUseCase.callAsFunctionReturnValue = .enabled
-
-    let lockWalletUseCase = LockWalletUseCaseProtocolSpy()
-    let registerLoginAttemptCounterUseCase = RegisterLoginAttemptCounterUseCaseProtocolSpy()
-    registerLoginAttemptCounterUseCase.callAsFunctionKindReturnValue = 0
     let getLoginAttemptCounterUseCase = GetLoginAttemptCounterUseCaseProtocolSpy()
-    getLoginAttemptCounterUseCase.callAsFunctionKindReturnValue = 0
     let resetLoginAttemptCounterUseCase = ResetLoginAttemptCounterUseCaseProtocolSpy()
-    let getBiometricTypeUseCase = GetBiometricTypeUseCaseProtocolSpy()
-    getBiometricTypeUseCase.callAsFunctionReturnValue = .faceID
-    let pinCodeSize = 6
+    let registerLoginAttemptUseCase = RegisterLoginAttemptUseCaseProtocolSpy()
+    let lockWalletUseCase = LockWalletUseCaseProtocolSpy()
+    let analytics = AnalyticsProtocolSpy()
 
-    Container.shared.getUniquePassphraseUseCase.register { @MainActor in getUniquePassphraseUseCase }
-    Container.shared.changeBiometricStatusUseCase.register { @MainActor in changeBiometricStatusUseCase }
-    Container.shared.getBiometricStateUseCase.register { @MainActor in getBiometricStateUseCase }
+    getBiometricStateUseCase.callAsFunctionReturnValue = .enabled
+    getLoginAttemptCounterUseCase.callAsFunctionKindReturnValue = 0
 
-    Container.shared.lockWalletUseCase.register { @MainActor in lockWalletUseCase }
-    Container.shared.registerLoginAttemptCounterUseCase.register { @MainActor in registerLoginAttemptCounterUseCase }
-    Container.shared.getLoginAttemptCounterUseCase.register { @MainActor in getLoginAttemptCounterUseCase }
-    Container.shared.resetLoginAttemptCounterUseCase.register { @MainActor in resetLoginAttemptCounterUseCase }
-    Container.shared.getBiometricTypeUseCase.register { @MainActor in getBiometricTypeUseCase }
-    Container.shared.pinCodeMinimumSize.register { @MainActor in pinCodeSize }
+    Container.shared.getUniquePassphraseUseCase.register { getUniquePassphraseUseCase }
+    Container.shared.changeBiometricStatusUseCase.register { changeBiometricStatusUseCase }
+    Container.shared.getBiometricStateUseCase.register { getBiometricStateUseCase }
+    Container.shared.getLoginAttemptCounterUseCase.register { getLoginAttemptCounterUseCase }
+    Container.shared.resetLoginAttemptCounterUseCase.register { resetLoginAttemptCounterUseCase }
+    Container.shared.registerLoginAttemptUseCase.register { registerLoginAttemptUseCase }
+    Container.shared.lockWalletUseCase.register { lockWalletUseCase }
+    Container.shared.analytics.register { analytics }
+    Container.shared.pinCodeMinimumSize.register { 6 }
 
-    return Dependencies(
-      router: router,
-      getUniquePassphraseUseCase: getUniquePassphraseUseCase,
-      lockWalletUseCase: lockWalletUseCase,
-      registerLoginAttemptCounterUseCase: registerLoginAttemptCounterUseCase,
-      getLoginAttemptCounterUseCase: getLoginAttemptCounterUseCase,
-      resetLoginAttemptCounterUseCase: resetLoginAttemptCounterUseCase,
-      changeBiometricStatusUseCase: changeBiometricStatusUseCase,
-      getBiometricStateUseCase: getBiometricStateUseCase,
-      getBiometricTypeUseCase: getBiometricTypeUseCase)
+    self.router = router
+    self.getUniquePassphraseUseCase = getUniquePassphraseUseCase
+    self.changeBiometricStatusUseCase = changeBiometricStatusUseCase
+    self.getBiometricStateUseCase = getBiometricStateUseCase
+    self.getLoginAttemptCounterUseCase = getLoginAttemptCounterUseCase
+    self.resetLoginAttemptCounterUseCase = resetLoginAttemptCounterUseCase
+    self.registerLoginAttemptUseCase = registerLoginAttemptUseCase
+    self.lockWalletUseCase = lockWalletUseCase
+    self.analytics = analytics
   }
 
+  private func createSuccessState() {
+    getUniquePassphraseUseCase.callAsFunctionFromReturnValue = uniquePassphrase
+    registerLoginAttemptUseCase.callAsFunctionKindReturnValue = registeredAttempts
+  }
+
+  private func assertAnalyticsEvent(index: Int = 0, matches predicate: (BiometricChangeViewModel.AnalyticsErrorEvent) -> Bool) {
+    guard
+      let event = analytics.logErrorEventReceivedInvocations[index] as? BiometricChangeViewModel.AnalyticsErrorEvent
+    else {
+      Issue.record("No analytics event")
+      return
+    }
+
+    #expect(predicate(event))
+    #expect(event.error() as? TestingError == .error)
+  }
 }

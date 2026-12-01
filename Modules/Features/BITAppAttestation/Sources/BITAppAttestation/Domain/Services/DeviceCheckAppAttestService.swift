@@ -3,7 +3,7 @@ import Spyable
 
 // MARK: - DeviceCheckAppAttestServiceProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol DeviceCheckAppAttestServiceProtocol: Sendable {
   func generateKey() async throws -> String
   func attestKey(_ keyId: String, clientDataHash: Data) async throws -> Data

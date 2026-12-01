@@ -1,12 +1,13 @@
+import BITCore
 import BITCrypto
 import DidResolver
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - DidResolverHelperProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol DidResolverHelperProtocol: Sendable {
   func getDid(from kid: String?) throws -> String
   func getJWK(from kid: String?) async throws -> JWK
@@ -15,11 +16,20 @@ public protocol DidResolverHelperProtocol: Sendable {
 
 // MARK: - DidResolverHelperError
 
-enum DidResolverHelperError: String, Error {
-  case invalidKeyIdentifier
-  case invalidDidUrl
-  case didDocumentDeactivated
-  case jwkError
+enum DidResolverHelperError: String, AppError {
+  case invalidKeyIdentifier = "DR000"
+  case jwkError = "DR300"
+  case invalidDidUrl = "DR301"
+  case didDocumentDeactivated = "DR400"
+
+  var failureReason: String? {
+    switch self {
+    case .invalidKeyIdentifier: "Received key identifier (kid) is null"
+    case .jwkError: "Could not decode JWK from DID document"
+    case .invalidDidUrl: "DID resolves to an invalid URL"
+    case .didDocumentDeactivated: "DID document is deactivated"
+    }
+  }
 }
 
 // MARK: - DidResolverHelper
@@ -37,7 +47,7 @@ struct DidResolverHelper: DidResolverHelperProtocol {
     guard let kid else { throw DidResolverHelperError.invalidKeyIdentifier }
 
     let did = try getDidFromAbsoluteKid(absoluteKid: kid)
-    let didDocument = try await resolve(did: did)
+    let didDocument = try await didResolverRepository.fetchDidDoc(for: did)
 
     if didDocument.getDeactivated() {
       throw DidResolverHelperError.didDocumentDeactivated
@@ -63,13 +73,6 @@ struct DidResolverHelper: DidResolverHelperProtocol {
   // MARK: Private
 
   @Injected(\.didResolverRepository) private var didResolverRepository: DidResolverRepositoryProtocol
-
-  private func resolve(did: Did) async throws -> DidDoc {
-    guard let url = URL(string: did.getHttpsUrl()) else { throw DidResolverHelperError.invalidDidUrl }
-    let didLog = try await didResolverRepository.fetchDidLog(from: url)
-    return try did.resolveAll(didLog: didLog).getDidDoc()
-  }
-
 }
 
 extension JWK {

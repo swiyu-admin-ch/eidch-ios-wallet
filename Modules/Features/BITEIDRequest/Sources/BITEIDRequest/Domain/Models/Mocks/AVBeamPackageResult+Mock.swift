@@ -7,9 +7,9 @@ extension AVBeamPackageResult: Mockable {
 
   struct Mock {
 
-    nonisolated(unsafe) static let sample = Self.with()
+    static let sample = Self.with()
 
-    nonisolated(unsafe) static let defaultExtractedData: [Int: String] = [
+    static let defaultExtractedData: [Int: String] = [
       1: "name",
       43: "MINDERJAEHRIGE",
       44: "ANNETTE",
@@ -20,7 +20,7 @@ extension AVBeamPackageResult: Mockable {
       66: "MINDERJAEHRIGE<<ANNETTE<<<<<<<",
     ]
 
-    nonisolated(unsafe) static let mrzData: [Int: String] = [
+    static let mrzData: [Int: String] = [
       64: "ID<<<I7A<<<<<<7<<<<<<<<<<<<<<<",
       65: "1001015X3012316<<<<<<<<<<<<<<2",
       66: "MINDERJAEHRIGE<<ANNETTE<<<<<<<",

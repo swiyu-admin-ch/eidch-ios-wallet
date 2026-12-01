@@ -1,5 +1,5 @@
 // swiftlint:disable implicitly_unwrapped_optional
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITCore
 @testable import BITCredential

@@ -1,12 +1,12 @@
 import BITCredentialShared
 import BITVault
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - KeyBindingGeneratorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol KeyBindingGeneratorProtocol: Sendable {
   func generate(from keyPair: VaultKeyPair?) throws -> KeyBinding?
 }

@@ -9,8 +9,9 @@ extension InvitationError {
     case .noConnection: Assets.noWifi.swiftUIImage
     case .expiredInvitation,
          .validationFailed: Assets.credential.swiftUIImage
-    case .expiredPresentationRequest,
-         .notFoundPresentationRequest,
+    case .expiredAuthorizationRequest,
+         .invalidAuthorizationRequest,
+         .notFoundAuthorizationRequest,
          .unknownIssuer: Assets.questionmarkSquare.swiftUIImage
     case .invalidQRCode: Assets.qrcode.swiftUIImage
     default: nil
@@ -24,9 +25,9 @@ extension InvitationError {
     case .unknownIssuer: L10n.tkErrorNotregisteredTitle
     case .validationFailed: L10n.tkErrorInvitationcredentialTitle
     case .invalidQRCode: L10n.tkErrorInvitationcredentialTitle
-    case .expiredPresentationRequest,
-         .invalidPresentationRequest,
-         .notFoundPresentationRequest: L10n.tkErrorInvalidrequestTitle
+    case .expiredAuthorizationRequest,
+         .invalidAuthorizationRequest,
+         .notFoundAuthorizationRequest: L10n.tkErrorInvalidrequestTitle
     default: nil
     }
   }
@@ -38,9 +39,9 @@ extension InvitationError {
     case .unknownIssuer: L10n.tkErrorNotregisteredBody
     case .validationFailed: L10n.tkErrorInvitationcredentialBody
     case .invalidQRCode: L10n.tkErrorInvitationcredentialBody
-    case .expiredPresentationRequest,
-         .invalidPresentationRequest,
-         .notFoundPresentationRequest: L10n.tkErrorInvalidrequestBody
+    case .expiredAuthorizationRequest,
+         .invalidAuthorizationRequest,
+         .notFoundAuthorizationRequest: L10n.tkErrorInvalidrequestBody
     default: nil
     }
   }

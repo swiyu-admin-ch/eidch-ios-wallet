@@ -1,7 +1,7 @@
 import BITEIDRequestShared
 import BITL10n
 import BITNavigation
-import Factory
+import FactoryKit
 import SwiftUI
 
 @MainActor

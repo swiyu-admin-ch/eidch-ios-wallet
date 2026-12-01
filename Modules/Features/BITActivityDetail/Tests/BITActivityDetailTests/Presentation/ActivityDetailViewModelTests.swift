@@ -1,139 +1,194 @@
-// swiftlint:disable implicitly_unwrapped_optional force_unwrapping
-import Factory
-import XCTest
+import FactoryKit
+import FactoryTesting
+import Foundation
+import Testing
 @testable import BITActivity
 @testable import BITActivityDetail
+@testable import BITAnalytics
 @testable import BITCredential
 @testable import BITCredentialShared
 @testable import BITL10n
+@testable import BITNonCompliance
 @testable import BITTestingCore
 @testable import BITTheming
 
+// MARK: - ActivityDetailViewModelTests
+
 @MainActor
-final class ActivityDetailViewModelTests: XCTestCase {
+@Suite(.container)
+struct ActivityDetailViewModelTests {
 
-  // MARK: Internal
+  // MARK: Lifecycle
 
-  override func setUp() async throws {
-    try await super.setUp()
-    registerMocks()
-    createSuccessState()
+  init() {
+    let getActivityDetailUseCaseSpy = GetActivityDetailUseCaseProtocolSpy()
+    let deleteActivityUseCaseSpy = DeleteActivityUseCaseProtocolSpy()
+    let analyticsSpy = AnalyticsProtocolSpy()
+    getActivityDetailUseCaseSpy.callAsFunctionReturnValue = Self.activityDetailMock
+    Container.shared.getActivityDetailUseCase.register { getActivityDetailUseCaseSpy }
+    Container.shared.deleteActivityUseCase.register { deleteActivityUseCaseSpy }
+    Container.shared.analytics.register { analyticsSpy }
+    Container.shared.isNonComplianceReportEnabled.register { true }
+
+    self.getActivityDetailUseCaseSpy = getActivityDetailUseCaseSpy
+    self.deleteActivityUseCaseSpy = deleteActivityUseCaseSpy
+    self.analyticsSpy = analyticsSpy
     viewModel = ActivityDetailViewModel(activityIdMock)
   }
 
-  override func tearDown() async throws {
-    Container.shared.reset()
-    try await super.tearDown()
-  }
+  // MARK: Internal
 
-  func testOnColorScheme_success_stateIsResult() async {
+  @Test
+  func onColorScheme_success_stateIsResult() async throws {
     await viewModel.send(.onColorSchemeChange(colorScheme: colorSchemeMock))
 
-    if case .result(let result) = viewModel.state {
-      XCTAssertEqual(result.activity.id, activityDetailMock.id)
-      XCTAssertEqual(result.credential.name, activityDetailMock.credential.displays.first?.name)
-      XCTAssertEqual(result.credential.clusters.count, 1)
-      XCTAssertEqual(result.actor.viewModel.name, activityDetailMock.actorDisplay?.name)
-      XCTAssertTrue(result.actor.isReportAllowed)
-    } else {
-      XCTFail("Expected result state")
-    }
+    let result = try #require(viewModel.state.result)
+    #expect(result.activity.id == Self.activityDetailMock.id)
+    #expect(result.credential.name == Self.activityDetailMock.credential.displays.first?.name)
+    #expect(result.credential.clusters.count == 1)
+    #expect(result.actor.viewModel.name == Self.activityDetailMock.actorDisplay?.name)
+    #expect(result.actor.isReportAllowed)
   }
 
-  func testOnColorScheme_checkAppActor_reportActorNotAllowed() async {
+  @Test
+  func onColorScheme_checkAppActor_reportActorNotAllowed() async throws {
     getActivityDetailUseCaseSpy.callAsFunctionReturnValue = ActivityDetail.Mock.make(actorTrust: .trustedCheckApp)
 
     await viewModel.send(.onColorSchemeChange(colorScheme: colorSchemeMock))
 
-    if case .result(let result) = viewModel.state {
-      XCTAssertFalse(result.actor.isReportAllowed)
-    } else {
-      XCTFail("Expected result state")
-    }
+    let result = try #require(viewModel.state.result)
+    #expect(!result.actor.isReportAllowed)
   }
 
-  func testOnColorScheme_success_passesArguments() async {
+  @Test
+  func onColorScheme_success_passesArguments() async {
     await viewModel.send(.onColorSchemeChange(colorScheme: colorSchemeMock))
 
-    XCTAssertEqual(getActivityDetailUseCaseSpy.callAsFunctionReceivedActivityId, activityIdMock)
+    #expect(getActivityDetailUseCaseSpy.callAsFunctionReceivedActivityId == activityIdMock)
   }
 
-  func testOnColorScheme_useCaseThrowsError_stateIsError() async {
+  @Test
+  func onColorScheme_useCaseThrowsError_stateIsError() async {
     getActivityDetailUseCaseSpy.callAsFunctionThrowableError = TestingError.error
 
     await viewModel.send(.onColorSchemeChange(colorScheme: colorSchemeMock))
 
-    if case .error(let error) = viewModel.state {
-      XCTAssertEqual(error as? TestingError, .error)
-    } else {
-      XCTFail("Expected error state")
+    guard case .error(let event) = viewModel.state else {
+      Issue.record("Expected error state")
+      return
     }
+    #expect(event.error() as? TestingError == .error)
   }
 
-  func testDeleteActivity_deleteConfirmationPresented() async {
-    XCTAssertFalse(viewModel.isDeleteConfirmationPresented)
+  @Test
+  func onColorScheme_issuanceEvidence_resolvesIssuanceReportDestination() async {
+    await viewModel.send(.onColorSchemeChange(colorScheme: colorSchemeMock))
+
+    guard case .external(.issuanceReport(let input)) = viewModel.destination else {
+      Issue.record("Expected an issuance report destination")
+      return
+    }
+    #expect(Self.activityDetailMock.reportEvidence == .issuance(input.evidence))
+    #expect(input.actorName == Self.activityDetailMock.actorDisplay?.name)
+    #expect(input.actorImage == Self.activityDetailMock.actorDisplay?.image)
+  }
+
+  @Test
+  func onColorScheme_presentationEvidence_resolvesPresentationReportDestination() async {
+    getActivityDetailUseCaseSpy.callAsFunctionReturnValue = ActivityDetail.Mock.make(
+      actorTrust: .trusted,
+      reportEvidence: .presentation(PresentationActivityEvidence.Mock.default))
+
+    await viewModel.send(.onColorSchemeChange(colorScheme: colorSchemeMock))
+
+    guard case .external(.presentationReport(let input)) = viewModel.destination else {
+      Issue.record("Expected a presentation report destination")
+      return
+    }
+    #expect(input.evidence == PresentationActivityEvidence.Mock.default)
+  }
+
+  @Test
+  func onColorScheme_reportDisabled_resolvesNoReportDestination() async {
+    Container.shared.isNonComplianceReportEnabled.register { false }
+    let viewModel = ActivityDetailViewModel(activityIdMock)
+
+    await viewModel.send(.onColorSchemeChange(colorScheme: colorSchemeMock))
+
+    #expect(viewModel.destination == nil)
+  }
+
+  @Test
+  func deleteActivity_deleteConfirmationPresented() async {
+    #expect(!viewModel.isDeleteConfirmationPresented)
 
     await viewModel.send(.deleteActivity)
 
-    XCTAssertTrue(viewModel.isDeleteConfirmationPresented)
+    #expect(viewModel.isDeleteConfirmationPresented)
   }
 
-  func testActivityDeletionConfirmed_success_hidesDeleteConfirmation() async {
+  @Test
+  func activityDeletionConfirmed_success_hidesDeleteConfirmation() async {
     viewModel.isDeleteConfirmationPresented = true
 
     await viewModel.send(.activityDeletionConfirmed)
 
-    XCTAssertFalse(viewModel.isDeleteConfirmationPresented)
-    XCTAssertEqual(deleteActivityUseCaseSpy.callAsFunctionCallsCount, 1)
-    XCTAssertEqual(deleteActivityUseCaseSpy.callAsFunctionReceivedActivityId, activityIdMock)
+    #expect(!viewModel.isDeleteConfirmationPresented)
+    #expect(deleteActivityUseCaseSpy.callAsFunctionCallsCount == 1)
+    #expect(deleteActivityUseCaseSpy.callAsFunctionReceivedActivityId == activityIdMock)
   }
 
-  func testActivityDeletionConfirmed_useCaseThrowsError_justRuns() async {
+  @Test
+  func activityDeletionConfirmed_useCaseThrowsError_logsErrorOnly() async {
     viewModel.isDeleteConfirmationPresented = true
     deleteActivityUseCaseSpy.callAsFunctionThrowableError = TestingError.error
 
     await viewModel.send(.activityDeletionConfirmed)
 
-    XCTAssertFalse(viewModel.isDeleteConfirmationPresented)
+    #expect(!viewModel.isDeleteConfirmationPresented)
+    guard
+      case .couldNotDeleteActivity(let error) = analyticsSpy.logErrorEventReceivedErrorEvent as? ActivityDetailViewModel.AnalyticsErrorEvent,
+      error as? TestingError == TestingError.error
+    else {
+      Issue.record("Wrong error event")
+      return
+    }
   }
 
-  func testNonComplianceReportSent_setsToast() async {
-    XCTAssertNil(viewModel.toast)
+  @Test
+  func nonComplianceReportSent_setsToast() async {
+    #expect(viewModel.toast == nil)
 
     await viewModel.send(.nonComplianceReportSent)
 
-    XCTAssertNotNil(viewModel.toast)
+    #expect(viewModel.toast != nil)
   }
 
-  func testClearToast_resetsToastState() async {
+  @Test
+  func clearToast_resetsToastState() async {
     viewModel.toast = Toast("test")
 
     await viewModel.send(.clearToast)
 
-    XCTAssertNil(viewModel.toast)
+    #expect(viewModel.toast == nil)
   }
 
   // MARK: Private
 
+  private static let activityDetailMock = ActivityDetail.Mock.trustedIssuance
+
   private let colorSchemeMock = "colorScheme"
   private let activityIdMock = UUID()
-  private let activityDetailMock = ActivityDetail.Mock.trustedIssuance
 
-  private var getActivityDetailUseCaseSpy: GetActivityDetailUseCaseProtocolSpy!
-  private var deleteActivityUseCaseSpy: DeleteActivityUseCaseProtocolSpy!
+  private let getActivityDetailUseCaseSpy: GetActivityDetailUseCaseProtocolSpy
+  private let deleteActivityUseCaseSpy: DeleteActivityUseCaseProtocolSpy
+  private let analyticsSpy: AnalyticsProtocolSpy
+  private let viewModel: ActivityDetailViewModel
+}
 
-  private var viewModel: ActivityDetailViewModel!
-
-  private func registerMocks() {
-    let getActivityDetailUseCaseSpy = GetActivityDetailUseCaseProtocolSpy()
-    self.getActivityDetailUseCaseSpy = getActivityDetailUseCaseSpy
-    let deleteActivityUseCaseSpy = DeleteActivityUseCaseProtocolSpy()
-    self.deleteActivityUseCaseSpy = deleteActivityUseCaseSpy
-    Container.shared.getActivityDetailUseCase.register { @MainActor in getActivityDetailUseCaseSpy }
-    Container.shared.deleteActivityUseCase.register { @MainActor in deleteActivityUseCaseSpy }
-  }
-
-  private func createSuccessState() {
-    getActivityDetailUseCaseSpy.callAsFunctionReturnValue = activityDetailMock
+extension ActivityDetailState {
+  fileprivate var result: Result? {
+    guard case .result(let result) = self else { return nil }
+    return result
   }
 }

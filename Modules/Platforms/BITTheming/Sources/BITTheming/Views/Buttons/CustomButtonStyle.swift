@@ -87,26 +87,11 @@ public struct CustomButton: View {
   // MARK: Public
 
   public var body: some View {
-    configuration.label
-      .lineLimit(sizeCategory.isAccessibilityCategory ? nil : 1)
-      .padding(.horizontal, horizontalPadding)
-      .padding(.vertical, verticalPadding)
-      .font(font)
-      .background(isEnabled ? buttonConfiguration.backgroundColor : buttonConfiguration.backgroundColorDisabled)
-      .if(buttonConfiguration.isMaterialEnabled, transform: {
-        $0.background(isEnabled ? .thinMaterial : .ultraThinMaterial, in: .capsule)
-      })
-      .background(configuration.isPressed ? .black.opacity(0.3) : .clear)
-      .foregroundColor(isEnabled ? buttonConfiguration.foregroundColor : buttonConfiguration.foregroundColorDisabled)
-      .progressViewStyle(CircularProgressViewStyle(tint: isEnabled ? buttonConfiguration.progressViewTint : ThemingAssets.Label.tertiary.swiftUIColor))
-      .clipShape(shape)
-      .contentShape(.accessibility, shape)
-      .overlay {
-        shape.stroke(buttonConfiguration.borderColor, lineWidth: buttonConfiguration.borderWidth)
-      }
-      .scaleEffect(configuration.isPressed ? CGSize(width: 0.95, height: 0.95) : CGSize(width: 1.0, height: 1.0))
-      .animation(.interactiveSpring, value: configuration.isPressed)
-      .border(width: accessibilityShowButtonShapes ? 1 : 0, color: ThemingAssets.Brand.Core.black.swiftUIColor)
+    if #available(iOS 26, *) {
+      glassBody
+    } else {
+      legacyBody
+    }
   }
 
   // MARK: Internal
@@ -120,6 +105,10 @@ public struct CustomButton: View {
   @Environment(\.accessibilityShowButtonShapes) private var accessibilityShowButtonShapes
   @Environment(\.isEnabled) private var isEnabled: Bool
   @Environment(\.sizeCategory) private var sizeCategory
+
+  private var backgroundColor: Color {
+    isEnabled ? buttonConfiguration.backgroundColor : buttonConfiguration.backgroundColorDisabled
+  }
 
   private var horizontalPadding: CGFloat {
     switch controlSize {
@@ -165,6 +154,43 @@ public struct CustomButton: View {
 
   private var cornerRadius: CGFloat {
     buttonConfiguration.cornerRadius ?? (sizeCategory.isAccessibilityCategory ? .x6 : .x30)
+  }
+
+  private var content: some View {
+    configuration.label
+      .lineLimit(sizeCategory.isAccessibilityCategory ? nil : 1)
+      .padding(.horizontal, horizontalPadding)
+      .padding(.vertical, verticalPadding)
+      .font(font)
+      .foregroundColor(isEnabled ? buttonConfiguration.foregroundColor : buttonConfiguration.foregroundColorDisabled)
+      .progressViewStyle(CircularProgressViewStyle(tint: isEnabled ? buttonConfiguration.progressViewTint : ThemingAssets.Label.tertiary.swiftUIColor))
+  }
+
+  @available(iOS 26, *)
+  private var glassBody: some View {
+    customStyle(content.glassEffect(.regular.tint(backgroundColor), in: shape))
+  }
+
+  private var legacyBody: some View {
+    customStyle(
+      content
+        .background(backgroundColor)
+        .if(buttonConfiguration.isMaterialEnabled, transform: {
+          $0.background(isEnabled ? .thinMaterial : .ultraThinMaterial, in: .capsule)
+        })
+        .background(configuration.isPressed ? .black.opacity(0.3) : .clear)
+        .clipShape(shape))
+  }
+
+  private func customStyle(_ view: some View) -> some View {
+    view
+      .contentShape([.interaction, .accessibility], shape)
+      .overlay {
+        shape.stroke(buttonConfiguration.borderColor, lineWidth: buttonConfiguration.borderWidth)
+      }
+      .scaleEffect(configuration.isPressed ? CGSize(width: 0.95, height: 0.95) : CGSize(width: 1.0, height: 1.0))
+      .animation(.interactiveSpring, value: configuration.isPressed)
+      .border(width: accessibilityShowButtonShapes ? 1 : 0, color: ThemingAssets.Brand.Core.black.swiftUIColor)
   }
 
 }

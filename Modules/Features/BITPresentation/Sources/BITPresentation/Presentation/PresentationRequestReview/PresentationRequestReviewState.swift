@@ -30,8 +30,7 @@ extension PresentationRequestReviewState {
   @MainActor
   struct Mock {
     static var result: PresentationRequestReviewState {
-      let info = TrustInformation(identity: .untrusted, vcSchema: .untrusted)
-      let display = VerifierDisplay(name: "Test", logo: nil, trustInformation: info)
+      let display = VerifierDisplay(name: "Test", logo: nil, isCheckApp: false)
       let credential = VerifiableCredentialViewModel(credential: .Mock.sample)
       let badges = [ClaimBadgeViewModel(name: "key1", isSensitive: true), ClaimBadgeViewModel(name: "Default claim display", isSensitive: false)]
       let viewState = PresentationRequestReviewState.Result(credential: credential, verifierDisplay: display, claimBadges: badges, clusters: CredentialClaimCluster.Mock.arrayWithDisplay, hasVerifiedQuery: true)
@@ -39,8 +38,7 @@ extension PresentationRequestReviewState {
     }
 
     static var processing: PresentationRequestReviewState {
-      let info = TrustInformation(identity: .untrusted, vcSchema: .untrusted)
-      let display = VerifierDisplay(name: "Test", logo: nil, trustInformation: info)
+      let display = VerifierDisplay(name: "Test", logo: nil, isCheckApp: false)
       let credential = VerifiableCredentialViewModel(credential: .Mock.sample)
       let viewState = PresentationRequestReviewState.Processing(credential: credential, verifierDisplay: display, isMessagePresented: true, progress: nil)
       return .processing(viewState)

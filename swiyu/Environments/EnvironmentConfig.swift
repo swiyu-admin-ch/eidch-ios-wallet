@@ -8,14 +8,14 @@ import Moya
 struct EnvironmentFeatureFlags: Sendable {
   let isEIDRequestFeatureEnabled: Bool
   let isBetaIdEnabled: Bool
-  let isNonComplianceEnabled: Bool
+  let isNonComplianceReportEnabled: Bool
   let isVersionEnforcementEnabled: Bool
   let isProximityEnabled: Bool
   let isBatchIssuanceEnabled: Bool
-  let isActorIdentityValidationEnabled: Bool
   let isLottieViewerEnabled: Bool
   let isOTPSkipEnabled: Bool
   let isOTPDebugToggleEnabled: Bool
+  let isBackupEnabled: Bool
 }
 
 // MARK: - EnvironmentBaseURLs
@@ -48,10 +48,8 @@ struct EnvironmentAttestationConfiguration: Sendable {
 struct EnvironmentTrustConfiguration: @unchecked Sendable {
   let registryMapping: [String: String]
   let statusRegistryMapping: [String: String]
-  let trustedDidsV1: [String: [String]]
   let trustedDids: [String: [String: [String]]]
   let trustEnvironmentDidRegex: Regex<Substring>
-  let demoTrustEnvironmentDidRegex: Regex<Substring>
 }
 
 extension EnvironmentTrustConfiguration {
@@ -100,4 +98,6 @@ struct EnvironmentConfig: Sendable {
   let versionEnforcement: EnvironmentVersionEnforcementConfiguration
   let attestation: EnvironmentAttestationConfiguration?
   let networking: EnvironmentNetworkingConfiguration
+  let credentialOfferSchemes: [String]
+  let presentationSchemes: [String]
 }

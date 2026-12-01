@@ -22,7 +22,7 @@ let package = Package(
     .package(path: "../../Platforms/BITAnyCredentialFormat"),
     .package(path: "../BITEntities"),
     .package(path: "../BITOpenID"),
-    .package(url: "https://github.com/hmlongco/Factory", exact: "2.5.3"),
+    .package(url: "https://github.com/hmlongco/Factory", exact: "3.4.0"),
   ],
   targets: [
     .target(
@@ -35,7 +35,7 @@ let package = Package(
         .product(name: "BITTheming", package: "BITTheming"),
         .product(name: "BITAnyCredentialFormat", package: "BITAnyCredentialFormat"),
         .product(name: "BITEntities", package: "BITEntities"),
-        .product(name: "Factory", package: "Factory"),
+        .product(name: "FactoryKit", package: "Factory"),
       ],
       resources: [.process("Resources")],
       swiftSettings: [
@@ -48,7 +48,7 @@ let package = Package(
         .product(name: "BITCore", package: "BITCore"),
         .product(name: "BITCrypto", package: "BITCrypto"),
         .product(name: "BITTestingCore", package: "BITCore"),
-        .product(name: "Factory", package: "Factory"),
+        .product(name: "FactoryKit", package: "Factory"),
       ],
       swiftSettings: [
         .define("DEBUG", .when(configuration: .debug)),

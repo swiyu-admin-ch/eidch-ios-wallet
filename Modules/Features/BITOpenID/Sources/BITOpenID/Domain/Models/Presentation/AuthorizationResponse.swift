@@ -7,7 +7,7 @@ public struct AuthorizationResponse: Equatable, Sendable {
 
   // MARK: Lifecycle
 
-  public init(vpToken: [String: [String]], responseMode: RequestObject.ResponseMode? = nil, state: String? = nil) {
+  public init(vpToken: [String: [String]], responseMode: AuthorizationRequest.ResponseMode? = nil, state: String? = nil) {
     self.vpToken = vpToken
     self.state = state
     self.responseMode = responseMode
@@ -51,5 +51,5 @@ public struct AuthorizationResponse: Equatable, Sendable {
 
   // MARK: Private
 
-  private let responseMode: RequestObject.ResponseMode?
+  private let responseMode: AuthorizationRequest.ResponseMode?
 }

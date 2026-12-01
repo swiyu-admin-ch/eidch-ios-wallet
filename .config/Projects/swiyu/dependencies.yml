@@ -2,6 +2,7 @@ targetTemplates:
   swiyu-feature-deps:
     dependencies:
       - package: Factory
+        product: FactoryKit
       - package: BITCore
       - package: BITNavigation
       - package: BITCrypto
@@ -11,6 +12,8 @@ targetTemplates:
       - package: BITNetworking
       - package: BITDataStore
       - package: BITSettings
+      - package: BITBackup
+      - package: BITMedia
       - package: BITAppInfo
       - package: BITTheming
       - package: BITOnboarding

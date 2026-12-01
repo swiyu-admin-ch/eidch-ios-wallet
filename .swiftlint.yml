@@ -36,6 +36,7 @@ excluded:
   - Packages
   - .build
   - Modules/**/.build
+  - Modules/Platforms/*/Upstream
   - build
   - vendor # Remove some CI checks
 

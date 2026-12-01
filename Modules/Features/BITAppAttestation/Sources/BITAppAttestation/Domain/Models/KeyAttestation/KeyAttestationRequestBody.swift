@@ -1,5 +1,7 @@
+import BITCore
 import BITCrypto
 import BITVault
+import Foundation
 
 // MARK: - KeyAttestationRequestBody
 
@@ -31,6 +33,12 @@ public struct KeyAttestationRequestBody: Codable, Equatable, Sendable {
 
 // MARK: - KeyAttestationRequestBodyError
 
-public enum KeyAttestationRequestBodyError: Error {
-  case invalidBindingKey
+public enum KeyAttestationRequestBodyError: String, AppError {
+  case invalidBindingKey = "KA400"
+
+  public var failureReason: String? {
+    switch self {
+    case .invalidBindingKey: "Binding key for key attestation is invalid"
+    }
+  }
 }

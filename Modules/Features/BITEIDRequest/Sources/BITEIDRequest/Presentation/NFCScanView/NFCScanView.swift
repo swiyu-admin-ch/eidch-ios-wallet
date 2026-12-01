@@ -1,7 +1,8 @@
+import BITEIDRequestShared
 import BITL10n
 import BITNavigation
 import BITTheming
-import Factory
+import FactoryKit
 import NavigatorUI
 import SwiftUI
 
@@ -24,11 +25,14 @@ struct NFCScanView: View {
           primary: L10n.tkLoaderInitializationPrimary,
           secondary: L10n.tkLoaderInitializationSecondary,
           action: LoadingView.Action(
-            action: close,
+            action: {
+              coordinator.cleanup()
+              navigator.dismiss()
+            },
             buttonText: L10n.tkGlobalCancel))
           .transition(.opacity)
       case .ready:
-        nfcScanView()
+        nfcScanView
       }
     }
     .onAppear {
@@ -36,7 +40,7 @@ struct NFCScanView: View {
     }
     .navigate(to: $viewModel.destination)
     .navigationBarBackButtonHidden()
-    .toolbar(content: toolbarContent)
+    .defaultEidRequestToolbar()
   }
 
   // MARK: Private
@@ -44,45 +48,69 @@ struct NFCScanView: View {
   @Environment(\.navigator) private var navigator
 
   @InjectedObservable(\.nfcScanViewModel) private var viewModel: NFCScanViewModel
-
   @Injected(\.eidRequestFlowCoordinator) private var coordinator: EIDRequestFlowCoordinatorProtocol
 
   private let imageMinWidth: CGFloat = 80
   private let imageMaxWidth: CGFloat = 250
   private let imageMinHeight: CGFloat = 80
   private let imageMaxHeight: CGFloat = 250
+
+  private let commonInstructions = [
+    L10n.eidRequestNfcScanMoveSlowlyBody,
+    L10n.eidRequestNfcScanKeepStillBody,
+  ]
+
+  private let troubleshootingInstructions = [
+    L10n.eidRequestNfcScanAdjustPositionBody,
+    L10n.eidRequestNfcScanRemoveCaseBody,
+  ]
+
 }
 
 // MARK: - Loading state
 
 extension NFCScanView {
-  private func nfcScanView() -> some View {
+  private var lottie: LottieView? {
+    switch viewModel.identityType {
+    case .passport: Lotties.readPassNfc
+    case .foreignerPermit,
+         .identityCard: nil
+    }
+  }
+
+  private var instructions: [String] {
+    switch viewModel.identityType {
+    case .passport: [L10n.eidRequestNfcScanPassportHoldBody] + commonInstructions
+    case .identityCard: [L10n.eidRequestNfcScanSwissIdHoldBody] + commonInstructions
+    case .foreignerPermit: [L10n.eidRequestNfcScanResidentPermitHoldBody] + commonInstructions
+    }
+  }
+
+  private var contents: [InformationView2.ContentType] {
+    let textContents: [InformationView2.ContentType] = [
+      .title(viewModel.title, identifier: "primaryText"),
+      .anyView { ScanInstructionsView(instructions) },
+      .body(L10n.eidRequestNfcScanTroubleshootingTitle),
+      .anyView { ScanInstructionsView(troubleshootingInstructions) },
+    ]
+    guard let lottie else {
+      return textContents
+    }
+    let hero = InformationView2.ContentType.heroCard {
+      lottie
+        .frame(minWidth: imageMinWidth, maxWidth: imageMaxWidth, minHeight: imageMinHeight, maxHeight: imageMaxHeight)
+    }
+    return [hero] + textContents
+  }
+
+  private var nfcScanView: some View {
     InformationView2(
-      contents: [
-        .heroCard {
-          Lotties.readPassNfc
-            .frame(minWidth: imageMinWidth, maxWidth: imageMaxWidth, minHeight: imageMinHeight, maxHeight: imageMaxHeight)
-        },
-        .title(L10n.tkEidRequestNfcScanPrimary, identifier: "primaryText"),
-        .body(L10n.tkEidRequestNfcScanSecondary, identifier: "secondaryText"),
-      ],
+      contents: contents,
       actions: [
-        .primary(L10n.tkEidRequestNfcScanPrimaryButton, identifier: "primaryButton", { _ in
-          Task {
-            await viewModel.startNFCScan()
-          }
-        }),
+        .primaryAsync(L10n.tkEidRequestNfcScanPrimaryButton, identifier: "primaryButton") { _ in
+          await viewModel.startNFCScan()
+        },
       ])
-  }
-
-  @ToolbarContentBuilder
-  private func toolbarContent() -> some ToolbarContent {
-    CloseButtonToolbar(action: close)
-  }
-
-  private func close() {
-    coordinator.cleanup()
-    navigator.returnToHomeSafely()
   }
 }
 

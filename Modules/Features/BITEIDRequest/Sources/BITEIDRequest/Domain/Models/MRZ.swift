@@ -1,19 +1,33 @@
+import BITCore
 import Foundation
 
 // MARK: - MRZError
 
-enum MRZError: Error, LocalizedError {
+enum MRZError: AppError {
   case malformed(reason: String)
   case invalidLineCount(actual: Int)
 
   // MARK: Internal
 
-  var errorDescription: String? {
+  var code: String {
     switch self {
-    case .malformed(let reason):
-      "MRZ is malformed: \(reason)"
-    case .invalidLineCount(let actual):
-      "Invalid MRZ line count. Received \(actual)"
+    case .malformed: "MR400"
+    case .invalidLineCount: "MR401"
+    }
+  }
+
+  var failureReason: String? {
+    switch self {
+    case .malformed(let reason): "MRZ is malformed, reason: \(reason)"
+    case .invalidLineCount(let count): "MRZ has an invalid line count: \(count)"
+    }
+  }
+
+  static func == (lhs: MRZError, rhs: MRZError) -> Bool {
+    switch (lhs, rhs) {
+    case (.malformed, .malformed): true
+    case (.invalidLineCount, .invalidLineCount): true
+    default: false
     }
   }
 }

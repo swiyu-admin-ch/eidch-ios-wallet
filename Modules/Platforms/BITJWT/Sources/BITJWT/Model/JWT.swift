@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Foundation
 
 // MARK: - JWT

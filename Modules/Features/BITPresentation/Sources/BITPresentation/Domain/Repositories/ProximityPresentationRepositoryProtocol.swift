@@ -4,7 +4,7 @@ import Spyable
 
 // MARK: - ProximityPresentationRepositoryProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol ProximityPresentationRepositoryProtocol: AnyObject, Sendable {
   func startEngagement() -> AsyncThrowingStream<ProximityEngagementUpdate, Error>
   func startEngagementReverse(qrCode: String) -> AsyncThrowingStream<ProximityEngagementUpdate, Error>

@@ -15,22 +15,20 @@ let package = Package(
   ],
   dependencies: [
     .package(path: "../../Platforms/BITCore"),
-    .package(path: "../../Platforms/BITAnalytics"),
-    .package(url: "https://github.com/Matejkob/swift-spyable", exact: "0.8.0"),
+    .package(url: "https://github.com/Matejkob/swift-spyable", exact: "0.9.0"),
     .package(url: "https://github.com/krzyzanowskim/CryptoSwift", exact: "1.8.4"),
     .package(url: "https://github.com/amosavian/JWSETKit", exact: "2.2.0"),
-    .package(url: "https://github.com/hmlongco/Factory", exact: "2.5.3"),
+    .package(url: "https://github.com/hmlongco/Factory", exact: "3.4.0"),
   ],
   targets: [
     .target(
       name: "BITCrypto",
       dependencies: [
         .product(name: "BITCore", package: "BITCore"),
-        .product(name: "BITAnalytics", package: "BITAnalytics"),
         .product(name: "Spyable", package: "swift-spyable"),
         .product(name: "CryptoSwift", package: "CryptoSwift"),
         .product(name: "JWSETKit", package: "JWSETKit"),
-        .product(name: "Factory", package: "Factory"),
+        .product(name: "FactoryKit", package: "Factory"),
       ],
       resources: [.process("Resources")],
       swiftSettings: [

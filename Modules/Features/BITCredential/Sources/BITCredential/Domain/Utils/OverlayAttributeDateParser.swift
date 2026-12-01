@@ -5,7 +5,7 @@ import Spyable
 
 // MARK: - OverlayAttributeDateParserProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol OverlayAttributeDateParserProtocol: Sendable {
   func parse(_ dateString: String, with ocaAttribute: OverlayBundleAttribute) -> DateParserResult?
 }

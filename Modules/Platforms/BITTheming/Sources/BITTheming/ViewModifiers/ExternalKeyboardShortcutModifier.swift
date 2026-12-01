@@ -21,8 +21,12 @@ private struct ExternalKeyboardShortcutModifier: ViewModifier {
   let completion: () -> Void
 
   func body(content: Content) -> some View {
-    ExternalKeyboardShortcutContainer(keys: keys, content: { content }, completion: completion)
+    ExternalKeyboardShortcutContainer(keys: keys, content: { content.environment(\.colorScheme, colorScheme) }, completion: completion)
   }
+
+  // MARK: Private
+
+  @Environment(\.colorScheme) private var colorScheme
 }
 
 // MARK: - ExternalKeyboardShortcutContainer
@@ -32,24 +36,19 @@ private struct ExternalKeyboardShortcutModifier: ViewModifier {
 /// `onKeyPress` or `keyboardShortcut` modifiers
 private struct ExternalKeyboardShortcutContainer<Content: View>: UIViewControllerRepresentable {
 
-  // MARK: Internal
-
   let keys: [UIKeyboardHIDUsage]
   @ViewBuilder
   let content: Content
   let completion: () -> Void
 
   func makeUIViewController(context: Context) -> ExternalKeyboardShortcutHostingController<Content> {
-    let viewController = ExternalKeyboardShortcutHostingController(rootView: content, keys: keys, completion: completion)
-    viewController.overrideUserInterfaceStyle = colorScheme.userInterfaceStyle
-    return viewController
+    ExternalKeyboardShortcutHostingController(rootView: content, keys: keys, completion: completion)
   }
 
   func updateUIViewController(_ uiViewController: ExternalKeyboardShortcutHostingController<Content>, context: Context) {
     uiViewController.rootView = content
     uiViewController.keys = keys
     uiViewController.completion = completion
-    uiViewController.overrideUserInterfaceStyle = colorScheme.userInterfaceStyle
   }
 
   /// Ensures that UIHostingController's rootView is rendered properly in the List
@@ -59,12 +58,6 @@ private struct ExternalKeyboardShortcutContainer<Content: View>: UIViewControlle
     let sizeThatFits = uiViewController.sizeThatFits(in: fittingSize)
     return CGSize(width: width, height: sizeThatFits.height)
   }
-
-  // MARK: Private
-
-  /// Add colorScheme cause `UIHostingController` can't inherit from the SwiftUI environment scheme
-  @Environment(\.colorScheme) private var colorScheme
-
 }
 
 // MARK: - ExternalKeyboardShortcutHostingController

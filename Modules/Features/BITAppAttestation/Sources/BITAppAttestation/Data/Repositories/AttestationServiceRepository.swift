@@ -1,13 +1,14 @@
+import BITCore
 import BITCrypto
 import BITJWT
 import BITNetworking
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - AttestationServiceRepositoryProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol AttestationServiceRepositoryProtocol: Sendable {
   func fetchChallenge() async throws -> AttestationChallenge
   func fetchClientAttestation(_ requestBody: ClientAttestationRequestBody) async throws -> ClientAttestation
@@ -23,8 +24,7 @@ struct AttestationServiceRepository: AttestationServiceRepositoryProtocol {
 
   func fetchChallenge() async throws -> AttestationChallenge {
     do {
-      let response = try await networkService.request(AttestationServiceEndpoint.challenge)
-      return try JSONDecoder().decode(AttestationChallenge.Response.self, from: response.data).challenge
+      return try await attestationChallengeRepository.fetch(from: AttestationServiceEndpoint.challenge)
     } catch {
       throw mapError(error)
     }
@@ -35,7 +35,7 @@ struct AttestationServiceRepository: AttestationServiceRepositoryProtocol {
       let response = try await networkService.request(AttestationServiceEndpoint.clientAttestation(requestBody))
       let clientAttestationResponse = try JSONDecoder().decode(ClientAttestationResponse.self, from: response.data)
 
-      return try jwsDecoder.decode(ClientAttestationJWT.self, from: clientAttestationResponse.clientAttestation.data(using: .utf8) ?? Data())
+      return try jwsDecoder.decode(ClientAttestationJWT.self, from: Data(clientAttestationResponse.clientAttestation.utf8))
     } catch let error as NetworkError where error.status == .badRequest {
       throw AttestationServiceRepositoryError.invalidClientAttestation
     } catch {
@@ -46,10 +46,11 @@ struct AttestationServiceRepository: AttestationServiceRepositoryProtocol {
   func fetchKeyAttestation(body: KeyAttestationRequestBody, clientAttestation: ClientAttestation) async throws -> KeyAttestation {
     do {
       let audience = try didResolverHelper.getDid(from: clientAttestation.header.keyIdentifier)
-      let proofOfPossession = try await proofOfPossessionGenerator(
+      let challenge = try await attestationChallengeRepository.fetch(from: AttestationServiceEndpoint.challenge)
+      let proofOfPossession = try proofOfPossessionGenerator(
         for: body,
         audience: audience,
-        challengeEndpoint: URL(target: AttestationServiceEndpoint.challenge),
+        challenge: challenge,
         clientAttestation: clientAttestation)
 
       let keyAttestationResponse: KeyAttestationResponse = try await networkService.request(
@@ -74,10 +75,11 @@ struct AttestationServiceRepository: AttestationServiceRepositoryProtocol {
     do {
       let audience = try didResolverHelper.getDid(from: clientAttestation.header.keyIdentifier)
       let requestBody = BatchKeyAttestationRequestBody(body)
-      let proofOfPossession = try await proofOfPossessionGenerator(
+      let challenge = try await attestationChallengeRepository.fetch(from: AttestationServiceEndpoint.challenge)
+      let proofOfPossession = try proofOfPossessionGenerator(
         for: requestBody,
         audience: audience,
-        challengeEndpoint: URL(target: AttestationServiceEndpoint.challenge),
+        challenge: challenge,
         clientAttestation: clientAttestation)
 
       let response: BatchKeyAttestationResponse = try await networkService.request(
@@ -124,10 +126,11 @@ struct AttestationServiceRepository: AttestationServiceRepositoryProtocol {
   @Injected(\.jwsDecoder) private var jwsDecoder: JWSDecoderProtocol
   @Injected(\NetworkContainer.service) private var networkService: NetworkService
   @Injected(\.proofOfPossessionGenerator) private var proofOfPossessionGenerator: ProofOfPossessionGeneratorProtocol
+  @Injected(\.attestationChallengeRepository) private var attestationChallengeRepository: AttestationChallengeRepositoryProtocol
   @Injected(\.didResolverHelper) private var didResolverHelper: DidResolverHelperProtocol
 
   private func decodeKeyAttestation(_ keyAttestation: String) throws -> KeyAttestation {
-    try jwsDecoder.decode(KeyAttestationJWT.self, from: keyAttestation.data(using: .utf8) ?? Data())
+    try jwsDecoder.decode(KeyAttestationJWT.self, from: Data(keyAttestation.utf8))
   }
 
   private func mapError(_ error: Error) -> Error {
@@ -141,10 +144,18 @@ struct AttestationServiceRepository: AttestationServiceRepositoryProtocol {
 
 // MARK: - AttestationServiceRepositoryError
 
-public enum AttestationServiceRepositoryError: Error, Equatable {
-  case invalidBindingKey
-  case invalidKeyAttestation
-  case invalidClientAttestation
-  case timeout
-  case serviceDeactivated
+public enum AttestationServiceRepositoryError: String, AppError {
+  case invalidKeyAttestation = "AS400"
+  case invalidClientAttestation = "AS401"
+  case timeout = "AS200"
+  case serviceDeactivated = "AS500"
+
+  public var failureReason: String? {
+    switch self {
+    case .invalidKeyAttestation: "Key attestation is invalid. Either none is found or key counts are not matching."
+    case .invalidClientAttestation: "The client attestation was rejected from the attestation service backend"
+    case .timeout: "Request timeout on the attestation service backend"
+    case .serviceDeactivated: "Attestation service is unavailable or deactivated"
+    }
+  }
 }

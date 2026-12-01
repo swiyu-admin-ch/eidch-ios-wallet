@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Foundation
 
 // MARK: - AppLanguageServiceProtocol
@@ -41,6 +41,12 @@ struct AppLanguageService: AppLanguageServiceProtocol {
 
 // MARK: - AppLanguageServiceError
 
-enum AppLanguageServiceError: Error {
-  case invalidSuiteName
+enum AppLanguageServiceError: String, AppError {
+  case invalidSuiteName = "AL000"
+
+  var failureReason: String? {
+    switch self {
+    case .invalidSuiteName: "User defaults suite name is invalid"
+    }
+  }
 }

@@ -1,14 +1,15 @@
+import BITCore
 import BITCrypto
 import BITJsonCanonicalizer
 import BITJWT
 import BITVault
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - DPoPGeneratorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol DPoPGeneratorProtocol: Sendable {
 
   func generate(
@@ -47,8 +48,14 @@ extension DPoPGeneratorProtocol {
 
 // MARK: - DPoPGeneratorError
 
-enum DPoPGeneratorError: Error {
-  case invalidTargetURI
+enum DPoPGeneratorError: String, AppError {
+  case invalidTargetURI = "DP400"
+
+  var failureReason: String? {
+    switch self {
+    case .invalidTargetURI: "Target URI for DPoP is invalid"
+    }
+  }
 }
 
 // MARK: - DPoPGenerator

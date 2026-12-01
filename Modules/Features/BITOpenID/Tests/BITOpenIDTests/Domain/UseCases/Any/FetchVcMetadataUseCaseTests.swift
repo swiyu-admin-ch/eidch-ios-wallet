@@ -1,5 +1,5 @@
 // swiftlint:disable implicitly_unwrapped_optional force_unwrapping
-import Factory
+import FactoryKit
 import Spyable
 import XCTest
 @testable import BITAnyCredentialFormat
@@ -18,12 +18,13 @@ final class FetchVcMetadataUseCaseTests: XCTestCase {
     useCase = FetchVcMetadataUseCase()
   }
 
-  func testExecute_vcSdJwt_returnsOcaBundle() async throws {
+  func testExecute_vcSdJwt_returnsVcSchemaAndOcaBundle() async throws {
     success(format: .vcSdJwt)
 
-    let ocaBundle = try await useCase.execute(anyCredential: anyCredentialSpy)
+    let (vcSchema, ocaBundle) = try await useCase.execute(anyCredential: anyCredentialSpy)
 
-    XCTAssertNotNil(ocaBundle)
+    XCTAssertEqual(vcSchema, vcSdJwtJsonSchemaMock)
+    XCTAssertEqual(ocaBundle, vcSdJwtOcaBundleMock)
   }
 
   func testExecute_vcSdJwt_argumentsPassed() async throws {
@@ -41,18 +42,21 @@ final class FetchVcMetadataUseCaseTests: XCTestCase {
     success(format: .vcSdJwt)
     fetchVcMetadataForVcSdJwtUseCaseSpy.executeAnyCredentialReturnValue = (nil, nil)
 
-    let ocaBundle = try await useCase.execute(anyCredential: anyCredentialSpy)
+    let (vcSchema, ocaBundle) = try await useCase.execute(anyCredential: anyCredentialSpy)
 
+    XCTAssertNil(vcSchema)
     XCTAssertNil(ocaBundle)
+    XCTAssertFalse(jsonSchemaValidatorSpy.validateJsonWithCalled)
   }
 
   func testExecute_vcSdJwtNilVcSchema_returnsOcaBundle() async throws {
     success(format: .vcSdJwt)
     fetchVcMetadataForVcSdJwtUseCaseSpy.executeAnyCredentialReturnValue = (nil, vcSdJwtOcaBundleMock)
 
-    let ocaBundle = try await useCase.execute(anyCredential: anyCredentialSpy)
+    let (vcSchema, ocaBundle) = try await useCase.execute(anyCredential: anyCredentialSpy)
 
-    XCTAssertNotNil(ocaBundle)
+    XCTAssertNil(vcSchema)
+    XCTAssertEqual(ocaBundle, vcSdJwtOcaBundleMock)
     XCTAssertFalse(jsonSchemaValidatorSpy.validateJsonWithCalled)
   }
 

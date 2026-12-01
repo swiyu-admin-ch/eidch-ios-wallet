@@ -5,7 +5,7 @@ import Foundation
 
 extension AVBeamScanNfcConfig: Mockable {
   struct Mock {
-    nonisolated(unsafe) static let sample: AVBeamScanNfcConfig = Mocker.decode(fromFile: "avbeam-scan-nfc-config", bundle: Bundle.module)
+    static let sample: AVBeamScanNfcConfig = Mocker.decode(fromFile: "avbeam-scan-nfc-config", bundle: Bundle.module)
   }
 }
 #endif

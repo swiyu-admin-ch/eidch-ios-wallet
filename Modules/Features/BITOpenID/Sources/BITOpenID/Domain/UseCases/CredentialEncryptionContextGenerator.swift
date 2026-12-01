@@ -1,20 +1,29 @@
+import BITCore
 import BITCrypto
 import BITVault
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - CredentialEncryptionContextGeneratorError
 
-enum CredentialEncryptionContextGeneratorError: Error {
-  case noSupportedEncryptionAlgorithm
-  case missingIssuerEncryptionKeys
-  case noSuitableEncryptionKey
+enum CredentialEncryptionContextGeneratorError: String, AppError {
+  case noSupportedEncryptionAlgorithm = "CE300"
+  case missingIssuerEncryptionKeys = "CE301"
+  case noSuitableEncryptionKey = "CE400"
+
+  var failureReason: String? {
+    switch self {
+    case .noSupportedEncryptionAlgorithm: "Credential issuer metadata has no supported algorithm for encryption (reqest and/or response)"
+    case .missingIssuerEncryptionKeys: "Credential issuer metadata has no key for payload encryption"
+    case .noSuitableEncryptionKey: "Credential issuer metadata has no suitable key for payload encryption"
+    }
+  }
 }
 
 // MARK: - CredentialEncryptionContextGeneratorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol CredentialEncryptionContextGeneratorProtocol: Sendable {
   func callAsFunction(for metadata: CredentialIssuerMetadata) throws -> CredentialEncryptionContext
 }
@@ -27,8 +36,8 @@ struct CredentialEncryptionContextGenerator: CredentialEncryptionContextGenerato
 
   func callAsFunction(for metadata: CredentialIssuerMetadata) throws -> CredentialEncryptionContext {
     guard
-      let requestEncryptionAlgorithm = metadata.credentialRequestEncryption.supportedEncryptionAlgorithms.first,
-      let responseEncryptionAlgorithm = metadata.credentialResponseEncryption.supportedEncryptionAlgorithms.first
+      let requestEncryptionAlgorithm = metadata.credentialRequestEncryption.supportedEncryptionAlgorithms.first(where: { $0 != .unknown }),
+      let responseEncryptionAlgorithm = metadata.credentialResponseEncryption.supportedEncryptionAlgorithms.first(where: { $0 != .unknown })
     else { throw CredentialEncryptionContextGeneratorError.noSupportedEncryptionAlgorithm }
 
     guard metadata.credentialRequestEncryption.jwks.keys.isEmpty == false else {

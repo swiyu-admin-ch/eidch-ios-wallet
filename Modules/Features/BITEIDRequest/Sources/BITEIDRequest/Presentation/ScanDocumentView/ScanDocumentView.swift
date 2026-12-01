@@ -2,7 +2,7 @@ import BITAVWrapper
 import BITL10n
 import BITNavigation
 import BITTheming
-import Factory
+import FactoryKit
 import NavigatorUI
 import SwiftUI
 
@@ -33,9 +33,10 @@ struct ScanDocumentView: View {
         .onDisappear {
           viewModel.stop()
         }
-        .toolbar { toolbarContent() }
+        .defaultEidRequestToolbar()
         .navigationBarBackButtonHidden()
-        .navigationTitle(viewModel.state == .camera ? viewModel.title : "")
+        .navigationTitle(navigationTitle)
+        .focusAccessibilityOnNavigationTitle(viewModel.title, when: viewModel.state == .camera)
         .navigationBarTitleDisplayMode(.inline)
         .navigate(to: $viewModel.destination)
         .transparentToolbarBackground(isActive: true, topInset: geo.safeAreaInsets.top)
@@ -73,8 +74,6 @@ struct ScanDocumentView: View {
   @State private var size = CGSize.zero
 
   @Environment(\.navigator) private var navigator
-
-  @Injected(\.eidRequestFlowCoordinator) private var coordinator: EIDRequestFlowCoordinatorProtocol
 
   @InjectedObservable(\.scanDocumentViewModel) private var viewModel: ScanDocumentViewModel
 
@@ -152,6 +151,12 @@ struct ScanDocumentView: View {
 }
 
 extension ScanDocumentView {
+  private var navigationTitle: Text {
+    guard viewModel.state == .camera else { return Text("") }
+    return Text(viewModel.title)
+      .accessibilityLabel("\(viewModel.title). \(L10n.eidRequestCameraOnAlt)")
+  }
+
   @ViewBuilder
   private func popupView(_ notification: AVBeamNotification?) -> some View {
     if let message = notification?.localizedDescription, !message.isEmpty {
@@ -163,16 +168,6 @@ extension ScanDocumentView {
         .background(ThemingAssets.Background.tertiary.swiftUIColor)
         .clipShape(.capsule)
     }
-  }
-
-  @ToolbarContentBuilder
-  private func toolbarContent() -> some ToolbarContent {
-    CloseButtonToolbar(action: close)
-  }
-
-  private func close() {
-    coordinator.cleanup()
-    navigator.returnToHomeSafely()
   }
 
 }

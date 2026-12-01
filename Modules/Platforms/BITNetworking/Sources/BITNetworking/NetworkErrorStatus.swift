@@ -1,9 +1,10 @@
+import BITCore
 import Foundation
 import Moya
 
 // MARK: - NetworkErrorStatus
 
-public enum NetworkErrorStatus: Error, Equatable, Hashable {
+public enum NetworkErrorStatus: AppError, Hashable {
 
   // >= 400
   case badRequest
@@ -38,11 +39,6 @@ public enum NetworkErrorStatus: Error, Equatable, Hashable {
   case unknown(message: String?)
   case noConnection
 
-  // token
-  case invalidUser
-  case invalidToken
-  case expiredToken
-
   // custom
 
   /// 400 when receiving badRequest with "error: invalid_grant" in the body
@@ -69,13 +65,13 @@ public enum NetworkErrorStatus: Error, Equatable, Hashable {
     case 406: self = .notAcceptable
     case 408: self = .timeout
     case 409: self = .conflict
+    case 410: self = .gone
     case 411: self = .lengthRequired
     case 413: self = .payloadTooLarge
     case 414: self = .uriTooLong
     case 415: self = .unsupportedMediaType
     case 418: self = .serviceDeactivated
     case 422: self = .unprocessableEntity
-    case 410: self = .gone
     case 500: self = .internalServerError
     case 501: self = .notImplemented
     case 502: self = .badGateway
@@ -91,6 +87,75 @@ public enum NetworkErrorStatus: Error, Equatable, Hashable {
     self = .unknown(message: customMessage)
   }
 
+  // MARK: Public
+
+  public var code: String {
+    switch self {
+    case .invalidRequest: "NS200"
+    case .hostnameNotFound: "NS201"
+    case .noConnection: "NS202"
+    case .pinning: "NS203"
+    case .badRequest: "NS400"
+    case .unauthorized: "NS401"
+    case .paymentRequired: "NS402"
+    case .forbidden: "NS403"
+    case .notFound: "NS404"
+    case .notAllowed: "NS405"
+    case .notAcceptable: "NS406"
+    case .timeout: "NS408"
+    case .conflict: "NS409"
+    case .gone: "NS410"
+    case .lengthRequired: "NS411"
+    case .payloadTooLarge: "NS413"
+    case .uriTooLong: "NS414"
+    case .unsupportedMediaType: "NS415"
+    case .serviceDeactivated: "NS418"
+    case .unprocessableEntity: "NS422"
+    case .invalidGrant: "NS426"
+    case .internalServerError: "NS500"
+    case .notImplemented: "NS501"
+    case .badGateway: "NS502"
+    case .serviceUnavailable: "NS503"
+    case .gatewayTimeout: "NS504"
+    case .insufficientStorage: "NS507"
+    case .networkAuthenticationRequired: "NS511"
+    case .unknown: "NS512"
+    }
+  }
+
+  public var failureReason: String? {
+    switch self {
+    case .badRequest: "HTTP error code 'bad request'"
+    case .unauthorized: "HTTP error code 'unauthorized'"
+    case .paymentRequired: "HTTP error code 'payment required'"
+    case .forbidden: "HTTP error code 'forbidden'"
+    case .notFound: "HTTP error code 'not found'"
+    case .notAllowed: "HTTP error code 'not allowed'"
+    case .notAcceptable: "HTTP error code 'not acceptable'"
+    case .lengthRequired: "HTTP error code 'length required'"
+    case .timeout: "HTTP error code 'timeout'"
+    case .conflict: "HTTP error code 'conflict'"
+    case .payloadTooLarge: "HTTP error code 'payload too large'"
+    case .uriTooLong: "HTTP error code 'uri too long'"
+    case .unprocessableEntity: "HTTP error code 'unprocessable entity'"
+    case .unsupportedMediaType: "HTTP error code 'unsupported media type'"
+    case .gone: "HTTP error code 'gone'"
+    case .invalidRequest: "Invalid request"
+    case .serviceDeactivated: "HTTP error code 'service deactivated'"
+    case .internalServerError: "HTTP error code 'internal server error'"
+    case .notImplemented: "HTTP error code 'not implemented'"
+    case .badGateway: "HTTP error code 'bad gateway'"
+    case .serviceUnavailable: "HTTP error code 'service unavailable'"
+    case .gatewayTimeout: "HTTP error code 'gateway timeout'"
+    case .insufficientStorage: "HTTP error code 'insufficient storage'"
+    case .networkAuthenticationRequired: "HTTP error code 'network authentication required'"
+    case .hostnameNotFound: "Hostname not found"
+    case .unknown(let error): "Unknown network error, reason: \(error ?? "unknown")"
+    case .noConnection: "No internet connection"
+    case .invalidGrant: "OAuth grant is invalid"
+    case .pinning: "Certificate pinning did fail"
+    }
+  }
 }
 
 extension NetworkErrorStatus {
@@ -118,38 +183,6 @@ extension NetworkErrorStatus {
 // MARK: LocalizedError
 
 extension NetworkErrorStatus: LocalizedError {
-
-  public var errorDescription: String? {
-    switch self {
-    case .noConnection:
-      "No internet connection"
-
-    case .expiredToken,
-         .invalidToken,
-         .invalidUser,
-         .unauthorized:
-      "User Auth failed"
-
-    case .badGateway,
-         .internalServerError,
-         .notImplemented,
-         .serviceDeactivated,
-         .serviceUnavailable:
-      "Server not available"
-
-    case .gatewayTimeout,
-         .timeout:
-      "Timeout"
-
-    case .hostnameNotFound:
-      "Hostname could not be found"
-
-    case .pinning: "Certificate Pinning failure"
-
-    default:
-      "Unknown failure..."
-    }
-  }
 
   public var errorName: String {
     "\(self)"

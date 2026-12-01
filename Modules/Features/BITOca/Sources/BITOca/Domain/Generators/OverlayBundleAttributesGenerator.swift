@@ -1,12 +1,12 @@
 import BITAnalytics
 import BITClaimsPathPointer
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - OverlayBundleAttributesGeneratorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol OverlayBundleAttributesGeneratorProtocol: Sendable {
   func generate(from ocaBundle: OcaBundle) -> [OverlayBundleAttribute]
 }
@@ -53,7 +53,7 @@ struct OverlayBundleAttributesGenerator: OverlayBundleAttributesGeneratorProtoco
       .compactMap { $0 as? any CharacterEncodingOverlay }
     guard let overlay = overlays.first else { return [:] }
     if overlays.count > 1 {
-      analytics.log(AnalyticsEvent.duplicateInCharacterEncodingOverlays)
+      analytics.log(event: AnalyticsEvent.duplicateInCharacterEncodingOverlays)
     }
     let attributes = base.attributes.map(\.key)
     return attributes.compactGroupWith { attribute in
@@ -71,7 +71,7 @@ struct OverlayBundleAttributesGenerator: OverlayBundleAttributesGeneratorProtoco
       })
     }
     if dataSources.first(where: { overlays.count > $0.value.count }) != nil {
-      analytics.log(AnalyticsEvent.duplicateInDataSourceOverlays)
+      analytics.log(event: AnalyticsEvent.duplicateInDataSourceOverlays)
     }
     return dataSources
   }
@@ -86,7 +86,7 @@ struct OverlayBundleAttributesGenerator: OverlayBundleAttributesGeneratorProtoco
       })
     }
     if entries.first(where: { overlays.count > $0.value.count }) != nil {
-      analytics.log(AnalyticsEvent.duplicateInEntryOverlays)
+      analytics.log(event: AnalyticsEvent.duplicateInEntryOverlays)
     }
     return entries
   }
@@ -96,7 +96,7 @@ struct OverlayBundleAttributesGenerator: OverlayBundleAttributesGeneratorProtoco
       .compactMap { $0 as? any FormatOverlay }
     guard let overlay = overlays.first else { return [:] }
     if overlays.count > 1 {
-      analytics.log(AnalyticsEvent.duplicateInFormatOverlays)
+      analytics.log(event: AnalyticsEvent.duplicateInFormatOverlays)
     }
     let attributes = base.attributes.map(\.key)
     return attributes.compactGroupWith { attribute in
@@ -114,7 +114,7 @@ struct OverlayBundleAttributesGenerator: OverlayBundleAttributesGeneratorProtoco
       })
     }
     if labels.first(where: { overlays.count > $0.value.count }) != nil {
-      analytics.log(AnalyticsEvent.duplicateInLabelOverlays)
+      analytics.log(event: AnalyticsEvent.duplicateInLabelOverlays)
     }
     return labels
   }
@@ -124,7 +124,7 @@ struct OverlayBundleAttributesGenerator: OverlayBundleAttributesGeneratorProtoco
       .compactMap { $0 as? any OrderOverlay }
     guard let overlay = overlays.first else { return [:] }
     if overlays.count > 1 {
-      analytics.log(AnalyticsEvent.duplicateInOrderOverlays)
+      analytics.log(event: AnalyticsEvent.duplicateInOrderOverlays)
     }
     let attributes = base.attributes.map(\.key)
     return attributes.compactGroupWith { attribute in
@@ -137,7 +137,7 @@ struct OverlayBundleAttributesGenerator: OverlayBundleAttributesGeneratorProtoco
       .compactMap { $0 as? any SensitiveOverlay }
     guard let overlay = overlays.first else { return [] }
     if overlays.count > 1 {
-      analytics.log(AnalyticsEvent.duplicateInSensitiveOverlays)
+      analytics.log(event: AnalyticsEvent.duplicateInSensitiveOverlays)
     }
     return overlay.attributes
   }
@@ -147,7 +147,7 @@ struct OverlayBundleAttributesGenerator: OverlayBundleAttributesGeneratorProtoco
       .compactMap { $0 as? any StandardOverlay }
     guard let overlay = overlays.first else { return [:] }
     if overlays.count > 1 {
-      analytics.log(AnalyticsEvent.duplicateInStandardOverlays)
+      analytics.log(event: AnalyticsEvent.duplicateInStandardOverlays)
     }
     let attributes = base.attributes.map(\.key)
     return attributes.compactGroupWith { attribute in

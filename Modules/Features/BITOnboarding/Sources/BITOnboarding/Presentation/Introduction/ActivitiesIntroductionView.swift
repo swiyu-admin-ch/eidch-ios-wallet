@@ -1,18 +1,13 @@
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import Foundation
+import NavigatorUI
 import SwiftUI
 
 // MARK: - ActivitiesIntroductionView
 
 struct ActivitiesIntroductionView: View {
-
-  // MARK: Lifecycle
-
-  init(router: OnboardingInternalRoutes) {
-    self.router = router
-  }
 
   // MARK: Internal
 
@@ -32,7 +27,7 @@ struct ActivitiesIntroductionView: View {
       footer: {
         DefaultInformationFooterView(
           primaryButtonLabel: L10n.tkGlobalContinue,
-          primaryButtonAction: { router.infoScreenCredential() })
+          primaryButtonAction: { navigator.navigate(to: OnboardingDestinations.credentialIntroduction) })
       })
       .accessibilityElement(children: .contain)
       .accessibilityIdentifier(AccessibilityIdentifier.content.rawValue)
@@ -40,5 +35,5 @@ struct ActivitiesIntroductionView: View {
 
   // MARK: Private
 
-  private let router: OnboardingInternalRoutes
+  @Environment(\.navigator) private var navigator: Navigator
 }

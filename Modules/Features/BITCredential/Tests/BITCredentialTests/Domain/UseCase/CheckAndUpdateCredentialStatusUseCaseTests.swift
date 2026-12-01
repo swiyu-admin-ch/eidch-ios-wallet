@@ -1,28 +1,28 @@
-// swiftlint:disable implicitly_unwrapped_optional force_try
+// swiftlint:disable implicitly_unwrapped_optional force_try force_unwrapping
 
-import Factory
+import FactoryKit
+import FactoryTesting
 import Foundation
 import Testing
 @testable import BITCredential
 @testable import BITCredentialShared
 @testable import BITTestingCore
 
-@Suite
+// MARK: - CheckAndUpdateCredentialStatusUseCaseTests
+
+@Suite(.container, .serialized)
 struct CheckAndUpdateCredentialStatusUseCaseTests {
 
   // MARK: Lifecycle
 
   init() {
-    Container.shared.reset()
-
     registerMocks()
 
     useCase = CheckAndUpdateCredentialStatusUseCase()
 
     validator.callAsFunctionReturnValue = .revoked
     selectCredentialBundleItemUseCase.callAsFunctionClosure = {
-      guard let first = $0.bundleItems.first else { throw CredentialError.noBundleItem }
-      return first
+      $0.bundleItems.first!
     }
     credentialRepository.updateVerifiableCredentialReturnValue = credential1Mock
   }
@@ -169,5 +169,6 @@ struct CheckAndUpdateCredentialStatusUseCaseTests {
     Container.shared.credentialStatusValidator.register { validator }
     Container.shared.credentialRepository.register { credentialRepository }
     Container.shared.selectCredentialBundleItemUseCase.register { selectCredentialBundleItemUseCase }
+    Container.shared.maxConcurrentStatusChecks.register { 1 }
   }
 }

@@ -1,5 +1,7 @@
-import Factory
+import BITCore
+import FactoryKit
 import FactoryTesting
+import Foundation
 import Testing
 @testable import BITAnalytics
 @testable import BITCredential
@@ -22,19 +24,22 @@ struct CredentialDetailUpdateViewModelTests {
       refreshToken: "refresh-token",
       dpopBinding: credential.authentication.dpopBinding)
 
-    let analyticsProvider = MockProvider()
-    let analytics = AnalyticsSpy()
-    analytics.register(analyticsProvider)
+    let analytics = AnalyticsProtocolSpy()
 
     let refreshCredentialUseCaseSpy = RefreshVerifiableCredentialUseCaseProtocolSpy()
     refreshCredentialUseCaseSpy.callAsFunctionReturnValue = refreshedCredential
 
-    Container.shared.analytics.register { @MainActor in analytics }
-    Container.shared.refreshCredentialUseCase.register { @MainActor in refreshCredentialUseCaseSpy }
+    let isCredentialRefreshableUseCaseSpy = IsCredentialRefreshableUseCaseProtocolSpy()
+    isCredentialRefreshableUseCaseSpy.callAsFunctionReturnValue = true
+
+    Container.shared.analytics.register { analytics }
+    Container.shared.refreshCredentialUseCase.register { refreshCredentialUseCaseSpy }
+    Container.shared.isCredentialRefreshableUseCase.register { isCredentialRefreshableUseCaseSpy }
 
     self.credential = credential
-    self.analyticsProvider = analyticsProvider
+    self.analytics = analytics
     self.refreshCredentialUseCaseSpy = refreshCredentialUseCaseSpy
+    self.isCredentialRefreshableUseCaseSpy = isCredentialRefreshableUseCaseSpy
     viewModel = CredentialDetailUpdateViewModel(credential: credential)
   }
 
@@ -52,7 +57,7 @@ struct CredentialDetailUpdateViewModelTests {
     #expect(refreshCredentialUseCaseSpy.callAsFunctionCallsCount == 1)
     #expect(refreshCredentialUseCaseSpy.callAsFunctionReceivedCredential == credential)
     #expect(!viewModel.isLoading)
-    #expect(!viewModel.isErrorPresented)
+    #expect(viewModel.errorCode == nil)
   }
 
   @Test
@@ -70,30 +75,50 @@ struct CredentialDetailUpdateViewModelTests {
     }
 
     #expect(successCredential == nil)
-    #expect(viewModel.isErrorPresented)
+    #expect(viewModel.errorCode?.contains(TestingError.error.code) == true)
     #expect(!viewModel.isLoading)
-    #expect(analyticsProvider.logCounter == 1)
+    #expect(analytics.logErrorEventCallsCount == 1)
+    #expect(analytics.logErrorEventReceivedErrorEvent?.error() as? TestingError == .error)
   }
 
   @Test
-  func primaryAction_withoutRefreshToken_returnsNil() async {
-    var successCredential: VerifiableCredential?
-    var credentialWithoutRefreshToken = credential
-    credentialWithoutRefreshToken.authentication = CredentialAuthentication(
-      accessToken: credentialWithoutRefreshToken.authentication.accessToken,
-      tokenType: credentialWithoutRefreshToken.authentication.tokenType,
-      refreshToken: nil,
-      dpopBinding: credentialWithoutRefreshToken.authentication.dpopBinding)
-    let viewModel = CredentialDetailUpdateViewModel(credential: credentialWithoutRefreshToken)
+  func checkCredentialRefreshability_failure_showsError() async {
+    isCredentialRefreshableUseCaseSpy.callAsFunctionThrowableError = TestingError.error
 
-    await viewModel.primaryAction { credential in
-      successCredential = credential
-    }
+    await viewModel.checkCredentialRefreshability()
 
-    #expect(successCredential == nil)
-    #expect(refreshCredentialUseCaseSpy.callAsFunctionCallsCount == 0)
+    #expect(viewModel.errorCode?.contains(TestingError.error.code) == true)
     #expect(!viewModel.isLoading)
-    #expect(!viewModel.isErrorPresented)
+    #expect(analytics.logErrorEventCallsCount == 1)
+    #expect(analytics.logErrorEventReceivedErrorEvent?.error() as? TestingError == .error)
+  }
+
+  @Test
+  func checkCredentialRefreshability_finishes_hidesSkeleton() async {
+    #expect(viewModel.isSkeletonPresented)
+
+    await viewModel.checkCredentialRefreshability()
+
+    #expect(!viewModel.isSkeletonPresented)
+  }
+
+  @Test
+  func checkCredentialRefreshability_failure_hidesSkeleton() async {
+    isCredentialRefreshableUseCaseSpy.callAsFunctionThrowableError = TestingError.error
+
+    await viewModel.checkCredentialRefreshability()
+
+    #expect(!viewModel.isSkeletonPresented)
+  }
+
+  @Test
+  func checkCredentialRefreshability_withDeferredCredential_hidesSkeleton() async {
+    let viewModel = CredentialDetailUpdateViewModel(credential: DeferredCredential.Mock.sample)
+
+    await viewModel.checkCredentialRefreshability()
+
+    #expect(!viewModel.isSkeletonPresented)
+    #expect(!isCredentialRefreshableUseCaseSpy.callAsFunctionCalled)
   }
 
   @Test
@@ -106,32 +131,53 @@ struct CredentialDetailUpdateViewModelTests {
     }
 
     #expect(successCredential == nil)
-    #expect(refreshCredentialUseCaseSpy.callAsFunctionCallsCount == 0)
+    #expect(!refreshCredentialUseCaseSpy.callAsFunctionCalled)
     #expect(!viewModel.isLoading)
-    #expect(!viewModel.isErrorPresented)
+    #expect(viewModel.errorCode == nil)
   }
 
   @Test
   func hideError_resetsPresentationState() {
-    viewModel.isErrorPresented = true
+    viewModel.errorCode = "errorCode"
 
     viewModel.hideError()
 
-    #expect(!viewModel.isErrorPresented)
+    #expect(viewModel.errorCode == nil)
   }
 
   @Test
   func initialState_credentialRefreshable() {
-    #expect(viewModel.title == L10n.tkDisplayrefreshRefreshableTitle)
-    #expect(viewModel.body == L10n.tkDisplayrefreshRefreshableBody)
+    #expect(viewModel.title == L10n.tkDisplayrefreshTitle)
+    #expect(viewModel.body == L10n.tkDisplayrefreshBody)
   }
 
   @Test
-  func initialState_credentialNonRefreshable() {
-    let viewModel = makeViewModelWithoutRefreshToken()
+  func checkCredentialRefreshability_credentialNonRefreshable() async {
+    isCredentialRefreshableUseCaseSpy.callAsFunctionReturnValue = false
 
-    #expect(viewModel.title == L10n.tkDisplayrefreshTitle)
-    #expect(viewModel.body == L10n.tkDisplayrefreshBody)
+    await viewModel.checkCredentialRefreshability()
+
+    #expect(isCredentialRefreshableUseCaseSpy.callAsFunctionReceivedCredential == credential)
+
+    #expect(viewModel.title == L10n.credentialUpdateUnavailableTitle)
+    #expect(viewModel.body == L10n.credentialUpdateUnavailableBody)
+  }
+
+  @Test
+  func issuanceDate_neverRefreshedCredential_isLabelledAsIssuance() {
+    #expect(viewModel.issuanceDateSectionTitle == L10n.credentialIssuanceDateSectionTitle)
+    #expect(viewModel.issuanceDateCellTitle == L10n.credentialIssuedOnCellTitle)
+    #expect(viewModel.issuanceDate == credential.createdAt.formatted(.numericDateAndTime))
+  }
+
+  @Test
+  func issuanceDate_refreshedCredential_isLabelledAsLastUpdate() {
+    let refreshedAt = Date(timeIntervalSince1970: 2_345_678)
+    let viewModel = CredentialDetailUpdateViewModel(credential: makeRefreshedCredential(at: refreshedAt))
+
+    #expect(viewModel.issuanceDateSectionTitle == L10n.credentialLastUpdateSectionTitle)
+    #expect(viewModel.issuanceDateCellTitle == L10n.credentialUpdatedOnCellTitle)
+    #expect(viewModel.issuanceDate == refreshedAt.formatted(.numericDateAndTime))
   }
 
   @Test(arguments: [CredentialStatus.revoked, .valid])
@@ -152,18 +198,24 @@ struct CredentialDetailUpdateViewModelTests {
   private let credential: VerifiableCredential
   private let refreshedCredential = VerifiableCredential.Mock.diploma
 
-  private let analyticsProvider: MockProvider
+  private let analytics: AnalyticsProtocolSpy
   private let refreshCredentialUseCaseSpy: RefreshVerifiableCredentialUseCaseProtocolSpy
+  private let isCredentialRefreshableUseCaseSpy: IsCredentialRefreshableUseCaseProtocolSpy
   private let viewModel: CredentialDetailUpdateViewModel
 
-  private func makeViewModelWithoutRefreshToken() -> CredentialDetailUpdateViewModel {
-    var credentialWithoutRefreshToken = credential
-    credentialWithoutRefreshToken.authentication = CredentialAuthentication(
-      accessToken: credentialWithoutRefreshToken.authentication.accessToken,
-      tokenType: credentialWithoutRefreshToken.authentication.tokenType,
-      refreshToken: nil,
-      dpopBinding: credentialWithoutRefreshToken.authentication.dpopBinding)
-    return CredentialDetailUpdateViewModel(credential: credentialWithoutRefreshToken)
+  private func makeRefreshedCredential(at refreshedAt: Date) -> VerifiableCredential {
+    VerifiableCredential(
+      id: credential.id,
+      createdAt: credential.createdAt,
+      refreshedAt: refreshedAt,
+      bundleItems: credential.bundleItems,
+      nextPresentableBundleItemId: credential.nextPresentableBundleItemId,
+      format: credential.format,
+      issuerUrl: credential.issuerUrl,
+      issuer: credential.issuer,
+      authentication: credential.authentication,
+      issuerDisplays: credential.issuerDisplays,
+      displays: credential.displays)
   }
 
 }

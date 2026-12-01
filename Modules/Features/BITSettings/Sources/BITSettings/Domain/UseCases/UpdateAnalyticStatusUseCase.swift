@@ -1,10 +1,10 @@
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - UpdateAnalyticStatusUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol UpdateAnalyticStatusUseCaseProtocol: Sendable {
   func callAsFunction(isAllowed: Bool) async
 }

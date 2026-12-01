@@ -2,7 +2,7 @@ import BITActivity
 import BITCore
 import BITL10n
 import BITNonCompliance
-import Factory
+import FactoryKit
 import Foundation
 
 // MARK: - ActorHeaderViewModel
@@ -11,10 +11,10 @@ public struct ActorHeaderViewModel: Equatable {
 
   // MARK: Lifecycle
 
-  public init(name: String? = nil, trustInformation: TrustInformation, actorCompliance: ActorCompliance, imageData: Data? = nil) {
+  public init(name: String? = nil, identityTrust: IdentityTrust, actorCompliance: ActorCompliance, imageData: Data? = nil) {
     self.init(
       name: name,
-      identity: trustInformation.identity,
+      identityTrust: identityTrust,
       imageData: imageData,
       nonComplianceReason: actorCompliance.nonComplianceReason)
   }
@@ -27,19 +27,19 @@ public struct ActorHeaderViewModel: Equatable {
   {
     self.init(
       name: name,
-      identity: actorTrust.identity,
+      identityTrust: actorTrust.identity,
       imageData: imageData,
       nonComplianceReason: nonComplianceReason)
   }
 
   public init(
     name: String? = nil,
-    identity: IdentityTrust,
+    identityTrust: IdentityTrust,
     imageData: Data? = nil,
     nonComplianceReason: String? = nil)
   {
     self.name = name ?? L10n.tkErrorNotregisteredTitle
-    self.identity = identity
+    self.identityTrust = identityTrust
     self.imageData = imageData
     self.nonComplianceReason = nonComplianceReason
   }
@@ -52,25 +52,25 @@ public struct ActorHeaderViewModel: Equatable {
 
   // MARK: Internal
 
-  let identity: IdentityTrust
+  let identityTrust: IdentityTrust
 
   var actorInformation: ActorInformation {
     ActorInformation(
-      identity: identity,
+      identityTrust: identityTrust,
       actorName: name,
       imageData: imageData)
   }
 
   var nonComplianceActorInformation: ActorInformation {
     ActorInformation(
-      identity: identity,
+      identityTrust: identityTrust,
       actorName: name,
       imageData: imageData,
       nonComplianceReason: nonComplianceReason)
   }
 
   var showsTrustBadge: Bool {
-    identity == .trusted || identity == .trustedCheckApp
+    identityTrust == .trusted || identityTrust == .trustedCheckApp
   }
 
   var isNonCompliant: Bool {

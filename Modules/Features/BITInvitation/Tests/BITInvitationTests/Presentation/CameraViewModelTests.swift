@@ -1,711 +1,424 @@
-import BITNetworking
-import Factory
-import Foundation
-import Spyable
-import XCTest
+// swiftlint:disable implicitly_unwrapped_optional force_unwrapping
+import AVFoundation
+import BITJWT
+import FactoryKit
+import FactoryTesting
+import Observation
+import Testing
 @testable import BITAnalytics
-@testable import BITAppAuth
+@testable import BITCore
 @testable import BITCredential
-@testable import BITCredentialShared
 @testable import BITInvitation
-@testable import BITL10n
 @testable import BITOpenID
 @testable import BITPresentation
 @testable import BITSdJWT
 @testable import BITTestingCore
+@testable import BITTheming
 
 // MARK: - CameraViewModelTests
 
 @MainActor
-final class CameraViewModelTests: XCTestCase {
+@Suite(.container)
+struct CameraViewModelTests {
 
-  // MARK: Internal
+  // MARK: Lifecycle
 
-  override func setUp() async throws {
-    try await super.setUp()
-    let validateCredentialOfferInvitationUrlUseCase = validateCredentialOfferInvitationUrlUseCase
-    let fetchPresentationRequestUseCase = fetchPresentationRequestUseCase
-    let checkInvitationTypeUseCase = checkInvitationTypeUseCase
-    let getCompatibleCredentialsUseCase = getCompatibleCredentialsUseCase
-    let fetchCredentialUseCase = fetchCredentialUseCase
-    let getCredentialsCountUseCase = getCredentialsCountUseCase
-    let saveDeferredCredentialUseCase = saveDeferredCredentialUseCase
-
-    Container.shared.validateCredentialOfferInvitationUrlUseCase.register { @MainActor in validateCredentialOfferInvitationUrlUseCase }
-    Container.shared.fetchPresentationRequestUseCase.register { @MainActor in fetchPresentationRequestUseCase }
-    Container.shared.checkInvitationTypeUseCase.register { @MainActor in checkInvitationTypeUseCase }
-    Container.shared.getCompatibleCredentialsUseCase.register { @MainActor in getCompatibleCredentialsUseCase }
-    Container.shared.fetchCredentialUseCase.register { @MainActor in fetchCredentialUseCase }
-    Container.shared.getCredentialsCountUseCase.register { @MainActor in getCredentialsCountUseCase }
-    Container.shared.saveDeferredCredentialUseCase.register { @MainActor in saveDeferredCredentialUseCase }
-
-    analyticsProvider = MockProvider()
-    let analytics = AnalyticsSpy()
-    self.analytics = analytics
-    analytics.register(analyticsProvider)
-
-    Container.shared.analytics.register { @MainActor in analytics }
-
-    let accessibilityFeedback = CameraAccessibilityFeedbackProtocolSpy()
-    self.accessibilityFeedback = accessibilityFeedback
-    Container.shared.accessibilityFeedback.register { @MainActor in accessibilityFeedback }
-    viewModel = createViewModel(mode: .qr)
+  init() {
+    registerMocks()
+    success()
+    viewModel = CameraViewModel()
     viewModel.cameraManager = cameraManager
   }
 
-  override func tearDown() async throws {
-    Container.shared.reset()
-    try await super.tearDown()
+  // MARK: Internal
+
+  @Test
+  func withInitialData() {
+    #expect(viewModel.state == .stopped)
+    #expect(!viewModel.isTorchEnabled)
+    #expect(viewModel.notificationState == nil)
+    #expect(viewModel.error == nil)
+    #expect(viewModel.errorCode == nil)
+    #expect(viewModel.currentError == nil)
+    #expect(viewModel.destination == nil)
+    #expect(!viewModel.isScanning)
   }
 
-  func testWithInitialData() {
-    XCTAssertFalse(viewModel.isTorchEnabled)
-    XCTAssertFalse(viewModel.isLoading)
-    XCTAssertNil(viewModel.notificationState)
-    XCTAssertNil(viewModel.error)
-    XCTAssertTrue(viewModel.isScanEnabled)
-  }
-
-  // MARK: - Issuing
-
-  func testValidateCredentialOfferSuccess() async {
-    let mockCredentialOffer = CredentialOffer.Mock.sample
-    let credential = VerifiableCredential.Mock.sample
-
-    checkInvitationTypeUseCase.executeUrlReturnValue = InvitationType.credentialOffer
-    validateCredentialOfferInvitationUrlUseCase.executeReturnValue = mockCredentialOffer
-    fetchCredentialUseCase.executeFromReturnValue = credential
-
-    await viewModel.setMetadataUrl(url)
-
-    switch viewModel.destination {
-    case .offer(let destinationCredential):
-      XCTAssertEqual(destinationCredential.id, credential.id)
-    default:
-      XCTFail("Expected credential offer destination")
-    }
-    XCTAssertFalse(viewModel.isTorchEnabled)
-    XCTAssertNil(viewModel.notificationState)
-
-    XCTAssertEqual(url, validateCredentialOfferInvitationUrlUseCase.executeReceivedUrl)
-
-    XCTAssertTrue(validateCredentialOfferInvitationUrlUseCase.executeCalled)
-    XCTAssertTrue(checkInvitationTypeUseCase.executeUrlCalled)
-    XCTAssertTrue(fetchCredentialUseCase.executeFromCalled)
-
-    XCTAssertFalse(fetchPresentationRequestUseCase.callAsFunctionUrlCalled)
-    XCTAssertFalse(getCompatibleCredentialsUseCase.callAsFunctionUsingCalled)
-
-    assertSetMetadataUrlAccessibilityFeedback()
-    XCTAssertEqual(accessibilityFeedback.announceCameraDidStopRunningCallsCount, 1)
-  }
-
-  func testValidateCredentialOffer_deferredCredential_saveCredential() async {
-    let mockCredentialOffer = CredentialOffer.Mock.sample
-
-    checkInvitationTypeUseCase.executeUrlReturnValue = InvitationType.credentialOffer
-    validateCredentialOfferInvitationUrlUseCase.executeReturnValue = mockCredentialOffer
-    fetchCredentialUseCase.executeFromReturnValue = DeferredCredential.Mock.sample
-
-    await viewModel.setMetadataUrl(url)
-
-    XCTAssertTrue(viewModel.onDismiss)
-    XCTAssertEqual(saveDeferredCredentialUseCase.executeForCallsCount, 1)
-    XCTAssertEqual(saveDeferredCredentialUseCase.executeForReceivedDeferredCredential, DeferredCredential.Mock.sample)
-
-    assertSetMetadataUrlAccessibilityFeedback()
-  }
-
-  func testValidateCredentialOfferSuccess_deeplink() async {
-    let mockCredentialOffer = CredentialOffer.Mock.sample
-    let credential = VerifiableCredential.Mock.sample
-
-    getCredentialsCountUseCase.callAsFunctionReturnValue = 2
-    checkInvitationTypeUseCase.executeUrlReturnValue = InvitationType.credentialOffer
-    validateCredentialOfferInvitationUrlUseCase.executeReturnValue = mockCredentialOffer
-    fetchCredentialUseCase.executeFromReturnValue = credential
-
-    viewModel = createViewModel(mode: .deeplink(url: url))
-    await viewModel.onAppear()
-
-    switch viewModel.destination {
-    case .offer(let destinationCredential):
-      XCTAssertEqual(destinationCredential.id, credential.id)
-    default:
-      XCTFail("Expected credential offer destination")
-    }
-    XCTAssertEqual(url, validateCredentialOfferInvitationUrlUseCase.executeReceivedUrl)
-
-    XCTAssertTrue(validateCredentialOfferInvitationUrlUseCase.executeCalled)
-    XCTAssertEqual(1, validateCredentialOfferInvitationUrlUseCase.executeCallsCount)
-    XCTAssertTrue(checkInvitationTypeUseCase.executeUrlCalled)
-    XCTAssertEqual(1, checkInvitationTypeUseCase.executeUrlCallsCount)
-    XCTAssertTrue(fetchCredentialUseCase.executeFromCalled)
-    XCTAssertEqual(1, fetchCredentialUseCase.executeFromCallsCount)
-    XCTAssertFalse(fetchPresentationRequestUseCase.callAsFunctionUrlCalled)
-    XCTAssertFalse(getCompatibleCredentialsUseCase.callAsFunctionUsingCalled)
-    XCTAssertFalse(cameraManager.configureCalled)
-    XCTAssertFalse(cameraManager.startCalled)
-    XCTAssertFalse(getCredentialsCountUseCase.callAsFunctionCalled)
-  }
-
-  func testValidateCredentialOfferFailure() async {
-    getCredentialsCountUseCase.callAsFunctionReturnValue = 2
-    checkInvitationTypeUseCase.executeUrlReturnValue = InvitationType.credentialOffer
-    validateCredentialOfferInvitationUrlUseCase.executeThrowableError = ValidateCredentialOfferInvitationUrlError.unexpectedScheme
-
+  @Test
+  func stopScanning_stopsCamera() async {
+    await viewModel.onCameraPermissionChange(.authorized)
     viewModel.isTorchEnabled = true
 
-    await viewModel.setMetadataUrl(url)
+    viewModel.stopScanning()
 
-    if case .failure(let error as InvitationError) = viewModel.notificationState {
-      XCTAssertEqual(error, .invalidQRCode())
-    } else {
-      XCTFail("Expected InvitationError.invalidQRCode")
-    }
-    XCTAssertTrue(viewModel.isTorchEnabled)
-
-    XCTAssertEqual(url, validateCredentialOfferInvitationUrlUseCase.executeReceivedUrl)
-
-    XCTAssertTrue(validateCredentialOfferInvitationUrlUseCase.executeCalled)
-    XCTAssertEqual(1, validateCredentialOfferInvitationUrlUseCase.executeCallsCount)
-    XCTAssertTrue(checkInvitationTypeUseCase.executeUrlCalled)
-    XCTAssertEqual(1, checkInvitationTypeUseCase.executeUrlCallsCount)
-
-    XCTAssertFalse(fetchCredentialUseCase.executeFromCalled)
-    XCTAssertFalse(fetchPresentationRequestUseCase.callAsFunctionUrlCalled)
-    XCTAssertFalse(getCompatibleCredentialsUseCase.callAsFunctionUsingCalled)
-
-    assertSetMetadataUrlAccessibilityFeedback()
+    #expect(viewModel.state == .stopped)
+    #expect(!cameraManager.session.isRunning)
+    #expect(cameraManager.stopCallCount == 1)
+    #expect(!viewModel.isScanning)
+    #expect(!viewModel.isTorchEnabled)
   }
 
-  func testValidateCredentialOfferVerificationFailure() async {
-    let mockCredentialOffer = CredentialOffer.Mock.sample
-    getCredentialsCountUseCase.callAsFunctionReturnValue = 2
-    checkInvitationTypeUseCase.executeUrlReturnValue = InvitationType.credentialOffer
-    validateCredentialOfferInvitationUrlUseCase.executeReturnValue = mockCredentialOffer
-    fetchCredentialUseCase.executeFromThrowableError = FetchAnyVerifiableCredentialError.validationFailed
-
-    viewModel.isTorchEnabled = true
-
-    await viewModel.setMetadataUrl(url)
-
-    if case .failure(let error as InvitationError) = viewModel.notificationState {
-      XCTAssertEqual(error, .validationFailed)
-    } else {
-      XCTFail("Expected InvitationError.validationFailed")
-    }
-    XCTAssertFalse(viewModel.isTorchEnabled)
-
-    XCTAssertEqual(url, validateCredentialOfferInvitationUrlUseCase.executeReceivedUrl)
-
-    XCTAssertTrue(validateCredentialOfferInvitationUrlUseCase.executeCalled)
-    XCTAssertEqual(1, validateCredentialOfferInvitationUrlUseCase.executeCallsCount)
-    XCTAssertTrue(checkInvitationTypeUseCase.executeUrlCalled)
-    XCTAssertEqual(1, checkInvitationTypeUseCase.executeUrlCallsCount)
-
-    XCTAssertTrue(fetchCredentialUseCase.executeFromCalled)
-    XCTAssertEqual(fetchCredentialUseCase.executeFromCallsCount, 1)
-    XCTAssertFalse(fetchPresentationRequestUseCase.callAsFunctionUrlCalled)
-    XCTAssertFalse(getCompatibleCredentialsUseCase.callAsFunctionUsingCalled)
-
-    assertSetMetadataUrlAccessibilityFeedback()
-  }
-
-  func testValidateCredentialOfferUnknownIssuer() async {
-    let mockCredentialOffer = CredentialOffer.Mock.sample
-
-    checkInvitationTypeUseCase.executeUrlReturnValue = InvitationType.credentialOffer
-    validateCredentialOfferInvitationUrlUseCase.executeReturnValue = mockCredentialOffer
-    fetchCredentialUseCase.executeFromThrowableError = FetchAnyVerifiableCredentialError.unknownIssuer
-
-    await viewModel.setMetadataUrl(url)
-
-    if case .failure(let error as InvitationError) = viewModel.notificationState {
-      XCTAssertEqual(error, .unknownIssuer)
-    } else {
-      XCTFail("Expected InvitationError.unknownIssuer")
-    }
-    XCTAssertFalse(viewModel.isTorchEnabled)
-
-    XCTAssertEqual(url, validateCredentialOfferInvitationUrlUseCase.executeReceivedUrl)
-    XCTAssertEqual(url, checkInvitationTypeUseCase.executeUrlReceivedUrl)
-
-    XCTAssertFalse(fetchPresentationRequestUseCase.callAsFunctionUrlCalled)
-    XCTAssertFalse(getCompatibleCredentialsUseCase.callAsFunctionUsingCalled)
-
-    assertSetMetadataUrlAccessibilityFeedback()
-  }
-
-  func testValidateCredentialOfferUnverifiedActor_showsErrorView() async throws {
-    getCredentialsCountUseCase.callAsFunctionReturnValue = 2
-    checkInvitationTypeUseCase.executeUrlReturnValue = InvitationType.credentialOffer
-    validateCredentialOfferInvitationUrlUseCase.executeReturnValue = CredentialOffer.Mock.sample
-    fetchCredentialUseCase.executeFromThrowableError = GovernanceError.unverifiedActor
-
-    viewModel = createViewModel(mode: .deeplink(url: url))
-    await viewModel.onAppear()
-
-    XCTAssertNil(viewModel.notificationState)
-    XCTAssertEqual(viewModel.error as? InvitationError, .unverifiedActor)
-
-    switch viewModel.destination {
-    case .deeplinkError(let dataset, _, _):
-      XCTAssertEqual(dataset, try XCTUnwrap(InvitationError.unverifiedActor.errorDataset))
-    default:
-      XCTFail("Expected deeplink error destination")
-    }
-  }
-
-  func testValidateCredentialOfferUnknownRegistry_showsErrorView() async throws {
-    getCredentialsCountUseCase.callAsFunctionReturnValue = 2
-    checkInvitationTypeUseCase.executeUrlReturnValue = InvitationType.credentialOffer
-    validateCredentialOfferInvitationUrlUseCase.executeReturnValue = CredentialOffer.Mock.sample
-    fetchCredentialUseCase.executeFromThrowableError = GovernanceError.unknownRegistry
-
-    viewModel = createViewModel(mode: .deeplink(url: url))
-    await viewModel.onAppear()
-
-    XCTAssertNil(viewModel.notificationState)
-    XCTAssertEqual(viewModel.error as? InvitationError, .unknownRegistry)
-
-    switch viewModel.destination {
-    case .deeplinkError(let dataset, _, _):
-      XCTAssertEqual(dataset, try XCTUnwrap(InvitationError.unknownRegistry.errorDataset))
-    default:
-      XCTFail("Expected deeplink error destination")
-    }
-  }
-
-  func testValidateCredentialOfferUnauthorizedIssuance_showsErrorView() async {
-    getCredentialsCountUseCase.callAsFunctionReturnValue = 2
-    checkInvitationTypeUseCase.executeUrlReturnValue = InvitationType.credentialOffer
-    validateCredentialOfferInvitationUrlUseCase.executeReturnValue = CredentialOffer.Mock.sample
-    fetchCredentialUseCase.executeFromThrowableError = GovernanceError.unauthorizedIssuance
-
-    viewModel = createViewModel(mode: .deeplink(url: url))
-    await viewModel.onAppear()
-
-    XCTAssertNil(viewModel.notificationState)
-    XCTAssertEqual(viewModel.error as? InvitationError, .unauthorizedIssuance)
-
-    switch viewModel.destination {
-    case .deeplinkError(let dataset, _, _):
-      XCTAssertEqual(dataset, .governanceError(
-        rawErrorCode: GovernanceError.unauthorizedIssuance.rawValue,
-        errorDescription: L10n.tkCredentialOfferErrorUnauthorizedIssuanceDescription))
-    default:
-      XCTFail("Expected deeplink error destination")
-    }
-  }
-
-  func testFetchCredential_userNotLoggedIn_showsErrorPopup() async {
-    checkInvitationTypeUseCase.executeUrlReturnValue = InvitationType.credentialOffer
-    validateCredentialOfferInvitationUrlUseCase.executeReturnValue = CredentialOffer.Mock.sample
-    fetchCredentialUseCase.executeFromThrowableError = UserSessionError.notLoggedIn
-
-    await viewModel.setMetadataUrl(url)
-
-    if case .failure(let error as InvitationError) = viewModel.notificationState {
-      XCTAssertEqual(error, .invalidQRCode())
-    } else {
-      XCTFail("Expected InvitationError.invalidQRCode")
-    }
-    XCTAssertNil(viewModel.destination)
-    XCTAssertFalse(viewModel.isTorchEnabled)
-
-    assertSetMetadataUrlAccessibilityFeedback()
-  }
-
-  func testFetchCredential_invalidClient_showsErrorView() async {
-    checkInvitationTypeUseCase.executeUrlReturnValue = InvitationType.credentialOffer
-    validateCredentialOfferInvitationUrlUseCase.executeReturnValue = CredentialOffer.Mock.sample
-    fetchCredentialUseCase.executeFromThrowableError = OpenIdRepositoryError.invalidClient("invalid_client")
-
-    await viewModel.setMetadataUrl(url)
-
-    XCTAssertEqual(
-      viewModel.error as? InvitationError,
-      .oAuth(.invalidClient("invalid_client")))
-    switch viewModel.destination {
-    case .error:
-      break
-    default:
-      XCTFail("Expected error destination")
-    }
-    XCTAssertFalse(viewModel.isTorchEnabled)
-    XCTAssertNil(viewModel.notificationState)
-
-    assertSetMetadataUrlAccessibilityFeedback()
-  }
-
-  func testFetchCredential_temporarilyUnavailableErrorInDeeplink_showsPushedErrorView() async {
-    getCredentialsCountUseCase.callAsFunctionReturnValue = 2
-    checkInvitationTypeUseCase.executeUrlReturnValue = InvitationType.credentialOffer
-    validateCredentialOfferInvitationUrlUseCase.executeReturnValue = CredentialOffer.Mock.sample
-    fetchCredentialUseCase.executeFromThrowableError = OpenIdRepositoryError.unsupportedGrantType("unsupported_grant_type")
-
-    viewModel = createViewModel(mode: .deeplink(url: url))
-    await viewModel.onAppear()
-
-    XCTAssertEqual(viewModel.error as? InvitationError, .oAuth(.unsupportedGrantType("unsupported_grant_type")))
-    switch viewModel.destination {
-    case .deeplinkError:
-      break
-    default:
-      XCTFail("Expected error destination")
-    }
-    XCTAssertFalse(viewModel.isTorchEnabled)
-    XCTAssertNil(viewModel.notificationState)
-  }
-
-  // MARK: - Presentation
-
-  func testValidatePresentationWithOneCredentialSuccess() async {
-    let bundle = PresentationRequestContext.Mock.vcSdJwtSample
-
-    checkInvitationTypeUseCase.executeUrlReturnValue = InvitationType.presentation
-    fetchPresentationRequestUseCase.callAsFunctionUrlReturnValue = bundle
-
-    await viewModel.setMetadataUrl(url)
-
-    switch viewModel.destination {
-    case .external(.presentation(let destinationContext)):
-      XCTAssertEqual(destinationContext, bundle)
-    default:
-      XCTFail("Expected presentation destination")
-    }
-    XCTAssertFalse(viewModel.isTorchEnabled)
-    XCTAssertNil(viewModel.notificationState)
-
-    XCTAssertTrue(checkInvitationTypeUseCase.executeUrlCalled)
-    XCTAssertEqual(1, checkInvitationTypeUseCase.executeUrlCallsCount)
-
-    XCTAssertTrue(fetchPresentationRequestUseCase.callAsFunctionUrlCalled)
-    XCTAssertEqual(1, fetchPresentationRequestUseCase.callAsFunctionUrlCallsCount)
-
-    XCTAssertFalse(fetchCredentialUseCase.executeFromCalled)
-
-    assertSetMetadataUrlAccessibilityFeedback()
-    XCTAssertEqual(accessibilityFeedback.announceCameraDidStopRunningCallsCount, 1)
-  }
-
-  func testValidatePresentationWithMultipleCredentialSuccess() async {
-    let context = PresentationRequestContext.Mock.vcSdJwtSample
-
-    checkInvitationTypeUseCase.executeUrlReturnValue = InvitationType.presentation
-    fetchPresentationRequestUseCase.callAsFunctionUrlReturnValue = context
-
-    await viewModel.setMetadataUrl(url)
-
-    switch viewModel.destination {
-    case .external(.presentation(let destinationContext)):
-      XCTAssertEqual(destinationContext, context)
-    default:
-      XCTFail("Expected presentation destination")
-    }
-    XCTAssertFalse(viewModel.isTorchEnabled)
-    XCTAssertNil(viewModel.notificationState)
-
-    XCTAssertTrue(checkInvitationTypeUseCase.executeUrlCalled)
-    XCTAssertEqual(1, checkInvitationTypeUseCase.executeUrlCallsCount)
-
-    XCTAssertTrue(fetchPresentationRequestUseCase.callAsFunctionUrlCalled)
-    XCTAssertEqual(1, fetchPresentationRequestUseCase.callAsFunctionUrlCallsCount)
-
-    XCTAssertFalse(fetchCredentialUseCase.executeFromCalled)
-
-    assertSetMetadataUrlAccessibilityFeedback()
-    XCTAssertEqual(accessibilityFeedback.announceCameraDidStopRunningCallsCount, 1)
-  }
-
-  func testValidatePresentationFailure() async {
-    checkInvitationTypeUseCase.executeUrlReturnValue = InvitationType.presentation
-    fetchPresentationRequestUseCase.callAsFunctionUrlThrowableError = TestingError.error
-
-    await viewModel.setMetadataUrl(url)
-
-    switch viewModel.notificationState {
-    case .failure: break
-    default: XCTFail("Expected failure bannerState")
-    }
-
-    XCTAssertTrue(checkInvitationTypeUseCase.executeUrlCalled)
-    XCTAssertEqual(1, checkInvitationTypeUseCase.executeUrlCallsCount)
-
-    XCTAssertTrue(fetchPresentationRequestUseCase.callAsFunctionUrlCalled)
-    XCTAssertEqual(1, fetchPresentationRequestUseCase.callAsFunctionUrlCallsCount)
-
-    XCTAssertFalse(getCompatibleCredentialsUseCase.callAsFunctionUsingCalled)
-    XCTAssertEqual(0, getCompatibleCredentialsUseCase.callAsFunctionUsingCallsCount)
-
-    XCTAssertFalse(fetchCredentialUseCase.executeFromCalled)
-
-    assertSetMetadataUrlAccessibilityFeedback()
-  }
-
-  func testValidatePresentationInvalidRedirectUri_showsRedirectErrorView() async {
-    checkInvitationTypeUseCase.executeUrlReturnValue = InvitationType.presentation
-    fetchPresentationRequestUseCase.callAsFunctionUrlThrowableError = PresentationResponseValidationError.invalidRedirectUri
-
-    await viewModel.setMetadataUrl(url)
-
-    XCTAssertNil(viewModel.notificationState)
-    XCTAssertEqual(viewModel.error as? InvitationError, .invalidRedirectUri)
-    guard case .error(let dataset, _, _) = viewModel.destination else {
-      return XCTFail("Expected error destination")
-    }
-    XCTAssertEqual(dataset, .invalidRedirectUri)
-  }
-
-  func testValidatePresentationTransactionDataNotSupported_showsPushedErrorView() async throws {
-    let presentationResponse = PresentationResponse(redirectUri: URL(string: "https://verifier.ch"))
-    getCredentialsCountUseCase.callAsFunctionReturnValue = 2
-    checkInvitationTypeUseCase.executeUrlReturnValue = InvitationType.presentation
-    fetchPresentationRequestUseCase.callAsFunctionUrlThrowableError = FetchPresentationRequestUseCaseError.transactionDataNotSupported(
-      "invalid_request",
-      presentationResponse: presentationResponse)
-
-    viewModel = createViewModel(mode: .deeplink(url: url))
-    await viewModel.onAppear()
-
-    XCTAssertNil(viewModel.notificationState)
-    XCTAssertEqual(viewModel.error as? InvitationError, .transactionDataNotSupported("invalid_request"))
-
-    switch viewModel.destination {
-    case .deeplinkError(let dataset, _, let forwardedResponse):
-      XCTAssertEqual(dataset, try XCTUnwrap(InvitationError.transactionDataNotSupported("invalid_request").errorDataset))
-      XCTAssertEqual(forwardedResponse, presentationResponse)
-    default:
-      XCTFail("Expected deeplink error destination")
-    }
-  }
-
-  func testValidatePresentationUnverifiedActor_showsErrorView() async throws {
-    getCredentialsCountUseCase.callAsFunctionReturnValue = 2
-    checkInvitationTypeUseCase.executeUrlReturnValue = InvitationType.presentation
-    fetchPresentationRequestUseCase.callAsFunctionUrlThrowableError = FetchPresentationRequestUseCaseError.unverifiedActor()
-
-    viewModel = createViewModel(mode: .deeplink(url: url))
-    await viewModel.onAppear()
-
-    let expectedError = InvitationError.unverifiedActor
-    XCTAssertNil(viewModel.notificationState)
-    XCTAssertEqual(viewModel.error as? InvitationError, expectedError)
-
-    switch viewModel.destination {
-    case .deeplinkError(let dataset, _, let presentationResponse):
-      XCTAssertEqual(dataset, try XCTUnwrap(expectedError.errorDataset))
-      XCTAssertNil(presentationResponse)
-    default:
-      XCTFail("Expected deeplink error destination")
-    }
-  }
-
-  func testValidatePresentationUnknownRegistry_showsErrorView() async throws {
-    getCredentialsCountUseCase.callAsFunctionReturnValue = 2
-    checkInvitationTypeUseCase.executeUrlReturnValue = InvitationType.presentation
-    fetchPresentationRequestUseCase.callAsFunctionUrlThrowableError = FetchPresentationRequestUseCaseError.unknownRegistry()
-
-    viewModel = createViewModel(mode: .deeplink(url: url))
-    await viewModel.onAppear()
-
-    let expectedError = InvitationError.unknownRegistry
-    XCTAssertNil(viewModel.notificationState)
-    XCTAssertEqual(viewModel.error as? InvitationError, expectedError)
-
-    switch viewModel.destination {
-    case .deeplinkError(let dataset, _, _):
-      XCTAssertEqual(dataset, try XCTUnwrap(expectedError.errorDataset))
-    default:
-      XCTFail("Expected deeplink error destination")
-    }
-  }
-
-  func testFetchCredentialFailed_networkError() async {
-    checkInvitationTypeUseCase.executeUrlReturnValue = InvitationType.credentialOffer
-    validateCredentialOfferInvitationUrlUseCase.executeReturnValue = CredentialOffer.Mock.sample
-
-    fetchCredentialUseCase.executeFromThrowableError = NetworkError(status: .noConnection)
-
-    await viewModel.setMetadataUrl(url)
-
-    assertsNoInternetConnexion()
-    XCTAssertTrue(fetchCredentialUseCase.executeFromCalled)
-
-    assertSetMetadataUrlAccessibilityFeedback()
-  }
-
-  func testSubmitPresentationFailed_networkError() async {
-    checkInvitationTypeUseCase.executeUrlReturnValue = InvitationType.presentation
-    fetchPresentationRequestUseCase.callAsFunctionUrlThrowableError = NetworkError(status: .noConnection)
-
-    await viewModel.setMetadataUrl(url)
-
-    if case .failure(let error as InvitationError) = viewModel.notificationState {
-      XCTAssertEqual(error, .noConnection)
-    } else {
-      XCTFail("Expected InvitationError.noConnection")
-    }
-    XCTAssertNil(viewModel.destination)
-    XCTAssertFalse(viewModel.isTorchEnabled)
-
-    XCTAssertTrue(checkInvitationTypeUseCase.executeUrlCalled)
-    XCTAssertTrue(fetchPresentationRequestUseCase.callAsFunctionUrlCalled)
-    XCTAssertFalse(getCompatibleCredentialsUseCase.callAsFunctionUsingCalled)
-    XCTAssertFalse(fetchCredentialUseCase.executeFromCalled)
-
-    assertSetMetadataUrlAccessibilityFeedback()
-  }
-
-  func testCheckInvitationTypeFailed_wrongScheme() async {
-    checkInvitationTypeUseCase.executeUrlThrowableError = CheckInvitationTypeError.wrongScheme
-
-    await viewModel.setMetadataUrl(url)
-
-    if case .failure(let error as InvitationError) = viewModel.notificationState {
-      XCTAssertEqual(error, .invalidQRCode())
-    } else {
-      XCTFail("Expected InvitationError.invalidQRCode")
-    }
-    XCTAssertEqual(analyticsProvider.logCounter, 0)
-
-    assertSetMetadataUrlAccessibilityFeedback()
-  }
-
-  func testCloseErrorView() {
+  @Test
+  func startScanning_resets() async {
+    await viewModel.onCameraPermissionChange(.authorized)
+    viewModel.state = .completed(Self.url)
     viewModel.notificationState = .failure(error: TestingError.error)
+    viewModel.destination = .betaId
 
-    viewModel.closeErrorView()
+    viewModel.startScanning()
 
-    XCTAssertNil(viewModel.error)
-    XCTAssertNil(viewModel.notificationState)
-    XCTAssertNil(viewModel.destination)
+    #expect(viewModel.state == .scanning)
+    #expect(viewModel.notificationState == nil)
+    #expect(viewModel.destination == nil)
+    #expect(viewModel.isScanning)
+    #expect(cameraManager.session.isRunning)
   }
 
-  func testCloseTipView() {
+  @Test
+  func closeTipView_closesTip() {
+    viewModel.notificationState = .tip
+
     viewModel.closeTipView()
 
-    XCTAssertNil(viewModel.notificationState)
+    #expect(viewModel.notificationState == nil)
   }
 
-  func testToggleTorch() {
-    let initialState = viewModel.isTorchEnabled
+  @Test
+  func toggleTorch_toggles() {
     viewModel.toggleTorch()
-    XCTAssertEqual(viewModel.isTorchEnabled, !initialState)
+    #expect(viewModel.isTorchEnabled)
+
+    viewModel.toggleTorch()
+    #expect(!viewModel.isTorchEnabled)
   }
 
-  func testOnAppearWithCredentials() async {
-    getCredentialsCountUseCase.callAsFunctionReturnValue = 2
-
+  @Test
+  func onAppear_withoutPermission_noScanning() async {
     await viewModel.onAppear()
 
-    XCTAssertNil(viewModel.notificationState)
+    #expect(viewModel.state == .stopped)
+    #expect(!cameraManager.startCalled)
   }
 
-  func testOnCameraPermissionChangeWithoutCredentials() async {
+  @Test
+  func cameraPermissionChange_authorized_startsScanning() async {
+    await viewModel.onCameraPermissionChange(.authorized)
+
+    #expect(viewModel.state == .scanning)
+    #expect(viewModel.notificationState == nil)
+    #expect(cameraManager.configureCallCount == 1)
+    #expect(cameraManager.startCallCount == 1)
+  }
+
+  @Test
+  func cameraPermissionChange_denied_notScanning() async {
+    await viewModel.onCameraPermissionChange(.denied)
+    await viewModel.onAppear()
+
+    #expect(!viewModel.isScanning)
+    #expect(!cameraManager.session.isRunning)
+    #expect(!cameraManager.configureCalled)
+    #expect(!cameraManager.startCalled)
+  }
+
+  @Test
+  func onCameraPermissionChange_denied_authorized_setsScanning() async {
+    await viewModel.onCameraPermissionChange(.authorized)
+    viewModel.isTorchEnabled = true
+
+    await viewModel.onCameraPermissionChange(.denied)
+
+    #expect(!viewModel.isScanning)
+    #expect(!viewModel.isTorchEnabled)
+    #expect(!cameraManager.session.isRunning)
+    #expect(cameraManager.stopCallCount == 1)
+
+    await viewModel.onCameraPermissionChange(.authorized)
+
+    #expect(viewModel.isScanning)
+    #expect(cameraManager.session.isRunning)
+    #expect(cameraManager.startCallCount == 2)
+  }
+
+  @Test
+  func onAppear_emptyWallet_showsTip() async {
     getCredentialsCountUseCase.callAsFunctionReturnValue = 0
 
     await viewModel.onCameraPermissionChange(.authorized)
 
-    assertOnAppearWhenCameraIsReady()
-    XCTAssertEqual(viewModel.notificationState, .tip)
+    #expect(viewModel.state == .scanning)
+    #expect(viewModel.notificationState == .tip)
   }
 
-  func testOnCameraPermissionChangeWithError() async {
+  @Test
+  func onAppear_credentialCountThrows_showsTip() async {
     getCredentialsCountUseCase.callAsFunctionThrowableError = TestingError.error
 
     await viewModel.onCameraPermissionChange(.authorized)
 
-    assertOnAppearWhenCameraIsReady()
-    XCTAssertEqual(viewModel.notificationState, .tip)
+    #expect(viewModel.state == .scanning)
+    #expect(viewModel.notificationState == .tip)
+    #expect(cameraManager.session.isRunning)
+    #expect(getCredentialsCountUseCase.callAsFunctionCallsCount == 1)
+    #expect(accessibilityFeedback.announceCameraDidStartRunningCallsCount == 1)
   }
 
-  func test_onCameraPermissionChange_toAuthorized_withoutCredentials() async {
-    getCredentialsCountUseCase.callAsFunctionReturnValue = 0
+  @Test
+  func onCodeDetected_validInvitation_opensLoadingScreen() async {
+    await viewModel.onCameraPermissionChange(.authorized)
+    parseInvitationUseCase.callAsFunctionUrlReturnValue = .presentation
 
+    await viewModel.onCodeDetected(Self.url.absoluteString)
+
+    #expect(parseInvitationUseCase.callAsFunctionUrlReceivedUrl == Self.url)
+    #expect(viewModel.state == .completed(Self.url))
+    #expect(viewModel.destination == .loading(Self.url, origin: .scan))
+    #expect(viewModel.notificationState == nil)
+    #expect(!viewModel.isLoading)
+    #expect(!cameraManager.session.isRunning)
+  }
+
+  @Test(.timeLimit(.minutes(1)))
+  func onCodeDetected_validInvitation_keepsCameraRunningDuringScannerDelay() async {
+    Container.shared.scannerDelay.register { .milliseconds(100) }
+    let viewModel = CameraViewModel()
+    viewModel.cameraManager = cameraManager
+    await viewModel.onCameraPermissionChange(.authorized)
+    parseInvitationUseCase.callAsFunctionUrlReturnValue = .presentation
+
+    let detection = Task { await viewModel.onCodeDetected(Self.url.absoluteString) }
+    while viewModel.state == .scanning {
+      await Task.yield()
+    }
+
+    #expect(viewModel.state == .detected(Self.url))
+    #expect(cameraManager.session.isRunning)
+    #expect(viewModel.isLoading)
+    #expect(!viewModel.isScanning)
+    #expect(viewModel.destination == nil)
+    viewModel.stopScanning()
+    await detection.value
+  }
+
+  @Test(.timeLimit(.minutes(1)))
+  func stopScanning_duringScannerDelay_doesNotOpenLoadingScreen() async {
+    Container.shared.scannerDelay.register { .milliseconds(100) }
+    let viewModel = CameraViewModel()
+    viewModel.cameraManager = cameraManager
+    await viewModel.onCameraPermissionChange(.authorized)
+    parseInvitationUseCase.callAsFunctionUrlReturnValue = .presentation
+    let detection = Task { await viewModel.onCodeDetected(Self.url.absoluteString) }
+    while viewModel.state == .scanning {
+      await Task.yield()
+    }
+
+    viewModel.stopScanning()
+    await detection.value
+
+    #expect(viewModel.state == .stopped)
+    #expect(viewModel.destination == nil)
+    #expect(!viewModel.isLoading)
+    #expect(!cameraManager.session.isRunning)
+  }
+
+  @Test
+  func onCodeDetected_validInvitation_announcesScannedInsteadOfCameraOff() async {
+    await viewModel.onCameraPermissionChange(.authorized)
+    parseInvitationUseCase.callAsFunctionUrlReturnValue = .presentation
+
+    await viewModel.onCodeDetected(Self.url.absoluteString)
+    viewModel.stopScanning()
+
+    #expect(accessibilityFeedback.announceQRCodeDetectedCallsCount == 1)
+    #expect(!accessibilityFeedback.announceCameraDidStopRunningCalled)
+  }
+
+  @Test
+  func stopScanning_whileScanning_announcesCameraOff() async {
     await viewModel.onCameraPermissionChange(.authorized)
 
-    assertOnAppearWhenCameraIsReady()
-    XCTAssertEqual(viewModel.notificationState, .tip)
+    viewModel.stopScanning()
+
+    #expect(accessibilityFeedback.announceCameraDidStopRunningCallsCount == 1)
+    #expect(!accessibilityFeedback.announceQRCodeDetectedCalled)
   }
 
-  func test_onCameraPermissionChange_toAuthorized_withCredentials() async {
-    getCredentialsCountUseCase.callAsFunctionReturnValue = 1
-
+  @Test
+  func onCodeDetected_wrongScheme_showsToastAndKeepsScanning() async {
     await viewModel.onCameraPermissionChange(.authorized)
+    parseInvitationUseCase.callAsFunctionUrlThrowableError = ProcessInvitationUseCaseError.wrongScheme
 
-    assertOnAppearWhenCameraIsReady()
-    XCTAssertNil(viewModel.notificationState)
+    await viewModel.onCodeDetected(Self.url.absoluteString)
+
+    #expect(viewModel.error as? InvitationError == .invalidQRCode())
+    #expect(viewModel.notificationState == .failure(error: InvitationError.invalidQRCode()))
+    #expect(viewModel.errorCode == nil)
+    #expect(viewModel.isScanning)
+    #expect(viewModel.destination == nil)
+    #expect(!analytics.logErrorEventCalled)
   }
 
-  func test_onCameraPermissionChange_toDenied() async {
-    getCredentialsCountUseCase.callAsFunctionReturnValue = 0
+  @Test
+  func onCodeDetected_undecodableOffer_showsToastWithCode() async throws {
+    await viewModel.onCameraPermissionChange(.authorized)
+    parseInvitationUseCase.callAsFunctionUrlThrowableError = TestingError.error
 
-    await viewModel.onCameraPermissionChange(.denied)
+    await viewModel.onCodeDetected(Self.url.absoluteString)
 
-    XCTAssertFalse(accessibilityFeedback.announceCameraDidStartRunningCalled)
+    #expect(viewModel.notificationState == .failure(error: InvitationError.invalidQRCode()))
+    #expect(viewModel.isScanning)
+    #expect(viewModel.destination == nil)
+    let event = try #require(analytics.logErrorEventReceivedErrorEvent as? AppErrorEvent)
+    #expect(viewModel.errorCode?.contains(event.displayCode) == true)
+  }
+
+  @Test
+  func onCodeDetected_notScanning_isIgnored() async {
+    await viewModel.onCodeDetected(Self.url.absoluteString)
+
+    #expect(!parseInvitationUseCase.callAsFunctionUrlCalled)
+    #expect(viewModel.destination == nil)
+  }
+
+  @Test
+  func onCodeDetected_sameCodeTwice_isParsedOnce() async {
+    await viewModel.onCameraPermissionChange(.authorized)
+    parseInvitationUseCase.callAsFunctionUrlThrowableError = ProcessInvitationUseCaseError.wrongScheme
+
+    await viewModel.onCodeDetected(Self.url.absoluteString)
+    await viewModel.onCodeDetected(Self.url.absoluteString)
+
+    #expect(parseInvitationUseCase.callAsFunctionUrlCallsCount == 1)
+  }
+
+  @Test
+  func onAppear_afterReturningFromLoadingScreen_resumesScanning() async {
+    await viewModel.onCameraPermissionChange(.authorized)
+    parseInvitationUseCase.callAsFunctionUrlReturnValue = .presentation
+    await viewModel.onCodeDetected(Self.url.absoluteString)
+
+    viewModel.stopScanning()
+    await viewModel.onAppear()
+
+    #expect(viewModel.isScanning)
+    #expect(viewModel.destination == nil)
+    #expect(cameraManager.session.isRunning)
+  }
+
+  @Test
+  func onCodeDetected_sameCodeAfterReturningFromLoadingScreen_isIgnored() async {
+    await viewModel.onCameraPermissionChange(.authorized)
+    parseInvitationUseCase.callAsFunctionUrlReturnValue = .presentation
+    await viewModel.onCodeDetected(Self.url.absoluteString)
+    viewModel.stopScanning()
+    await viewModel.onAppear()
+
+    await viewModel.onCodeDetected(Self.url.absoluteString)
+
+    #expect(parseInvitationUseCase.callAsFunctionUrlCallsCount == 1)
+    #expect(viewModel.isScanning)
+    #expect(viewModel.destination == nil)
+  }
+
+  @Test(.timeLimit(.minutes(1)))
+  func onCodeDetected_sameCodeAfterIgnoreIntervalOnScanner_opensLoadingScreen() async {
+    Container.shared.repeatedCodeIgnoreInterval.register { .zero }
+    let viewModel = CameraViewModel()
+    viewModel.cameraManager = cameraManager
+    await viewModel.onCameraPermissionChange(.authorized)
+    parseInvitationUseCase.callAsFunctionUrlReturnValue = .presentation
+    await viewModel.onCodeDetected(Self.url.absoluteString)
+    viewModel.stopScanning()
+    await viewModel.onAppear()
+
+    while parseInvitationUseCase.callAsFunctionUrlCallsCount < 2 {
+      await Task.yield()
+      await viewModel.onCodeDetected(Self.url.absoluteString)
+    }
+
+    #expect(viewModel.destination == .loading(Self.url, origin: .scan))
+  }
+
+  @Test(.timeLimit(.minutes(1)))
+  func onCodeDetected_sameInvalidCodeAfterIgnoreInterval_isParsedAgain() async {
+    Container.shared.repeatedCodeIgnoreInterval.register { .zero }
+    let viewModel = CameraViewModel()
+    viewModel.cameraManager = cameraManager
+    await viewModel.onCameraPermissionChange(.authorized)
+    parseInvitationUseCase.callAsFunctionUrlThrowableError = ProcessInvitationUseCaseError.wrongScheme
+    await viewModel.onCodeDetected(Self.url.absoluteString)
+
+    while parseInvitationUseCase.callAsFunctionUrlCallsCount < 2 {
+      await Task.yield()
+      await viewModel.onCodeDetected(Self.url.absoluteString)
+    }
+
+    #expect(viewModel.isScanning)
+    #expect(viewModel.notificationState == .failure(error: InvitationError.invalidQRCode()))
+  }
+
+  @Test
+  func onCodeDetected_otherCodeAfterReturningFromLoadingScreen_opensLoadingScreen() async {
+    await viewModel.onCameraPermissionChange(.authorized)
+    parseInvitationUseCase.callAsFunctionUrlReturnValue = .presentation
+    await viewModel.onCodeDetected(Self.url.absoluteString)
+    viewModel.stopScanning()
+    await viewModel.onAppear()
+
+    await viewModel.onCodeDetected(Self.otherURL.absoluteString)
+
+    #expect(parseInvitationUseCase.callAsFunctionUrlCallsCount == 2)
+    #expect(viewModel.destination == .loading(Self.otherURL, origin: .scan))
+  }
+
+  @Test
+  func startScanning_afterError_clearsError() async throws {
+    await viewModel.onCameraPermissionChange(.authorized)
+    parseInvitationUseCase.callAsFunctionUrlThrowableError = TestingError.error
+    await viewModel.onCodeDetected(Self.url.absoluteString)
+    try #require(viewModel.errorCode != nil)
+
+    viewModel.startScanning()
+
+    #expect(viewModel.error == nil)
+    #expect(viewModel.errorCode == nil)
+    #expect(viewModel.notificationState == nil)
+    #expect(viewModel.isScanning)
   }
 
   // MARK: Private
 
-  // swiftlint:disable implicitly_unwrapped_optional force_unwrapping
-  private let validateCredentialOfferInvitationUrlUseCase = ValidateCredentialOfferInvitationUrlUseCaseProtocolSpy()
-  private let fetchPresentationRequestUseCase = FetchPresentationRequestUseCaseProtocolSpy()
-  private let checkInvitationTypeUseCase = CheckInvitationTypeUseCaseProtocolSpy()
-  private let getCompatibleCredentialsUseCase = GetCompatibleCredentialsUseCaseProtocolSpy()
-  private let fetchCredentialUseCase = FetchCredentialUseCaseProtocolSpy()
-  private let getCredentialsCountUseCase = GetCredentialsCountUseCaseProtocolSpy()
-  private let saveDeferredCredentialUseCase = SaveDeferredCredentialUseCaseProtocolSpy()
-  private var accessibilityFeedback: CameraAccessibilityFeedbackProtocolSpy!
-  private let cameraManager = MockCameraManager()
+  private nonisolated static let url = URL(string: "openid4vp://url")!
+  private nonisolated static let otherURL = URL(string: "openid4vp://other")!
+
+  private var getCredentialsCountUseCase: GetCredentialsCountUseCaseProtocolSpy!
+  private var parseInvitationUseCase: ParseInvitationUseCaseProtocolSpy!
+  private var accessibilityFeedback: InvitationAccessibilityFeedbackProtocolSpy!
+  private var analytics: AnalyticsProtocolSpy!
+  private var cameraManager: MockCameraManager!
   private var viewModel: CameraViewModel!
-  private let url = URL(string: "openid-credential-offer://url")!
 
-  private var analytics: AnalyticsProtocol!
-  private var analyticsProvider: MockProvider!
-  // swiftlint:enable implicitly_unwrapped_optional force_unwrapping
-}
+  private mutating func registerMocks() {
+    let getCredentialsCountUseCase = GetCredentialsCountUseCaseProtocolSpy()
+    self.getCredentialsCountUseCase = getCredentialsCountUseCase
+    let parseInvitationUseCase = ParseInvitationUseCaseProtocolSpy()
+    self.parseInvitationUseCase = parseInvitationUseCase
+    let accessibilityFeedback = InvitationAccessibilityFeedbackProtocolSpy()
+    self.accessibilityFeedback = accessibilityFeedback
+    let analytics = AnalyticsProtocolSpy()
+    self.analytics = analytics
 
-extension CameraViewModelTests {
+    Container.shared.parseInvitationUseCase.register { parseInvitationUseCase }
+    Container.shared.getCredentialsCountUseCase.register { getCredentialsCountUseCase }
+    Container.shared.accessibilityFeedback.register { accessibilityFeedback }
+    Container.shared.analytics.register { analytics }
+    Container.shared.scannerDelay.register { .zero }
 
-  private enum InvitationMode: Equatable {
-    case deeplink(url: URL)
-    case qr
+    cameraManager = MockCameraManager()
   }
 
-  private func createViewModel(mode: InvitationMode = .qr) -> CameraViewModel {
-    switch mode {
-    case .qr: CameraViewModel()
-    case .deeplink(let url): CameraViewModel(url: url)
-    }
+  private func success() {
+    getCredentialsCountUseCase.callAsFunctionReturnValue = 1
   }
 
-  private func assertsNoInternetConnexion() {
-    if case .failure(let error as InvitationError) = viewModel.notificationState {
-      XCTAssertEqual(error, .noConnection)
-    } else {
-      XCTFail("Expected InvitationError.noConnection")
-    }
-    XCTAssertNil(viewModel.destination)
-    XCTAssertFalse(viewModel.isTorchEnabled)
-
-    XCTAssertEqual(url, validateCredentialOfferInvitationUrlUseCase.executeReceivedUrl)
-    XCTAssertTrue(validateCredentialOfferInvitationUrlUseCase.executeCalled)
-    XCTAssertTrue(checkInvitationTypeUseCase.executeUrlCalled)
-    XCTAssertFalse(fetchPresentationRequestUseCase.callAsFunctionUrlCalled)
-    XCTAssertFalse(getCompatibleCredentialsUseCase.callAsFunctionUsingCalled)
-  }
-
-  private func assertSetMetadataUrlAccessibilityFeedback() {
-    XCTAssertEqual(accessibilityFeedback.announceQRCodeDetectedCallsCount, 1)
-    XCTAssertEqual(accessibilityFeedback.stopQRCodeLoadingAnnouncementsCallsCount, 1)
-  }
-
-  private func assertOnAppearWhenCameraIsReady() {
-    XCTAssertEqual(cameraManager.configureCallCount, 1)
-    XCTAssertEqual(cameraManager.startCallCount, 1)
-    XCTAssertEqual(accessibilityFeedback.announceCameraDidStartRunningCallsCount, 1)
-    XCTAssertEqual(getCredentialsCountUseCase.callAsFunctionCallsCount, 1)
-  }
 }

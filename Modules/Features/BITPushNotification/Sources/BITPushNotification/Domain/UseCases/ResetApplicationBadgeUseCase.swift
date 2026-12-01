@@ -1,9 +1,9 @@
-import Factory
+import FactoryKit
 import Spyable
 
 // MARK: - ResetApplicationBadgeUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol ResetApplicationBadgeUseCaseProtocol: Sendable {
   func callAsFunction() async throws
 }

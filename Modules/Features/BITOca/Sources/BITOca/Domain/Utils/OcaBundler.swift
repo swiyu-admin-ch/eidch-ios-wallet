@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
@@ -8,7 +8,7 @@ import Spyable
 /// Providing functionality for working with OCA (Overlays Capture Base)
 /// https://github.com/e-id-admin/open-source-community/blob/main/tech-roadmap/rfcs/oca/spec.md
 ///
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol OcaBundlerProtocol: Sendable {
   ///
   /// Validates a OCA Bundle JSON and creates the [OcaBundle] data model.

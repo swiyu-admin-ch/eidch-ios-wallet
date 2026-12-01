@@ -18,7 +18,7 @@ let package = Package(
     .package(path: "../BITAnalytics"),
     .package(url: "https://github.com/Alamofire/Alamofire.git", from: "5.6.0"),
     .package(url: "https://github.com/Moya/Moya.git", from: "15.0.3"),
-    .package(url: "https://github.com/hmlongco/Factory", exact: "2.5.3"),
+    .package(url: "https://github.com/hmlongco/Factory", exact: "3.4.0"),
   ],
   targets: [
     .target(
@@ -27,14 +27,14 @@ let package = Package(
         .product(name: "BITCore", package: "BITCore"),
         .product(name: "BITAnalytics", package: "BITAnalytics"),
         .product(name: "Moya", package: "Moya"),
-        .product(name: "Factory", package: "Factory"),
+        .product(name: "FactoryKit", package: "Factory"),
       ]),
     .testTarget(
       name: "BITNetworkingTests",
       dependencies: [
         "BITNetworking",
         .product(name: "Alamofire", package: "Alamofire"),
-        .product(name: "Factory", package: "Factory"),
+        .product(name: "FactoryKit", package: "Factory"),
         .product(name: "Moya", package: "Moya"),
       ]),
   ])

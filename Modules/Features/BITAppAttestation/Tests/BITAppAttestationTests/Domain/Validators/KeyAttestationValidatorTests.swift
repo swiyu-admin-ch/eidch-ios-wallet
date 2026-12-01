@@ -1,6 +1,7 @@
 // swiftlint: disable implicitly_unwrapped_optional force_unwrapping
-import Factory
-import XCTest
+import FactoryKit
+import FactoryTesting
+import Testing
 @testable import BITAppAttestation
 @testable import BITCore
 @testable import BITCrypto
@@ -8,104 +9,18 @@ import XCTest
 @testable import BITTestingCore
 @testable import BITVault
 
-final class KeyAttestationValidatorTests: XCTestCase {
+@Suite(.container)
+struct KeyAttestationValidatorTests {
 
-  // MARK: Internal
+  // MARK: Lifecycle
 
-  override func setUp() {
-    registerMocks()
-    validator = KeyAttestationValidator()
-    createSuccessState()
-  }
-
-  func testValidate_parameters_success() async {
-    let result = await validator(keyPair: mockKeyPair, with: mockKeyAttestation)
-
-    XCTAssertTrue(result)
-  }
-
-  func testValidate_count_success() async {
-    _ = await validator(keyPair: mockKeyPair, with: mockKeyAttestation)
-
-    XCTAssertEqual(jwsValidator.validateActivationBufferCallsCount, 1)
-  }
-
-  func testValidate_unsupportedAlgorithm_returnsFalse() async {
-    let result = await validator(keyPair: mockKeyPair, with: KeyAttestationJWT.Mock.sampleUnsupportedAlgorithm)
-
-    XCTAssertFalse(result)
-  }
-
-  func testValidate_notTrustedDid_returnsFalse() async {
-    didResolverSpy.getDidFromReturnValue = "did:tdw:not-trusted"
-    let result = await validator(keyPair: mockKeyPair, with: KeyAttestationJWT.Mock.sampleNotTrusted)
-
-    XCTAssertFalse(result)
-  }
-
-  func testValidate_missingExpiredAt_returnsFalse() async {
-    let result = await validator(keyPair: mockKeyPair, with: KeyAttestationJWT.Mock.sampleMissingExpiredAt)
-
-    XCTAssertFalse(result)
-  }
-
-  func testValidate_unsupportedKeyStorage_returnsFalse() async {
-    let result = await validator(keyPair: mockKeyPair, with: KeyAttestationJWT.Mock.sampleUnsupportedKeyStorage)
-
-    XCTAssertFalse(result)
-  }
-
-  func testValidate_invalidAttestedKey_returnsFalse() async {
-    let result = await validator(keyPair: mockKeyPair, with: KeyAttestationJWT.Mock.sampleInvalidAttestedKeys)
-
-    XCTAssertFalse(result)
-  }
-
-  func testValidate_emptyAttestedKey_returnsFalse() async {
-    let result = await validator(keyPair: mockKeyPair, with: KeyAttestationJWT.Mock.sampleEmptyAttestedKeys)
-
-    XCTAssertFalse(result)
-  }
-
-  func testValidate_jwsValidatorThrows_returnsFalse() async {
-    jwsValidator.validateThrowableError = TestingError.error
-
-    let result = await validator(keyPair: mockKeyPair, with: mockKeyAttestation)
-
-    XCTAssertFalse(result)
-  }
-
-  func testValidate_jwsValidatorThrowsError_returnsFalse() async {
-    jwsValidator.validateThrowableError = TestingError.error
-
-    let result = await validator(keyPair: mockKeyPair, with: mockKeyAttestation)
-
-    XCTAssertFalse(result)
-  }
-
-  // MARK: Private
-
-  private var trustedDids: [String]!
-  private var mockKeyAttestation: KeyAttestation!
-  private var mockKeyPair: VaultKeyPair!
-  private var validator: KeyAttestationValidator!
-  private var jwsValidator: JWSValidatorMock<KeyAttestationJWT>!
-  private var didResolverSpy: DidResolverHelperProtocolSpy!
-  private let mockSupportedKeyStorageSecurityLevel: [KeyStorageSecurityLevel] = [.iso18045High]
-
-  private func createSuccessState() {
-    mockKeyPair = VaultKeyPair.Mock.attestedKey
-    didResolverSpy.getDidFromReturnValue = "did:tdw:example.com"
-  }
-
-  private func registerMocks() {
+  init() {
     let mockKeyAttestation = KeyAttestationJWT.Mock.sample
     let trustedDids = [ "did:tdw:example.com" ]
     let jwsValidator = JWSValidatorMock<KeyAttestationJWT>()
     let didResolverSpy = DidResolverHelperProtocolSpy()
-    let mockSupportedKeyStorageSecurityLevel = mockSupportedKeyStorageSecurityLevel
+    let mockSupportedKeyStorageSecurityLevel: [KeyStorageSecurityLevel] = [.iso18045High]
     self.mockKeyAttestation = mockKeyAttestation
-    self.trustedDids = trustedDids
     self.jwsValidator = jwsValidator
     self.didResolverSpy = didResolverSpy
 
@@ -113,6 +28,88 @@ final class KeyAttestationValidatorTests: XCTestCase {
     Container.shared.didResolverHelper.register { didResolverSpy }
     Container.shared.attestationServiceTrustedDids.register { trustedDids }
     Container.shared.supportedKeyStorageSecurityLevel.register { mockSupportedKeyStorageSecurityLevel }
+    Container.shared.dateBuffer.register { 42 }
+
+    validator = KeyAttestationValidator()
+    mockKeyPair = VaultKeyPair.Mock.attestedKey
+    didResolverSpy.getDidFromReturnValue = "did:tdw:example.com"
   }
+
+  // MARK: Internal
+
+  @Test
+  func validate_parameters_success() async {
+    let result = await validator(keyPair: mockKeyPair, with: mockKeyAttestation)
+
+    #expect(result)
+  }
+
+  @Test
+  func validate_count_success() async {
+    _ = await validator(keyPair: mockKeyPair, with: mockKeyAttestation)
+
+    #expect(jwsValidator.validateActivationBufferCallsCount == 1)
+    #expect(jwsValidator.validateActivationBufferReceivedActivationBuffer == 42)
+  }
+
+  @Test
+  func validate_unsupportedAlgorithm_returnsFalse() async {
+    let result = await validator(keyPair: mockKeyPair, with: KeyAttestationJWT.Mock.sampleUnsupportedAlgorithm)
+
+    #expect(!result)
+  }
+
+  @Test
+  func validate_notTrustedDid_returnsFalse() async {
+    didResolverSpy.getDidFromReturnValue = "did:tdw:not-trusted"
+    let result = await validator(keyPair: mockKeyPair, with: KeyAttestationJWT.Mock.sampleNotTrusted)
+
+    #expect(!result)
+  }
+
+  @Test
+  func validate_missingExpiredAt_returnsFalse() async {
+    let result = await validator(keyPair: mockKeyPair, with: KeyAttestationJWT.Mock.sampleMissingExpiredAt)
+
+    #expect(!result)
+  }
+
+  @Test
+  func validate_unsupportedKeyStorage_returnsFalse() async {
+    let result = await validator(keyPair: mockKeyPair, with: KeyAttestationJWT.Mock.sampleUnsupportedKeyStorage)
+
+    #expect(!result)
+  }
+
+  @Test
+  func validate_invalidAttestedKey_returnsFalse() async {
+    let result = await validator(keyPair: mockKeyPair, with: KeyAttestationJWT.Mock.sampleInvalidAttestedKeys)
+
+    #expect(!result)
+  }
+
+  @Test
+  func validate_emptyAttestedKey_returnsFalse() async {
+    let result = await validator(keyPair: mockKeyPair, with: KeyAttestationJWT.Mock.sampleEmptyAttestedKeys)
+
+    #expect(!result)
+  }
+
+  @Test
+  func validate_jwsValidatorThrows_returnsFalse() async {
+    jwsValidator.validateThrowableError = TestingError.error
+
+    let result = await validator(keyPair: mockKeyPair, with: mockKeyAttestation)
+
+    #expect(!result)
+  }
+
+  // MARK: Private
+
+  private let mockKeyAttestation: KeyAttestation
+  private let mockKeyPair: VaultKeyPair
+  private let validator: KeyAttestationValidator
+  private let jwsValidator: JWSValidatorMock<KeyAttestationJWT>
+  private let didResolverSpy: DidResolverHelperProtocolSpy
 
 }

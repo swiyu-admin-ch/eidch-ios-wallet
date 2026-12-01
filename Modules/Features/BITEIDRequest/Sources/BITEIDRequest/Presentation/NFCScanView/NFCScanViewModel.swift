@@ -1,9 +1,11 @@
 import BITAnalytics
 import BITAVWrapper
+import BITCore
+import BITEIDRequestShared
 import BITL10n
 import BITNavigation
 import BITTheming
-import Factory
+import FactoryKit
 import Foundation
 import NavigatorUI
 
@@ -11,11 +13,12 @@ import NavigatorUI
 
 @MainActor
 @Observable
-final class NFCScanViewModel {
+final class NFCScanViewModel: ViewModel {
 
   // MARK: Lifecycle
 
-  init() {
+  override init() {
+    super.init()
     avBeam.messageDelegate = self
     avBeam.nfcDelegate = self
   }
@@ -27,12 +30,20 @@ final class NFCScanViewModel {
     case ready
   }
 
-  enum NFCScanViewModelError: Error {
-    case nfcScanFailed
-  }
-
   var state = State.loading
   var destination: EIDRequestDestinations?
+
+  var identityType: IdentityType {
+    context.identityType ?? .passport
+  }
+
+  var title: String {
+    switch identityType {
+    case .passport: L10n.eidRequestNfcScanPassportTitle
+    case .identityCard: L10n.eidRequestNfcScanSwissIdTitle
+    case .foreignerPermit: L10n.eidRequestNfcScanResidentPermitTitle
+    }
+  }
 
   func checkInitializationState() {
     switch avBeam.state {
@@ -42,13 +53,16 @@ final class NFCScanViewModel {
         let config = AVBeamInitConfig(appId: avBeamAppID)
         try avBeam.initialize(using: config)
       } catch {
-        handleError(error)
+        handleError(error) { navigator in
+          navigator.pop()
+        }
       }
 
     case .initializing:
       state = .loading
 
-    case .initialized: break
+    case .initialized:
+      state = .ready
     }
   }
 
@@ -68,93 +82,66 @@ final class NFCScanViewModel {
       try avBeam.startNfcScan(config: config)
     } catch {
       NotificationCenter.default.post(name: .permissionAlertFinished, object: nil)
-      handleError(error, action: { [weak self] in
+      handleError(error) { [weak self] navigator in
+        navigator.pop()
         Task {
           await self?.startNFCScan()
         }
-      })
+      }
     }
   }
 
   // MARK: Private
 
-  private var scanResult: AVBeamPackageResult?
   private var failedNFCScanAttempts = 0
-  @ObservationIgnored @Injected(\.maxFailedNFCScanAttempts) private var maxFailedNFCScanAttempts
+  private var scanResult: AVBeamPackageResult?
 
+  @ObservationIgnored @Injected(\.avBeam) private var avBeam: AVBeamProtocol
+  @ObservationIgnored @Injected(\.avBeamAppID) private var avBeamAppID: String
   @ObservationIgnored @Injected(\.analytics) private var analytics: AnalyticsProtocol
-  @ObservationIgnored @Injected(\.avBeam) private var avBeam
-  @ObservationIgnored @Injected(\.avBeamAppID) private var avBeamAppID
-  @ObservationIgnored @Injected(\.eidRequestContext) private var context
-  @ObservationIgnored @Injected(\.avBeamNFCConfigurator) private var avBeamNFCConfigurator:
-    AVBeamNFCConfiguratorProtocol
-  @ObservationIgnored @Injected(\.eidRequestFlowCoordinator) private var coordinator
-
-  private func continueAction(_ navigator: Navigator) {
-    navigator.navigate(to: getNextDestination())
-  }
-
-  private func getNextDestination() -> EIDRequestDestinations {
-    guard let response = context.autoVerificationResponse else {
-      return .avIntroSelfieVideo // autoVerificationResponse should always be present at this stage
-    }
-
-    if response.isScanDocumentRequired {
-      return .scanDocumentInformation(isBackEnabled: false)
-    }
-
-    if response.isDocumentVideoRecordingRequired {
-      return .recordDocumentInformation
-    }
-
-    return .avIntroSelfieVideo
-  }
+  @ObservationIgnored @Injected(\.eidRequestContext) private var context: EIDRequestContext
+  @ObservationIgnored @Injected(\.maxFailedNFCScanAttempts) private var maxFailedNFCScanAttempts: Int
+  @ObservationIgnored @Injected(\.avBeamNFCConfigurator) private var avBeamNFCConfigurator: AVBeamNFCConfiguratorProtocol
 }
 
-// MARK: @MainActor AVBeamMessageDelegate
+// MARK: AVBeamMessageDelegate
 
-extension NFCScanViewModel: @MainActor AVBeamMessageDelegate {
-
+extension NFCScanViewModel: AVBeamMessageDelegate {
   func didReceiveError(error: AVBeamError) {
-    Task { @MainActor in
-      analytics.log(error)
-    }
+    log(error)
   }
 
   func didReceiveNotification(notification: AVBeamNotification) {
-    Task { @MainActor in
-      switch notification {
-      case .initialized:
-        self.state = .ready
-      default: break
-      }
+    switch notification {
+    case .initialized:
+      state = .ready
+    default: break
     }
   }
 }
 
-// MARK: @MainActor AVBeamNfcDelegate
+// MARK: AVBeamNfcDelegate
 
-extension NFCScanViewModel: @MainActor AVBeamNfcDelegate {
+extension NFCScanViewModel: AVBeamNfcDelegate {
   func didCompleteNfcScan(packageResult: AVBeamPackageResult) {
-    nonisolated(unsafe) let packageResult = packageResult
-    Task { @MainActor in
-      NotificationCenter.default.post(name: .permissionAlertFinished, object: nil)
+    NotificationCenter.default.post(name: .permissionAlertFinished, object: nil)
 
-      guard packageResult.data.nfcError == .none else {
-        if packageResult.data.nfcError == .nfcSessionInvalidated { return } // nfc timeout - do nothing.
-        return handleScanFailure(packageResult.data.nfcError)
-      }
+    guard packageResult.data.nfcError == .none else {
+      if packageResult.data.nfcError == .nfcSessionInvalidated {
+        return
+      } // nfc timeout - do nothing.
+      return handleScanFailure(packageResult.data.nfcError)
+    }
 
-      guard packageResult.data.errorCode == .none else {
-        return handleScanFailure(packageResult.data.errorCode)
-      }
+    guard packageResult.data.errorCode == .none else {
+      return handleScanFailure(packageResult.data.errorCode)
+    }
 
-      scanResult = packageResult
-      failedNFCScanAttempts = 0
+    scanResult = packageResult
+    failedNFCScanAttempts = 0
 
-      if let scanResult {
-        destination = .nfcScanResult(scanResult)
-      }
+    if let scanResult {
+      destination = .nfcScanResult(scanResult)
     }
   }
 }
@@ -162,77 +149,42 @@ extension NFCScanViewModel: @MainActor AVBeamNfcDelegate {
 // MARK: - Error Handling
 
 extension NFCScanViewModel {
+  private func handleError(_ error: Error, retryAction: @escaping NavigatorAction) {
+    guard let avBeamError = error as? AVBeamError else {
+      return destination = .error(.retry(log(error), retryAction))
+    }
 
-  private func handleError(_ error: Error, action: VoidAction? = nil) {
-    destination = .error(errorDataset(for: error, action: action))
+    destination = .error(.avBeam(avBeamError, retryAction: retryAction))
   }
 
   private func handleScanFailure(_ error: Error) {
-    analytics.log(error)
+    let errorEvent = log(error)
     failedNFCScanAttempts += 1
 
-    destination = .error(scanFailureDataset(for: error))
-  }
+    if failedNFCScanAttempts == maxFailedNFCScanAttempts {
+      log(EIDRequestError.nfcScanAttemptsExhausted)
+    }
 
-  private func nfcFailureDataset(_ error: Error) -> ErrorDataset {
+    if let avBeamError = error as? AVBeamError, case .critical = avBeamError.errorType {
+      return destination = .error(.critical(avBeamError))
+    }
+
+    let retryAction: NavigatorAction = { [weak self] navigator in
+      self?.retryNFCScan(navigator)
+    }
+
     guard failedNFCScanAttempts >= maxFailedNFCScanAttempts else {
-      return .NFC.retry(error) { [weak self] navigator in
-        self?.retryNFCScan(navigator)
-      }
+      return destination = .error(.nfcScanFailed(errorEvent, retryAction))
     }
 
-    return .NFC.retryOrContinue(
-      error,
-      continueAction: { [weak self] navigator in
-        self?.continueAction(navigator)
-      },
-      retryAction: { [weak self] navigator in
-        self?.retryNFCScan(navigator)
-      })
-
-  }
-
-  private func scanFailureDataset(for error: Error) -> ErrorDataset {
-    guard let avBeamError = error as? AVBeamError else {
-      return nfcFailureDataset(error)
-    }
-
-    switch avBeamError.errorType {
-    case .critical:
-      return .NFC.critical(avBeamError, closeAction: closeHandler())
-    case .error,
-         .warning:
-      return nfcFailureDataset(avBeamError)
-    }
+    destination = .error(.nfcScanAttemptsExhausted(errorEvent, retryAction))
   }
 
   private func retryNFCScan(_ navigator: Navigator) {
-    analytics.log(EIDRequestAnalyticsEvent.nfcScanRetry(attemptNumber: failedNFCScanAttempts + 1))
+    analytics.log(event: EIDRequestAnalyticsEvent.nfcScanRetry(attemptNumber: failedNFCScanAttempts + 1))
     navigator.pop()
     Task {
       await startNFCScan()
-    }
-  }
-
-  private func retryHandler(_ action: VoidAction? = nil) -> NavigatorAction {
-    { navigator in
-      navigator.pop()
-      action?()
-    }
-  }
-
-  private func errorDataset(for error: Error, action: VoidAction? = nil) -> ErrorDataset {
-    guard let avBeamError = error as? AVBeamError else {
-      return ErrorDataset.retry(error, retryHandler(action))
-    }
-
-    return .avBeamError(
-      avBeamError, retryAction: retryHandler(action), closeAction: closeHandler())
-  }
-
-  private func closeHandler() -> VoidAction {
-    { [weak self] in
-      self?.coordinator.cleanup()
     }
   }
 }

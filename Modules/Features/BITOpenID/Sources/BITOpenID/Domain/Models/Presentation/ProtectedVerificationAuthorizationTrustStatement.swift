@@ -1,12 +1,19 @@
 import AnyCodable
+import BITCore
 import BITJWT
 import BITSdJWT
 import Foundation
 
 // MARK: - ProtectedVerificationAuthorizationTrustStatementJWTError
 
-enum ProtectedVerificationAuthorizationTrustStatementJWTError: Error {
-  case missingAuthorizedFields
+enum ProtectedVerificationAuthorizationTrustStatementJWTError: String, AppError {
+  case missingAuthorizedFields = "PV300"
+
+  var failureReason: String? {
+    switch self {
+    case .missingAuthorizedFields: "Protected verification authorization trust statement (pvaTS) has no authorized_fields"
+    }
+  }
 }
 
 public typealias ProtectedVerificationAuthorizationTrustStatement = JWS<ProtectedVerificationAuthorizationTrustStatementJWT>

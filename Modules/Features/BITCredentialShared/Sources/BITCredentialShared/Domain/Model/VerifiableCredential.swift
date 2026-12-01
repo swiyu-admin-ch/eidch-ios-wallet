@@ -1,11 +1,12 @@
 import BITAnyCredentialFormat
+import BITCore
 import BITEntities
 import BITOpenID
 import Foundation
 
 // MARK: - VerifiableCredential
 
-public struct VerifiableCredential: Codable, CredentialProtocol, @unchecked Sendable {
+public struct VerifiableCredential: Codable, CredentialProtocol, Sendable {
 
   // MARK: Lifecycle
 
@@ -57,7 +58,7 @@ public struct VerifiableCredential: Codable, CredentialProtocol, @unchecked Send
       let verifiableCredential = entity.verifiableCredential,
       let issuerUrl = URL(string: entity.issuerUrl) ?? URL(string: "file://") // Fallback url is a hotfix (1.17.1) for pre-metadata enforcement of the issuerUrl in a credential metadata
     else {
-      throw CredentialError.invalidEntity
+      throw VerifiableCredentialError.invalidEntity
     }
 
     self.init(
@@ -107,7 +108,7 @@ public struct VerifiableCredential: Codable, CredentialProtocol, @unchecked Send
   public var lastRefreshAttemptAt: Date?
 
   public var progressionState: ProgressState
-  public let rawCredentialData: RawCredentialData?
+  public var rawCredentialData: RawCredentialData?
 
   public let issuer: String
 
@@ -243,5 +244,17 @@ extension ClusterDisplay {
     var copy = self
     copy.name = name.resolvePathTemplates(using: clusters, indices: indices)
     return copy
+  }
+}
+
+// MARK: - VerifiableCredentialError
+
+enum VerifiableCredentialError: String, AppError {
+  case invalidEntity = "VC000"
+
+  var failureReason: String? {
+    switch self {
+    case .invalidEntity: "Saved verifiable credential entity is missing some information"
+    }
   }
 }

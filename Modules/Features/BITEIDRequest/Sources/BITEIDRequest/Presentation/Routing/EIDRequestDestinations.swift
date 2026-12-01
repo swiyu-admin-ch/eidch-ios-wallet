@@ -19,12 +19,13 @@ public enum EIDRequestDestinations: NavigationDestination {
   case legalRepresentantVerification(caseId: String)
   case legalRepresentantConsentState(state: RequestCaseViewState)
   case queueInformation(_ onlineSessionStateDate: Date)
+  case noChipDocument(IdentityType)
+  case error(EIDRequestErrorType)
 
-  case setupSDKError(error: ErrorWrapper, Callback<Void>)
-
-  case error(ErrorDataset)
-
-  case documentSelection
+  case residenceStatusSelection
+  case documentSelection(ResidenceStatus)
+  case chipSymbolConfirmation(DocumentSelection)
+  case onSiteProcess(DocumentSelection)
   case mrzMockData
 
   // Document scan
@@ -35,7 +36,7 @@ public enum EIDRequestDestinations: NavigationDestination {
   case scanDocumentImageOverview(image: ScanResultEntryImage)
 
   // Wallet pairing
-  case walletPairing
+  case walletPairing(caseId: String)
   case walletPairingList(caseId: String)
   case walletPairingOffer(_ completionHandler: Callback<Void>)
   case walletPairingOfferRejected(_ onRetry: Callback<Void>)
@@ -81,30 +82,5 @@ public enum EIDRequestDestinations: NavigationDestination {
 
   public var body: some View {
     EIDRequestDestinationView(destination: self)
-  }
-}
-
-// MARK: - ErrorWrapper
-
-public struct ErrorWrapper: Hashable {
-
-  // MARK: Lifecycle
-
-  public init(_ error: Error) {
-    self.error = error
-  }
-
-  // MARK: Public
-
-  public let error: Error
-
-  public static func == (lhs: ErrorWrapper, rhs: ErrorWrapper) -> Bool {
-    type(of: lhs.error) == type(of: rhs.error)
-      && lhs.error.localizedDescription == rhs.error.localizedDescription
-  }
-
-  public func hash(into hasher: inout Hasher) {
-    hasher.combine(String(describing: type(of: error)))
-    hasher.combine(error.localizedDescription)
   }
 }

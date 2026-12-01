@@ -1,7 +1,7 @@
 import BITL10n
 import BITNavigation
 import BITTheming
-import Factory
+import FactoryKit
 import Foundation
 import NavigatorUI
 import SwiftUI
@@ -45,7 +45,7 @@ struct WalletPairingListView: View {
       }
     }
     .navigationBarBackButtonHidden(viewModel.isBackButtonHidden)
-    .toolbar(content: toolbarContent)
+    .defaultEidRequestToolbar(onClose: viewModel.stopPolling)
     .frame(maxWidth: 568)
     .toast($viewModel.toast)
     .animation(.easeInOut(duration: animationDuration), value: viewModel.currentDevicePairingState)
@@ -62,7 +62,6 @@ struct WalletPairingListView: View {
       await viewModel.fetchStatus()
     }
     .navigate(to: $viewModel.destination)
-    .navigationReturnToCheckpoint(trigger: $viewModel.isNavigationCloseTriggered, checkpoint: Checkpoints.home)
   }
 
   // MARK: Private
@@ -174,11 +173,6 @@ struct WalletPairingListView: View {
   private func checkmark() -> some View {
     Image(systemName: "checkmark.circle.fill")
       .foregroundStyle(ThemingAssets.Brand.Core.firGreen.swiftUIColor)
-  }
-
-  @ToolbarContentBuilder
-  private func toolbarContent() -> some ToolbarContent {
-    CloseButtonToolbar(action: viewModel.close)
   }
 
 }

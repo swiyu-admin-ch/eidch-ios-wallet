@@ -1,11 +1,11 @@
 import BITCore
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - GetLockedWalletTimeLeftUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol GetLockedWalletTimeLeftUseCaseProtocol {
   func callAsFunction() -> TimeInterval?
 }

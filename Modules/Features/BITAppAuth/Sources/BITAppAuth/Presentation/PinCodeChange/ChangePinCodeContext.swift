@@ -1,3 +1,4 @@
+import BITCore
 import Foundation
 
 // MARK: - ChangePinCodeContext
@@ -21,5 +22,5 @@ public protocol ChangePinCodeDelegate: AnyObject {
 
 @MainActor
 public protocol NewPinCodeDelegate: AnyObject {
-  func didFail()
+  func didFail(displayCode: String)
 }

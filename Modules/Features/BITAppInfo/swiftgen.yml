@@ -1,0 +1,8 @@
+xcassets:
+  inputs:
+    - Sources/BITAppInfo/Resources/Assets.xcassets
+  outputs:
+    - templatePath: ../../../.resources/xcassets-swift6.stencil
+      output: Sources/BITAppInfo/Module/Assets.swift
+      params:
+        enumName: Assets

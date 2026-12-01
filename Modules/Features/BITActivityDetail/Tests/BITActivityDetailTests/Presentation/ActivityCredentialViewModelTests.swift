@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import FactoryTesting
 import Foundation
 import Testing
@@ -95,9 +95,9 @@ struct ActivityCredentialViewModelTests {
       createdAt: Date(),
       actorDisplay: nil,
       actorTrust: .trusted,
-      vcSchemaTrust: .trusted,
       actorCompliance: .compliant,
       nonComplianceReasonDisplay: nil,
-      credential: ActivityDetailCredential(id: UUID(), displays: [], environment: .swiyu, clusters: [], statusListState: statusListState))
+      credential: ActivityDetailCredential(id: UUID(), displays: [], environment: .swiyu, clusters: [], statusListState: statusListState),
+      reportEvidence: .issuance(IssuanceActivityEvidence.Mock.default))
   }
 }

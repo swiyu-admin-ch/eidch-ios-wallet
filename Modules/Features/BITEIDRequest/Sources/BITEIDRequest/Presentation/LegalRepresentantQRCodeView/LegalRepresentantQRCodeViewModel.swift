@@ -1,5 +1,5 @@
 import BITNavigation
-import Factory
+import FactoryKit
 import Foundation
 
 @MainActor

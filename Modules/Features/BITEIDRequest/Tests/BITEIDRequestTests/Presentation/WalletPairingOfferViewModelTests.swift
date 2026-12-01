@@ -1,5 +1,5 @@
 // swiftlint:disable implicitly_unwrapped_optional force_unwrapping weak_delegate
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITEIDRequest
 @testable import BITTestingCore
@@ -22,10 +22,10 @@ final class WalletPairingOfferViewModelTests: XCTestCase {
     let context = EIDRequestContext()
     self.context = context
 
-    Container.shared.walletPairingPollingManager.register { @MainActor in pollingManager }
-    Container.shared.fetchWalletPairingOfferUseCase.register { @MainActor in fetchWalletPairingOfferUseCase }
-    Container.shared.saveWalletPairingIdUseCase.register { @MainActor in saveWalletPairingIdUseCase }
-    Container.shared.eidRequestContext.register { @MainActor in context }
+    Container.shared.walletPairingPollingManager.register { pollingManager }
+    Container.shared.fetchWalletPairingOfferUseCase.register { fetchWalletPairingOfferUseCase }
+    Container.shared.saveWalletPairingIdUseCase.register { saveWalletPairingIdUseCase }
+    Container.shared.eidRequestContext.register { context }
 
     sut = WalletPairingOfferViewModel { [weak self] _ in
       self?.didCallHandler = true

@@ -1,5 +1,7 @@
+import BITAnalytics
+import BITCore
 import BITL10n
-import Factory
+import FactoryKit
 import NavigatorUI
 import XCTest
 @testable import BITAVWrapper
@@ -36,6 +38,36 @@ class NFCScanViewModelTests: XCTestCase {
     XCTAssertNil(viewModel.destination)
   }
 
+  func testIdentityType_contextWithoutIdentityType_isPassport() {
+    mockContext.identityType = nil
+
+    XCTAssertEqual(viewModel.identityType, .passport)
+  }
+
+  func testIdentityType_contextWithIdentityType_isContextIdentityType() {
+    mockContext.identityType = .foreignerPermit
+
+    XCTAssertEqual(viewModel.identityType, .foreignerPermit)
+  }
+
+  func testTitle_passport_isPassportTitle() {
+    mockContext.identityType = .passport
+
+    XCTAssertEqual(viewModel.title, L10n.eidRequestNfcScanPassportTitle)
+  }
+
+  func testTitle_identityCard_isSwissIdTitle() {
+    mockContext.identityType = .identityCard
+
+    XCTAssertEqual(viewModel.title, L10n.eidRequestNfcScanSwissIdTitle)
+  }
+
+  func testTitle_foreignerPermit_isResidentPermitTitle() {
+    mockContext.identityType = .foreignerPermit
+
+    XCTAssertEqual(viewModel.title, L10n.eidRequestNfcScanResidentPermitTitle)
+  }
+
   func testInitializateSDK_notInitialized_callInitialize() {
     avBeam.state = .notInitialized
 
@@ -49,7 +81,7 @@ class NFCScanViewModelTests: XCTestCase {
 
     viewModel.checkInitializationState()
 
-    XCTAssertEqual(viewModel.state, .loading)
+    XCTAssertEqual(viewModel.state, .ready)
   }
 
   func testInitializateSDK_initializeThrowsError_routeToError() {
@@ -132,7 +164,7 @@ class NFCScanViewModelTests: XCTestCase {
     let mockContext = EIDRequestContext.Mock.scanDocumentSample
     self.mockContext = mockContext
 
-    Container.shared.eidRequestContext.register { @MainActor in mockContext }
+    Container.shared.eidRequestContext.register { mockContext }
     viewModel = NFCScanViewModel()
 
     let error = AVBeamError.nfcTechnicalError
@@ -141,7 +173,7 @@ class NFCScanViewModelTests: XCTestCase {
 
     try? await Task.sleep(nanoseconds: 100_000)
 
-    XCTAssertEqual(viewModel.destination, .error(.NFC.retry(error, { _ in })))
+    XCTAssertEqual(viewModel.destination, .error(.nfcScanFailed(AppErrorEvent(from: error), { _ in })))
   }
 
   func testDidCompleteNfcScan_nfcTimeout_doesNothing() async {
@@ -156,7 +188,7 @@ class NFCScanViewModelTests: XCTestCase {
     let mockContext = EIDRequestContext.Mock.scanDocumentSample
     self.mockContext = mockContext
 
-    Container.shared.eidRequestContext.register { @MainActor in mockContext }
+    Container.shared.eidRequestContext.register { mockContext }
     viewModel = NFCScanViewModel()
 
     let error = AVBeamError.faceCaptureGeneric
@@ -165,26 +197,61 @@ class NFCScanViewModelTests: XCTestCase {
 
     try? await Task.sleep(nanoseconds: 100_000)
 
-    XCTAssertEqual(viewModel.destination, .error(.NFC.retry(error, { _ in })))
+    XCTAssertEqual(viewModel.destination, .error(.nfcScanFailed(AppErrorEvent(from: error), { _ in })))
   }
 
-  func testDidCompleteNfcScan_thirdFailure_routeToRetryAndContinue() async {
-    let mockContext = EIDRequestContext.Mock.scanDocumentSample
-    self.mockContext = mockContext
-
-    Container.shared.eidRequestContext.register { @MainActor in mockContext }
-    Container.shared.maxFailedNFCScanAttempts.register { 3 }
-    viewModel = NFCScanViewModel()
-
+  func testDidCompleteNfcScan_thirdFailure_routeToRetryOrClose() async {
     let error = AVBeamError.nfcTechnicalError
 
-    viewModel.didCompleteNfcScan(packageResult: .Mock.with(nfcError: error))
-    viewModel.didCompleteNfcScan(packageResult: .Mock.with(nfcError: error))
-    viewModel.didCompleteNfcScan(packageResult: .Mock.with(nfcError: error))
+    await failNFCScan(times: 3, with: error)
 
-    try? await Task.sleep(nanoseconds: 100_000)
+    XCTAssertEqual(viewModel.destination, .error(.nfcScanAttemptsExhausted(AppErrorEvent(from: error), { _ in })))
+  }
 
-    XCTAssertEqual(viewModel.destination, .error(.NFC.retryOrContinue(error, continueAction: { _ in }, retryAction: { _ in })))
+  func testDidCompleteNfcScan_failureBeforeMaxAttempts_doesNotLogAttemptsExhausted() async {
+    await failNFCScan(times: 2, with: .nfcTechnicalError)
+
+    XCTAssertFalse(loggedErrors.contains(.nfcScanAttemptsExhausted))
+  }
+
+  func testDidCompleteNfcScan_thirdFailure_logsAttemptsExhausted() async {
+    await failNFCScan(times: 3, with: .nfcTechnicalError)
+
+    XCTAssertEqual(loggedErrors.filter { $0 == .nfcScanAttemptsExhausted }.count, 1)
+  }
+
+  func testDidCompleteNfcScan_failureAfterMaxAttempts_keepsRetryOrClose() async {
+    await failNFCScan(times: 4, with: .nfcTechnicalError)
+
+    XCTAssertEqual(viewModel.destination, .error(.nfcScanAttemptsExhausted(AppErrorEvent(from: AVBeamError.nfcTechnicalError), { _ in })))
+    XCTAssertEqual(loggedErrors.filter { $0 == .nfcScanAttemptsExhausted }.count, 1)
+  }
+
+  func testDidCompleteNfcScan_successAfterFailures_resetsFailedAttempts() async {
+    let error = AVBeamError.nfcTechnicalError
+
+    await failNFCScan(times: 2, with: error)
+    viewModel.didCompleteNfcScan(packageResult: .Mock.sample)
+    await failNFCScan(times: 2, with: error)
+
+    XCTAssertEqual(viewModel.destination, .error(.nfcScanFailed(AppErrorEvent(from: error), { _ in })))
+    XCTAssertFalse(loggedErrors.contains(.nfcScanAttemptsExhausted))
+  }
+
+  func testDidCompleteNfcScan_retryOrCloseShown_releasesViewModel() async {
+    viewModel = nil
+
+    let releasedViewModel = await releasedViewModelAfterFailing(times: 3, with: .nfcTechnicalError)
+
+    XCTAssertNil(releasedViewModel)
+  }
+
+  func testDidCompleteNfcScan_criticalErrorShown_releasesViewModel() async {
+    viewModel = nil
+
+    let releasedViewModel = await releasedViewModelAfterFailing(times: 1, with: .nfcNotSupported)
+
+    XCTAssertNil(releasedViewModel)
   }
 
   // MARK: Private
@@ -198,9 +265,17 @@ class NFCScanViewModelTests: XCTestCase {
   private var mockContext: EIDRequestContext!
 
   private var avBeam: AVBeamProtocolSpy!
+  private var analytics: AnalyticsProtocolSpy!
   private var avBeamNFCConfigurator: AVBeamNFCConfiguratorProtocolSpy!
 
+  private var loggedErrors: [EIDRequestError] {
+    analytics.logErrorEventReceivedInvocations.compactMap { ($0 as? AppErrorEvent)?.error() as? EIDRequestError }
+  }
+
   private func registerMocks() {
+    let analytics = AnalyticsProtocolSpy()
+    self.analytics = analytics
+    Container.shared.analytics.register { analytics }
     let avBeamNFCConfigurator = AVBeamNFCConfiguratorProtocolSpy()
     self.avBeamNFCConfigurator = avBeamNFCConfigurator
     let avBeam = AVBeamProtocolSpy()
@@ -210,11 +285,36 @@ class NFCScanViewModelTests: XCTestCase {
     let mockContext = EIDRequestContext(caseId: mockCaseId, autoVerificationResponse: mockAutoVerificationResponse)
     self.mockContext = mockContext
 
-    Container.shared.eidRequestContext.register { @MainActor in mockContext }
-    Container.shared.avBeam.register { @MainActor in avBeam }
-    Container.shared.avBeamNFCConfigurator.register { @MainActor in avBeamNFCConfigurator }
+    Container.shared.eidRequestContext.register { mockContext }
+    Container.shared.avBeam.register { avBeam }
+    Container.shared.avBeamNFCConfigurator.register { avBeamNFCConfigurator }
     Container.shared.maxFailedNFCScanAttempts.register { 3 }
-    Container.shared.eidRequestFlowCoordinator.register { @MainActor in EIDRequestFlowCoordinatorProtocolSpy() }
+    Container.shared.eidRequestFlowCoordinator.register { EIDRequestFlowCoordinatorProtocolSpy() }
+  }
+
+  private func failNFCScan(times: Int, with error: AVBeamError) async {
+    for _ in 0..<times {
+      viewModel.didCompleteNfcScan(packageResult: .Mock.with(nfcError: error))
+    }
+    try? await Task.sleep(nanoseconds: 100_000)
+  }
+
+  private func releasedViewModelAfterFailing(times: Int, with error: AVBeamError) async -> NFCScanViewModel? {
+    weak var weakViewModel: NFCScanViewModel?
+    var errorShown = false
+
+    do {
+      let viewModel = NFCScanViewModel()
+      weakViewModel = viewModel
+      for _ in 0..<times {
+        viewModel.didCompleteNfcScan(packageResult: .Mock.with(nfcError: error))
+      }
+      try? await Task.sleep(nanoseconds: 100_000)
+      if case .error = viewModel.destination { errorShown = true }
+    }
+
+    XCTAssertTrue(errorShown)
+    return weakViewModel
   }
 
   private func createSuccessCase() {

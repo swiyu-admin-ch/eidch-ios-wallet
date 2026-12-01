@@ -1,10 +1,11 @@
+import BITCore
 import BITEIDRequestShared
 import Foundation
 import Spyable
 
 // MARK: - RequestCaseViewStateDelegate
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 @MainActor
 public protocol RequestCaseViewStateDelegate: AnyObject {
   func didDeleteRequestCase()
@@ -28,9 +29,14 @@ extension RequestCaseViewStateDelegate {
 
 // MARK: - RequestCaseViewStateError
 
-enum RequestCaseViewStateError: Error {
-  case invalidState
-  case unsupportedState
+enum RequestCaseViewStateError: String, AppError {
+  case invalidState = "RC000"
+
+  var failureReason: String? {
+    switch self {
+    case .invalidState: "The state of this e-ID request case is invalid"
+    }
+  }
 }
 
 // MARK: - RequestCaseViewState
@@ -78,8 +84,6 @@ public enum RequestCaseViewState: Identifiable, Hashable {
       self = try .issuing(IssuingStateViewModel(requestCase: requestCase))
     case .cancelled:
       self = try .cancelled(CancelledStateViewModel(requestCase: requestCase, delegate: delegate))
-    case .unknown:
-      throw RequestCaseViewStateError.unsupportedState
     }
   }
 

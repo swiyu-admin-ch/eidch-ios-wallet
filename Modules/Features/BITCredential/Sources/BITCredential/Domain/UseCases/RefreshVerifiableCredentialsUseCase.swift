@@ -1,13 +1,13 @@
 import BITAnalytics
 import BITAppInfo
 import BITCredentialShared
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - RefreshVerifiableCredentialsUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol RefreshVerifiableCredentialsUseCaseProtocol: Sendable {
   func callAsFunction(_ credentials: [VerifiableCredential]) async
 }
@@ -58,7 +58,7 @@ struct RefreshVerifiableCredentialsUseCase: RefreshVerifiableCredentialsUseCaseP
     do {
       _ = try await refreshCredentialUseCase(credential)
     } catch {
-      analytics.log(error)
+      analytics.log(errorEvent: AnalyticsErrorEvent.refreshFailed(error: error))
     }
   }
 
@@ -76,5 +76,20 @@ extension SwissProfile.Status {
     case .sunset: .days(2)
     case .endOfLife: .days(1)
     }
+  }
+}
+
+// MARK: - RefreshVerifiableCredentialsUseCase.AnalyticsErrorEvent
+
+extension RefreshVerifiableCredentialsUseCase {
+  enum AnalyticsErrorEvent: AnalyticsErrorEventProtocol {
+    func error() -> any Error {
+      switch self {
+      case .refreshFailed(let error):
+        error
+      }
+    }
+
+    case refreshFailed(error: Error)
   }
 }

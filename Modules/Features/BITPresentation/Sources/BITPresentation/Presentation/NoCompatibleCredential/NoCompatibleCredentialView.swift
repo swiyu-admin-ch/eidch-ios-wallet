@@ -2,7 +2,7 @@ import BITCredential
 import BITL10n
 import BITNavigation
 import BITTheming
-import Factory
+import FactoryKit
 import NavigatorUI
 import SwiftUI
 
@@ -12,7 +12,7 @@ struct NoCompatibleCredentialView: View {
 
   // MARK: Lifecycle
 
-  init(context: PresentationRequestContext) {
+  init(context: AuthorizationRequestContext) {
     _viewModel = State(wrappedValue: Container.shared.noCompatibleCredentialViewModel(context))
   }
 

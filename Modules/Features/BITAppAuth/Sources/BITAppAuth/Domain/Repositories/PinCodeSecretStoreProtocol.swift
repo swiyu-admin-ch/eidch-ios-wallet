@@ -2,7 +2,7 @@ import Spyable
 
 // MARK: - PinCodeSecretStoreProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol PinCodeSecretStoreProtocol {
   @discardableResult
   func createPinCodeSecretMaterial() throws -> PinCodeSecretMaterial

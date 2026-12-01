@@ -1,21 +1,15 @@
 import BITAnyCredentialFormat
 import BITJWT
 import BITSdJWT
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - FetchAnyCredentialUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol FetchAnyCredentialUseCaseProtocol: Sendable {
   func execute(for context: FetchCredentialContext) async throws -> FetchAnyCredentialResult.Credentials
-}
-
-// MARK: - FetchVcSdJwtCredentialUseCaseError
-
-enum FetchVcSdJwtCredentialUseCaseError: Error {
-  case invalidRawJWS
 }
 
 // MARK: - FetchVcSdJwtCredentialUseCase
@@ -41,12 +35,12 @@ struct FetchVcSdJwtCredentialUseCase: FetchAnyCredentialUseCaseProtocol {
   // MARK: Private
 
   @Injected(\.jwsSignatureValidator) private var jwsSignatureValidator: JWSSignatureValidatorProtocol
-  @Injected(\.openIDRepository) private var repository: OpenIDRepositoryProtocol
+  @Injected(\.openID4VCIRepository) private var repository: OpenID4VCIRepositoryProtocol
   @Injected(\.jwsEncoder) private var jwsEncoder: JWSEncoderProtocol
   @Injected(\.sdJwtBatchCredentialConsistencyValidator) private var sdJwtBatchCredentialConsistencyValidator: SdJwtBatchCredentialConsistencyValidatorProtocol
 
   private func createProofs(using context: FetchCredentialContext) throws -> CredentialRequest.Proofs? {
-    guard let bindings = context.holderBindings else { return nil }
+    guard let bindings = context.holderBindings, !bindings.isEmpty else { return nil }
 
     let proofs = try bindings.map { binding in
       let jwt = ProofJWT(
@@ -60,8 +54,7 @@ struct FetchVcSdJwtCredentialUseCase: FetchAnyCredentialUseCaseProtocol {
         using: binding.keyPair,
         additionalHeaderParameters: additionalHeaderParameters)
 
-      guard let rawJws = String(data: jwtData, encoding: .utf8) else { throw FetchVcSdJwtCredentialUseCaseError.invalidRawJWS }
-      return rawJws
+      return String(decoding: jwtData, as: UTF8.self)
     }
 
     return CredentialRequest.Proofs(jwt: proofs)

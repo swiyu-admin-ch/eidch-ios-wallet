@@ -1,9 +1,16 @@
+import BITCore
 import Foundation
 
 // MARK: - AccessTokenError
 
-enum AccessTokenError: Error {
-  case accessTokenDecodingError
+enum AccessTokenError: String, AppError {
+  case accessTokenDecodingError = "AT300"
+
+  var failureReason: String? {
+    switch self {
+    case .accessTokenDecodingError: "Access token could not be decoded, invalid token type"
+    }
+  }
 }
 
 // MARK: - AccessToken

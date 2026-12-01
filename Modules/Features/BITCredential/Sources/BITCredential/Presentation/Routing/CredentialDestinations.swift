@@ -9,26 +9,21 @@ public enum CredentialDestinations: NavigationDestination {
   case detail(CredentialDetailInput)
   case refresh(CredentialDetailRefreshInput)
   case issuanceType(UUID)
+  case external(CredentialExternalDestinations)
 
   // MARK: Public
 
   public var method: NavigationMethod {
     switch self {
-    case .detail: .managedSheet
+    case .detail,
+         .external: .managedSheet
     case .issuanceType,
          .refresh: .push
     }
   }
 
   public var body: some View {
-    switch self {
-    case .detail(let input):
-      CredentialDetailView(credentialId: input.credentialId)
-    case .refresh(let route):
-      CredentialDetailUpdateView(credential: route.credential)
-    case .issuanceType(let credentialId):
-      IssuanceTypeView(credentialId: credentialId)
-    }
+    CredentialDestinationsView(destination: self)
   }
 }
 
@@ -43,6 +38,8 @@ extension CredentialDestinations {
       lhsRoute == rhsRoute
     case (.issuanceType(let lhsCredential), .issuanceType(let rhsCredential)):
       lhsCredential == rhsCredential
+    case (.external(let lhsDestination), .external(let rhsDestination)):
+      lhsDestination == rhsDestination
     default:
       false
     }
@@ -59,6 +56,9 @@ extension CredentialDestinations {
     case .issuanceType(let credential):
       hasher.combine("issuanceType")
       hasher.combine(credential)
+    case .external(let destination):
+      hasher.combine("external")
+      hasher.combine(destination)
     }
   }
 }

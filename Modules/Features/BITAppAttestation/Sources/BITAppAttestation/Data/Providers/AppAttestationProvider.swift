@@ -2,12 +2,13 @@ import BITCore
 import BITCrypto
 import BITJsonCanonicalizer
 import DeviceCheck
-import Factory
+import FactoryKit
+import Foundation
 import Spyable
 
 // MARK: - AppAttestationProviderProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol AppAttestationProviderProtocol: Sendable {
 
   /// Create a key pair in the Secure Enclave with the DeviceCheck framework, then request Apple to attest of its validity
@@ -43,10 +44,7 @@ struct AppAttestationProvider: AppAttestationProviderProtocol {
 
     let keyIdentifier = try await deviceCheckAppAttestService.generateKey()
 
-    guard let challengeData = challenge.data(using: .utf8) else {
-      throw AppAttestationProviderError.invalidChallenge
-    }
-
+    let challengeData = Data(challenge.utf8)
     let challengeHash = sha256Hasher.hash(challengeData)
     let clientData = try await deviceCheckAppAttestService.attestKey(keyIdentifier, clientDataHash: challengeHash)
 
@@ -74,8 +72,12 @@ struct AppAttestationProvider: AppAttestationProviderProtocol {
 
 // MARK: - AppAttestationProviderError
 
-enum AppAttestationProviderError: Error {
-  case invalidChallenge
-  case invalidRequest
-  case unsupportedDevice
+enum AppAttestationProviderError: String, AppError {
+  case unsupportedDevice = "AA400"
+
+  var failureReason: String? {
+    switch self {
+    case .unsupportedDevice: "The device is not supported by the Apple attestation service"
+    }
+  }
 }

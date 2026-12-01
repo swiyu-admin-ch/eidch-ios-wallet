@@ -1,11 +1,11 @@
 import BITCredential
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - GetCredentialsCountUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol GetCredentialsCountUseCaseProtocol: Sendable {
   func callAsFunction() async throws -> Int
 }

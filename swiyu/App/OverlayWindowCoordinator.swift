@@ -1,5 +1,5 @@
 import BITAppAuth
-import Factory
+import FactoryKit
 import SwiftUI
 import UIKit
 

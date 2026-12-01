@@ -76,7 +76,7 @@
     },
     {
       "capture_base":"IJngsgWBS-8m5IVEdatgnJkLrC5ftqR6nzLKwvcIh0St",
-      "type":"spec/overlays/label/1.0",
+      "type":"spec/overlays/label/1.1",
       "language":"de",
       "attribute_labels":{
         "capture_base_1":"capture_base_1 de",

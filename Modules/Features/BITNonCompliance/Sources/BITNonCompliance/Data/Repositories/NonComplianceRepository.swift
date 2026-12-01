@@ -1,13 +1,22 @@
 import BITActivity
 import BITAppAttestation
 import BITAppAuth
-import BITEntities
+import BITCore
 import BITJWT
 import BITLocalAuthentication
 import BITNetworking
 import BITOpenID
-import Factory
+import FactoryKit
 import Foundation
+import Spyable
+
+// MARK: - NonComplianceRepositoryProtocol
+
+@Spyable(behindPreprocessorFlag: "DEBUG")
+public protocol NonComplianceRepositoryProtocol: Sendable {
+  func create(_ report: NonComplianceReport) async throws
+  func fetchActorCompliance(for subjectDid: String) async throws -> ActorCompliance
+}
 
 // MARK: - NonComplianceRepository
 
@@ -16,7 +25,7 @@ struct NonComplianceRepository: NonComplianceRepositoryProtocol {
   // MARK: Internal
 
   func create(_ report: NonComplianceReport) async throws {
-    let body = try reportBodyGenerator.generate(from: report)
+    let body = generateBody(from: report)
     let clientAttestationPlugin = try await generateClientAttestationPlugin(for: body)
 
     try await networkService.request(NonComplianceEndpoint.report(body), plugins: [clientAttestationPlugin])
@@ -34,39 +43,27 @@ struct NonComplianceRepository: NonComplianceRepositoryProtocol {
     return .notCompliant(actor.reason)
   }
 
-  func getActivity(_ id: UUID) throws -> NonComplianceActivity {
-    let entity = try getActivityEntity(id)
-    return try nonComplianceActivityFactory(entity)
-  }
-
-  func getActivityActorDisplay(_ id: UUID) throws -> ActivityActorDisplay? {
-    let entity = try getActivityEntity(id)
-    let displays = Array(entity.actorDisplays.map(activityActorDisplayFactory.callAsFunction))
-    return displays.findDisplayWithFallback()
-  }
-
   // MARK: Private
 
-  @Injected(\.activityActorDisplayFactory) private var activityActorDisplayFactory
+  @Injected(\.attestationChallengeRepository) private var attestationChallengeRepository
   @Injected(\.clientAttestationRepository) private var clientAttestationRepository
-  @Injected(\.dataStore) private var database
   @Injected(\.jwsDecoder) private var jwsDecoder
   @Injected(\NetworkContainer.service) private var networkService
-  @Injected(\.nonComplianceActivityFactory) private var nonComplianceActivityFactory
   @Injected(\.nonComplianceBaseURL) private var baseURL
   @Injected(\.nonComplianceJsonEncoder) private var nonComplianceJsonEncoder
-  @Injected(\.nonComplianceReportRequestBodyGenerator) private var reportBodyGenerator
   @Injected(\.proofOfPossessionGenerator) private var proofOfPossessionGenerator
   @Injected(\.trustRegistryUrlMapper) private var trustRegistryUrlMapper
   @Injected(\.trustStatementValidator) private var trustStatementValidator
   @Injected(\.userSession) private var userSession
+  @Injected(\.preferredUserLanguageCodes) private var preferredUserLanguageCodes
 
   private func generateClientAttestationPlugin(for body: Encodable) async throws -> ClientAttestationPlugin {
     let clientAttestation = try await clientAttestationRepository.get(using: userContext())
-    let proofOfPossession = try await proofOfPossessionGenerator(
+    let challenge = try await attestationChallengeRepository.fetch(from: NonComplianceEndpoint.challenge)
+    let proofOfPossession = try proofOfPossessionGenerator(
       for: body,
       audience: baseURL.absoluteString,
-      challengeEndpoint: URL(target: NonComplianceEndpoint.challenge),
+      challenge: challenge,
       clientAttestation: clientAttestation,
       encoder: nonComplianceJsonEncoder)
 
@@ -80,17 +77,32 @@ struct NonComplianceRepository: NonComplianceRepositoryProtocol {
 
     return context
   }
-
-  private func getActivityEntity(_ id: UUID) throws -> CredentialActivityEntity {
-    guard let entity = try database.get(CredentialActivityEntity.self, forPrimaryKey: id) else {
-      throw NonComplianceRepositoryError.activityNotFound
-    }
-    return entity
-  }
 }
 
-// MARK: - NonComplianceRepositoryError
+// MARK: Report Body Generation
 
-enum NonComplianceRepositoryError: Error {
-  case activityNotFound
+extension NonComplianceRepository {
+
+  private func generateBody(from report: NonComplianceReport) -> NonComplianceReportBody {
+    NonComplianceReportBody(report, language: preferredUserLanguageCodes.first, metadata: metadata(for: report))
+  }
+
+  private func metadata(for report: NonComplianceReport) -> NonComplianceReportBody.Metadata {
+    switch report.evidence {
+    case .verifier(let evidence):
+      .verifier(NonComplianceReportBody.VerifierMetadata(evidence, authorizationRequest: authorizationRequest(from: evidence.authorizationRequestJwt)))
+    case .issuer(let evidence):
+      .issuer(NonComplianceReportBody.IssuerMetadata(evidence, for: report.type))
+    }
+  }
+
+  private func authorizationRequest(from rawData: String?) -> AuthorizationRequest? {
+    guard let data = rawData?.data(using: .utf8) else { return nil }
+
+    if let jws = try? jwsDecoder.decode(AuthorizationRequestJWT.self, from: data) {
+      return jws.payload
+    }
+
+    return try? JSONDecoder().decode(AuthorizationRequest.self, from: data)
+  }
 }

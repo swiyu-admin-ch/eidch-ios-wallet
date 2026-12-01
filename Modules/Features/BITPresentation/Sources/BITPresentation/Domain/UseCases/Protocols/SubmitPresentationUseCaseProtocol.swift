@@ -11,7 +11,7 @@ public enum SubmitPresentationEvent: Equatable, Sendable {
 
 // MARK: - SubmitPresentationUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol SubmitPresentationUseCaseProtocol: Sendable {
-  func execute(context: PresentationRequestContext) -> AsyncThrowingStream<SubmitPresentationEvent, Error>
+  func execute(context: AuthorizationRequestContext) -> AsyncThrowingStream<SubmitPresentationEvent, Error>
 }

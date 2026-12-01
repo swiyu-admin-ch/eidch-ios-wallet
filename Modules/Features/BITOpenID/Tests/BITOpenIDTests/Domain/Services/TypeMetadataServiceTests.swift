@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Moya
 import XCTest
 @testable import BITCrypto
@@ -100,15 +100,15 @@ final class TypeMetadataServiceTests: XCTestCase {
   private let typeMetadataUriMock = TypeMetadataUri(url: vctUrlMock, integrity: vctIntegrityMock)
 
   private var sriValidator: SRIValidatorProtocolSpy!
-  private var repository: OpenIDRepositoryProtocolSpy!
+  private var repository: OpenID4VCIRepositoryProtocolSpy!
 
   private func registerMocks() {
-    let repository = OpenIDRepositoryProtocolSpy()
+    let repository = OpenID4VCIRepositoryProtocolSpy()
     self.repository = repository
     let sriValidator = SRIValidatorProtocolSpy()
     self.sriValidator = sriValidator
 
-    Container.shared.openIDRepository.register { repository }
+    Container.shared.openID4VCIRepository.register { repository }
     Container.shared.sriValidator.register { sriValidator }
   }
 

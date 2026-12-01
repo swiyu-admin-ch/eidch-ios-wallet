@@ -1,11 +1,12 @@
+import BITCore
 import BITL10n
-import Factory
+import FactoryKit
 import Foundation
 import UIKit
 
 @MainActor
 @Observable
-class VersionEnforcementViewModel {
+class VersionEnforcementViewModel: ViewModel {
 
   // MARK: Lifecycle
 
@@ -13,6 +14,7 @@ class VersionEnforcementViewModel {
     self.router = router
     self.versionEnforcement = versionEnforcement
     self.delegate = delegate
+    super.init()
   }
 
   // MARK: Internal

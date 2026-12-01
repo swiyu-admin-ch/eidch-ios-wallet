@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Spyable
 import Testing
 @testable import BITEIDRequest

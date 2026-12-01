@@ -42,17 +42,10 @@ public struct DeferredCredentialCell: View {
               .foregroundStyle(ThemingAssets.Label.secondary.swiftUIColor)
           }
 
-          HStack(spacing: .x3) {
-            if viewModel.environment == .swiyuInt {
-              Badge(label: L10n.tkCredentialStatusDemo)
-                .badgeType(.filled(.info))
-            }
-
-            CredentialStatusBadge(label: viewModel.statusText, image: viewModel.statusImage)
-              .badgeType(viewModel.statusBadgeType)
-          }
-          .font(.custom.caption1)
-          .padding(.top, 2)
+          CredentialStatusBadge(label: viewModel.statusText, image: viewModel.statusImage)
+            .badgeType(viewModel.statusBadgeType)
+            .font(.custom.caption1)
+            .padding(.top, 2)
         }
       }
 
@@ -91,9 +84,6 @@ public struct DeferredCredentialCell: View {
     parts.append(viewModel.credentialDisplay?.name ?? L10n.tkCredentialFallbackTitle)
     if let summary = viewModel.credentialDisplay?.summary {
       parts.append(summary)
-    }
-    if viewModel.environment == .swiyuInt {
-      parts.append(L10n.tkCredentialStatusDemoAlt)
     }
     parts.append(viewModel.statusText)
     return parts.joined(separator: ", ")

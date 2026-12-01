@@ -15,6 +15,8 @@ public struct HeaderCell: View {
   public var body: some View {
     VStack(alignment: .leading, spacing: .x4) {
       image
+        .resizable()
+        .aspectRatio(contentMode: .fit)
         .frame(width: .x14, height: .x14, alignment: .leading)
         .accessibilityHidden(true)
 
@@ -30,8 +32,6 @@ public struct HeaderCell: View {
           .multilineTextAlignment(.leading)
       }
     }
-    .padding(.top, .x4)
-    .padding(.bottom, .x3)
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
@@ -40,5 +40,4 @@ public struct HeaderCell: View {
   private let image: Image
   private let title: String
   private let bodyText: String
-
 }

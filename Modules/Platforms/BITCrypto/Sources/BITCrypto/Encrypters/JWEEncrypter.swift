@@ -5,13 +5,38 @@ import Spyable
 
 // MARK: - JWEEncrypterError
 
-public enum JWEEncrypterError: Error {
+enum JWEEncrypterError: AppError {
   case encrypterCreationFailed
+  case encryptionFailed(Error)
+
+  // MARK: Internal
+
+  var code: String {
+    switch self {
+    case .encrypterCreationFailed: "JE000"
+    case .encryptionFailed: "JE001"
+    }
+  }
+
+  var failureReason: String? {
+    switch self {
+    case .encrypterCreationFailed: "JWK could not be converted to public key during JWE encryption"
+    case .encryptionFailed(let error): "JWE encryption failed, reason: \(error.localizedDescription)"
+    }
+  }
+
+  static func == (lhs: JWEEncrypterError, rhs: JWEEncrypterError) -> Bool {
+    switch (lhs, rhs) {
+    case (.encrypterCreationFailed, .encrypterCreationFailed),
+         (.encryptionFailed, .encryptionFailed): true
+    default: false
+    }
+  }
 }
 
 // MARK: - JWEEncrypterProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol JWEEncrypterProtocol: Sendable {
   func encrypt(data: Data, publicKey: JWK, encryptionAlgorithm: EncryptionAlgorithm, compressionAlgorithm: BITCrypto.CompressionAlgorithm?) throws -> String
 }
@@ -38,14 +63,16 @@ public struct JWEEncrypter: JWEEncrypterProtocol {
     let header = try createHeader(
       publicKey: publicKey,
       compressionAlgorithm: compressionAlgorithm)
-    let jwe = try JSONWebEncryption(
-      protected: header,
-      content: data,
-      keyEncryptingAlgorithm: keyManagementAlgorithm,
-      keyEncryptionKey: encryptionKey,
-      contentEncryptionAlgorithm: contentEncryptionAlgorithm)
+    return try withAppError(wrappingAs: JWEEncrypterError.encryptionFailed) {
+      let jwe = try JSONWebEncryption(
+        protected: header,
+        content: data,
+        keyEncryptingAlgorithm: keyManagementAlgorithm,
+        keyEncryptionKey: encryptionKey,
+        contentEncryptionAlgorithm: contentEncryptionAlgorithm)
 
-    return try String(jwe)
+      return try String(jwe)
+    }
   }
 
   // MARK: Private

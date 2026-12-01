@@ -20,12 +20,13 @@ extension EIDRequestCase {
 
     // MARK: Internal
 
-    static let sampleInQueue = createRequestCase(createdAt: Date().addingTimeInterval(-4), state: createRequestCaseState(.inQueue, openAt: Date()))
+    static let sampleInQueue = createRequestCase(createdAt: referenceDate.addingTimeInterval(-4), state: createRequestCaseState(.inQueue, openAt: Date()))
     static let sampleInQueueNotVerified = createRequestCase(state: createRequestCaseState(.inQueue, consent: .notVerified, openAt: Date()))
-    static let sampleExpired = createRequestCase(createdAt: Date().addingTimeInterval(-1), state: createRequestCaseState(.expired, openAt: Date()))
-    static let sampleCancelled = createRequestCase(createdAt: Date().addingTimeInterval(-2), state: createRequestCaseState(.cancelled, consent: .notRequired))
-    static let sampleInQueueNoOnlineSessionStart = createRequestCase(createdAt: Date(), state: createRequestCaseState(.inQueue))
-    static let sampleAVReady = createRequestCase(createdAt: Date().addingTimeInterval(-3), state: createRequestCaseState(.readyForOnlineSession, timeoutAt: Date()))
+    static let sampleExpired = createRequestCase(createdAt: referenceDate.addingTimeInterval(-1), state: createRequestCaseState(.expired, openAt: Date()))
+    static let sampleClosed = createRequestCase(state: createRequestCaseState(.closed, openAt: Date()))
+    static let sampleCancelled = createRequestCase(createdAt: referenceDate.addingTimeInterval(-2), state: createRequestCaseState(.cancelled, consent: .notRequired))
+    static let sampleInQueueNoOnlineSessionStart = createRequestCase(createdAt: referenceDate, state: createRequestCaseState(.inQueue))
+    static let sampleAVReady = createRequestCase(createdAt: referenceDate.addingTimeInterval(-3), state: createRequestCaseState(.readyForOnlineSession, timeoutAt: Date()))
     static let sampleAgentReview = createRequestCase(state: createRequestCaseState(.agentReview, openAt: Date()))
     static let sampleDeclined = createRequestCase(state: createRequestCaseState(.refused, openAt: Date()))
     static let sampleAVReadyNotVerified = createRequestCase(state: createRequestCaseState(.readyForOnlineSession, consent: .notVerified, timeoutAt: Date()))
@@ -35,6 +36,9 @@ extension EIDRequestCase {
     static let sampleAutoVerification = createRequestCase(state: createRequestCaseState(.autoVerification))
 
     // MARK: Private
+
+    /// Date made static so flacky tests based on `createdAt` are stable
+    private static let referenceDate = Date()
 
     private static func createRequestCase(createdAt: Date = Date(), state: EIDRequestState? = nil, pushId: String = UUID().uuidString) -> EIDRequestCase {
       EIDRequestCase(

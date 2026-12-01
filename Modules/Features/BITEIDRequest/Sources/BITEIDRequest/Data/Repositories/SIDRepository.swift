@@ -1,17 +1,18 @@
 import BITAppAttestation
 import BITAppAuth
+import BITCore
 import BITCrypto
 import BITEIDRequestShared
 import BITLocalAuthentication
 import BITNetworking
-import Factory
+import FactoryKit
 import Foundation
 import Moya
 import Spyable
 
 // MARK: - SIDRepositoryProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol SIDRepositoryProtocol: Sendable {
   func apply(with body: EIDRequestPayload) async throws -> EIDRequestResponse
   func fetchRequestStatus(for caseId: String) async throws -> EIDRequestStatus
@@ -34,7 +35,11 @@ struct SIDRepository: SIDRepositoryProtocol {
   func apply(with body: EIDRequestPayload) async throws -> EIDRequestResponse {
     let clientAttestationPlugin = try await generateClientAttestationPlugin(for: body)
 
-    return try await networkService.request(SIDRepositoryEndpoint.apply(body), decoder: eIDRequestResponseDecoder, plugins: [clientAttestationPlugin])
+    do {
+      return try await networkService.request(SIDRepositoryEndpoint.apply(body), decoder: eIDRequestResponseDecoder, plugins: [clientAttestationPlugin])
+    } catch let error as NetworkError where error.status == .unprocessableEntity {
+      throw try parseError(error)
+    }
   }
 
   func fetchRequestStatus(for caseId: String) async throws -> EIDRequestStatus {
@@ -54,7 +59,7 @@ struct SIDRepository: SIDRepositoryProtocol {
     } catch let error as NetworkError where error.status == .badRequest {
       throw try parseError(error)
     } catch {
-      throw Error.unknownError
+      throw SIDRepositoryError.unknownError
     }
   }
 
@@ -65,7 +70,7 @@ struct SIDRepository: SIDRepositoryProtocol {
     } catch let error as NetworkError where error.status == .unprocessableEntity {
       throw try parseError(error)
     } catch {
-      throw Error.unknownError
+      throw SIDRepositoryError.unknownError
     }
   }
 
@@ -118,12 +123,13 @@ struct SIDRepository: SIDRepositoryProtocol {
   @Injected(\NetworkContainer.service) private var networkService
   @Injected(\.eIDRequestResponseDecoder) private var eIDRequestResponseDecoder
   @Injected(\.proofOfPossessionGenerator) private var proofOfPossessionGenerator
+  @Injected(\.attestationChallengeRepository) private var attestationChallengeRepository
   @Injected(\.clientAttestationRepository) private var clientAttestationRepository
   @Injected(\.userSession) private var userSession
   @Injected(\.jweDecrypter) private var jweDecrypter: JWEDecrypterProtocol
   @Injected(\.appAttestationKeyRepository) private var appAttestationKeyRepository: AppAttestationKeyRepositoryProtocol
 
-  private func parseError(_ error: NetworkError) throws -> Swift.Error {
+  private func parseError(_ error: NetworkError) throws -> Error {
     let errorResponse = try JSONDecoder().decode(EIDRequestErrorResponse.self, from: error.response?.data ?? Data())
 
     guard let firstError = errorResponse.errors.first, let code = firstError.code else {
@@ -131,21 +137,24 @@ struct SIDRepository: SIDRepositoryProtocol {
     }
 
     return switch code {
-    case .invalidClientAttestation: Error.invalidClientAttestation
-    case .invalidKeyAttestation: Error.invalidKeyAttestation
-    case .insufficientKeyStorageResistance: Error.insufficientKeyStorageResistance
-    case .invalidState: Error.invalidState
-    case .notFound: Error.unknownError
-    case .legalRepresentantNotRequired: Error.legalRepresentantNotRequired
+    case .invalidClientAttestation: SIDRepositoryError.invalidClientAttestation
+    case .invalidKeyAttestation: SIDRepositoryError.invalidKeyAttestation
+    case .insufficientKeyStorageResistance: SIDRepositoryError.insufficientKeyStorageResistance
+    case .invalidState: SIDRepositoryError.invalidState
+    case .notFound: SIDRepositoryError.unknownError
+    case .legalRepresentantNotRequired: SIDRepositoryError.legalRepresentantNotRequired
+    case .nonMatchingClientAttestation: SIDRepositoryError.nonMatchingClientAttestation
+    case .noChipDocument: SIDRepositoryError.noChipDocument
     }
   }
 
   private func generateClientAttestationPlugin(for body: Encodable) async throws -> ClientAttestationPlugin {
     let clientAttestation = try await clientAttestationRepository.get(using: userContext())
-    let proofOfPossession = try await proofOfPossessionGenerator(
+    let challenge = try await attestationChallengeRepository.fetch(from: SIDRepositoryEndpoint.challenge)
+    let proofOfPossession = try proofOfPossessionGenerator(
       for: body,
       audience: sidBaseUrl.absoluteString,
-      challengeEndpoint: URL(target: SIDRepositoryEndpoint.challenge),
+      challenge: challenge,
       clientAttestation: clientAttestation)
 
     return ClientAttestationPlugin(clientAttestation: clientAttestation.rawJWS, proofOfPossession: proofOfPossession.rawJWS)
@@ -171,16 +180,31 @@ struct SIDRepository: SIDRepositoryProtocol {
   }
 }
 
-// MARK: SIDRepository.Error
+// MARK: - SIDRepositoryError
 
-extension SIDRepository {
-  enum Error: Swift.Error {
-    case invalidClientAttestation
-    case invalidKeyAttestation
-    case insufficientKeyStorageResistance
-    case legalRepresentantNotRequired
-    case unknownError
-    case invalidState
+enum SIDRepositoryError: String, AppError {
+  case unknownError = "SI000"
+  case invalidState = "SI001"
+  case invalidClientAttestation = "SI400"
+  case invalidKeyAttestation = "SI401"
+  case insufficientKeyStorageResistance = "SI402"
+  case legalRepresentantNotRequired = "SI403"
+  case nonMatchingClientAttestation = "SI404"
+  case noChipDocument = "SI405"
+
+  // MARK: Internal
+
+  var failureReason: String? {
+    switch self {
+    case .unknownError: "Encountered an unknown error when fetching from SID"
+    case .invalidState: "SID returned error 'AntragInWrongStateException'"
+    case .invalidClientAttestation: "SID did not accept client attestation"
+    case .invalidKeyAttestation: "SID did not accept key attestation"
+    case .insufficientKeyStorageResistance: "SID did not accept key storage resistance"
+    case .legalRepresentantNotRequired: "SID does not require legal representant"
+    case .nonMatchingClientAttestation: "Client attestation does not match the requested caseId"
+    case .noChipDocument: "Document has no NFC chip"
+    }
   }
 }
 

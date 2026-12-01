@@ -1,4 +1,5 @@
 import BITAnyCredentialFormat
+import BITCore
 import BITEntities
 import BITOpenID
 import Foundation
@@ -49,7 +50,7 @@ public struct DeferredCredential: Codable, CredentialProtocol, @unchecked Sendab
       let progressState = DeferredCredential.ProgressionState(rawValue: deferredCredential.progressState),
       let issuerUrl = URL(string: entity.issuerUrl)
     else {
-      throw CredentialError.invalidEntity
+      throw DeferredCredentialError.invalidEntity
     }
 
     let issuerDisplays = Array(entity.credentialRendering?.issuerDisplays.map(CredentialIssuerDisplay.init) ?? [])
@@ -137,5 +138,17 @@ extension DeferredCredential: Hashable {
     hasher.combine(transactionId)
     hasher.combine(selectedConfigurationId)
     hasher.combine(endpoint)
+  }
+}
+
+// MARK: - DeferredCredentialError
+
+enum DeferredCredentialError: String, AppError {
+  case invalidEntity = "DC000"
+
+  var failureReason: String? {
+    switch self {
+    case .invalidEntity: "Saved deferred credential entity is missing some information"
+    }
   }
 }

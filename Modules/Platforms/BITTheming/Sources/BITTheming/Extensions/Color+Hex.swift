@@ -1,3 +1,5 @@
+import BITCore
+import Foundation
 import SwiftUI
 
 extension Color {
@@ -62,6 +64,12 @@ extension Color {
 
 // MARK: - ColorError
 
-public enum ColorError: Error {
-  case cannotOutputHexColor
+public enum ColorError: String, AppError {
+  case cannotOutputHexColor = "CC000"
+
+  public var failureReason: String? {
+    switch self {
+    case .cannotOutputHexColor: "Cannot output hex color"
+    }
+  }
 }

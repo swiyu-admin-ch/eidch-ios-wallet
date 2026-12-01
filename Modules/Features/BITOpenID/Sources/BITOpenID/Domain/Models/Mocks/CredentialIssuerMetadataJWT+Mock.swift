@@ -14,6 +14,17 @@ extension CredentialIssuerMetadataJWT: Mockable {
       let jwt = CredentialIssuerMetadataJWT(subject: "subject", issuedAt: Date(), expiredAt: nil, credentialIssuerMetadata: credentialIssuerMetadata)
       return JWS(payload: jwt, rawPayload: "rawPayload", rawJWS: "rawJWS", header: JWSHeader(algorithm: JWTAlgorithm.ES256, keyIdentifier: "keyIdentifier"))
     }
+
+    static func sample(credentialRefreshDisabled: Bool) -> JWS<CredentialIssuerMetadataJWT> {
+      var metadata = CredentialIssuerMetadata.Mock.sample
+      metadata.credentialConfigurationsSupported = metadata.credentialConfigurationsSupported.mapValues {
+        // swiftlint:disable:next force_cast
+        var config = $0 as! CredentialIssuerMetadata.VcSdJwtCredentialConfigurationSupported
+        config.credentialRefreshDisabled = credentialRefreshDisabled
+        return config
+      }
+      return createJWS(from: metadata)
+    }
   }
 }
 #endif

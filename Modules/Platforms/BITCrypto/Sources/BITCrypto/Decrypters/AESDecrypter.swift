@@ -4,34 +4,22 @@ import Spyable
 
 // MARK: - Decryptable
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol Decryptable: Sendable {
-  func decrypt(_ data: Data, withSymmetricKey key: SymmetricKeyProtocol, additionalAuthenticatedData: Data?) throws -> Data
-}
-
-// MARK: - DecrypterError
-
-enum DecrypterError: Error {
-  case invalidSymmetricKey
+  func decrypt(_ data: Data, withSymmetricKey key: SymmetricKey, additionalAuthenticatedData: Data?) throws -> Data
 }
 
 // MARK: - AESDecrypter
 
 struct AESDecrypter: Decryptable {
 
-  // MARK: Public
-
-  func decrypt(_ data: Data, withSymmetricKey key: SymmetricKeyProtocol, additionalAuthenticatedData: Data?) throws -> Data {
-    guard let symmetricKey = key as? SymmetricKey else {
-      throw DecrypterError.invalidSymmetricKey
-    }
-
+  func decrypt(_ data: Data, withSymmetricKey key: SymmetricKey, additionalAuthenticatedData: Data?) throws -> Data {
     let sealedBox = try AES.GCM.SealedBox(combined: data)
 
     if let additionalAuthenticatedData {
-      return try AES.GCM.open(sealedBox, using: symmetricKey, authenticating: additionalAuthenticatedData)
+      return try AES.GCM.open(sealedBox, using: key, authenticating: additionalAuthenticatedData)
     }
 
-    return try AES.GCM.open(sealedBox, using: symmetricKey)
+    return try AES.GCM.open(sealedBox, using: key)
   }
 }

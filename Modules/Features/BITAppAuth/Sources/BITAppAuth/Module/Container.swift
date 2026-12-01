@@ -1,7 +1,7 @@
 import BITCrypto
 import BITLocalAuthentication
 import BITVault
-import Factory
+import FactoryKit
 import LocalAuthentication
 import SwiftUI
 
@@ -11,69 +11,74 @@ extension Container {
   // MARK: Public
 
   public var loginModule: Factory<LoginModule> {
-    self { @MainActor in LoginModule() }
+    self { LoginModule() }
+  }
+
+  public var confirmationLoginViewModel: Factory<LoginViewModel> {
+    self { LoginViewModel(mode: .confirmation) }
   }
 
   public var noDevicePinCodeModule: Factory<NoDevicePinCodeModule> {
-    self { @MainActor in NoDevicePinCodeModule() }
+    self { NoDevicePinCodeModule() }
   }
 
   // MARK: Internal
 
   var loginViewModel: ParameterFactory<LoginRouterRoutes, LoginViewModel> {
-    self { @MainActor in LoginViewModel(router: $0) }
+    self { LoginViewModel(mode: .login($0)) }
   }
 
   var changePinCodeModule: Factory<ChangePinCodeModule> {
-    self { @MainActor in ChangePinCodeModule() }
+    self { ChangePinCodeModule() }
   }
 
   var changePinCodeContext: Factory<ChangePinCodeContext> {
-    self { @MainActor in ChangePinCodeContext() }
+    self { ChangePinCodeContext() }
   }
 
   var changePinCodeRouter: Factory<ChangePinCodeRouter> {
-    self { @MainActor in ChangePinCodeRouter() }
+    self { ChangePinCodeRouter() }
   }
 
   var currentPinCodeViewModel: ParameterFactory<ChangePinCodeInternalRoutes, CurrentPinCodeViewModel> {
-    self { @MainActor in CurrentPinCodeViewModel(router: $0) }
+    self { CurrentPinCodeViewModel(router: $0) }
   }
 
   var newPinCodeViewModel: ParameterFactory<ChangePinCodeInternalRoutes, NewPinCodeViewModel> {
-    self { @MainActor in NewPinCodeViewModel(router: $0) }
+    self { NewPinCodeViewModel(router: $0) }
   }
 
-  var confirmPinCodeViewModel: ParameterFactory<ChangePinCodeInternalRoutes, ConfirmPinCodeViewModel> {
-    self { @MainActor in ConfirmPinCodeViewModel(router: $0) }
+  var confirmNewPinCodeViewModel: ParameterFactory<ChangePinCodeInternalRoutes, ConfirmNewPinCodeViewModel> {
+    self { ConfirmNewPinCodeViewModel(router: $0) }
   }
 
   var biometricChangeModule: Factory<BiometricChangeModule> {
-    self { @MainActor in BiometricChangeModule() }
+    self { BiometricChangeModule() }
   }
 
   var biometricChangeViewModel: ParameterFactory<BiometricChangeRouterRoutes, BiometricChangeViewModel> {
-    self { @MainActor in BiometricChangeViewModel(router: $0) }
+    self { BiometricChangeViewModel(router: $0) }
   }
 
   var biometricChangeRouter: Factory<BiometricChangeRouter> {
-    self { @MainActor in BiometricChangeRouter() }
+    self { BiometricChangeRouter() }
   }
 
   var noDevicePinCodeViewModel: ParameterFactory<NoDevicePinCodeRouterRoutes, NoDevicePinCodeViewModel> {
-    self { @MainActor in NoDevicePinCodeViewModel(router: $0) }
+    self { NoDevicePinCodeViewModel(router: $0) }
   }
 
 }
 
+@MainActor
 extension Container {
 
   public var loginRouter: Factory<LoginRouter> {
-    self { @MainActor in LoginRouter() }
+    self { LoginRouter() }
   }
 
   public var noDevicePinRouter: Factory<NoDevicePinCodeRouter> {
-    self { @MainActor in NoDevicePinCodeRouter() }
+    self { NoDevicePinCodeRouter() }
   }
 
 }
@@ -96,10 +101,6 @@ extension Container {
     self { 0.1 }
   }
 
-  public var loadingDelay: Factory<UInt64> {
-    self { 1_000_000_000 }
-  }
-
   public var loginRequiredIntervalThreshold: Factory<TimeInterval> {
     self { 5 }
   }
@@ -110,6 +111,10 @@ extension Container {
 
   public var pinCodeMinimumSize: Factory<Int> {
     self { 6 }
+  }
+
+  public var pinCodeMaximumSize: Factory<Int> {
+    self { 2048 }
   }
 
   public var pinCodeErrorAuthHideDelay: Factory<Double> {
@@ -279,13 +284,15 @@ extension Container {
         getBiometricStateUseCase: self.getBiometricStateUseCase(),
         loginPinCode: self.loginPinCodeUseCase(),
         loginBiometric: self.loginBiometricUseCase(),
+        getUniquePassphraseUseCase: self.getUniquePassphraseUseCase(),
+        requestBiometricAuthUseCase: self.requestBiometricAuthUseCase(),
         isBiometricInvalidatedUseCase: self.isBiometricInvalidatedUseCase(),
         getBiometricTypeUseCase: self.getBiometricTypeUseCase(),
         lockWalletUseCase: self.lockWalletUseCase(),
         unlockWalletUseCase: self.unlockWalletUseCase(),
         getLockedWalletTimeLeftUseCase: self.getLockedWalletTimeLeftUseCase(),
         getLoginAttemptCounterUseCase: self.getLoginAttemptCounterUseCase(),
-        registerLoginAttemptCounterUseCase: self.registerLoginAttemptCounterUseCase(),
+        registerLoginAttemptUseCase: self.registerLoginAttemptUseCase(),
         resetLoginAttemptCounterUseCase: self.resetLoginAttemptCounterUseCase(),
         fetchVersionEnforcementUseCase: self.fetchVersionEnforcementUseCase())
     }
@@ -337,8 +344,8 @@ extension Container {
     self { GetLoginAttemptCounterUseCase() }
   }
 
-  var registerLoginAttemptCounterUseCase: Factory<RegisterLoginAttemptCounterUseCaseProtocol> {
-    self { RegisterLoginAttemptCounterUseCase() }
+  var registerLoginAttemptUseCase: Factory<RegisterLoginAttemptUseCaseProtocol> {
+    self { RegisterLoginAttemptUseCase() }
   }
 
   var disableBiometricUseCase: Factory<DisableBiometricUseCaseProtocol> {

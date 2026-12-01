@@ -4,7 +4,7 @@ import Spyable
 
 // MARK: - ProximityPresentationControllerProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol ProximityPresentationControllerProtocol: Sendable {
   func startEngagement()
   func startEngagementReverse(readerEngagement: String)

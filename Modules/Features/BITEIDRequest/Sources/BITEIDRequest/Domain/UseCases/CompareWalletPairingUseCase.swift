@@ -1,10 +1,11 @@
-import Factory
+import BITCore
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - CompareWalletPairingUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol CompareWalletPairingUseCaseProtocol: Sendable {
   func callAsFunction(for caseId: String) async throws
 }
@@ -43,7 +44,14 @@ struct CompareWalletPairingUseCase: CompareWalletPairingUseCaseProtocol {
 
 // MARK: - CompareWalletPairingUseCaseError
 
-enum CompareWalletPairingUseCaseError: Error {
-  case invalidPairingCount
-  case noDevicePaired
+enum CompareWalletPairingUseCaseError: String, AppError {
+  case invalidPairingCount = "WP000"
+  case noDevicePaired = "WP001"
+
+  var failureReason: String? {
+    switch self {
+    case .invalidPairingCount: "Local pairing id count does not match remote"
+    case .noDevicePaired: "No device with a paired wallet found"
+    }
+  }
 }

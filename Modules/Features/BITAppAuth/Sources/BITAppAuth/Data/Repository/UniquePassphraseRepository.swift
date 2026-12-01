@@ -1,6 +1,7 @@
+import BITCore
 import BITLocalAuthentication
 import BITVault
-import Factory
+import FactoryKit
 import Foundation
 import Security
 
@@ -40,7 +41,7 @@ struct UniquePassphraseRepository: UniquePassphraseRepositoryProtocol {
       .build()
 
     guard let data = secretManager.data(forKey: authMethod.identifierKey, query: query) else {
-      throw Error.unavailableData
+      throw UniquePassphraseRepositoryError.missingUniquePassphrase
     }
 
     return data
@@ -60,14 +61,22 @@ struct UniquePassphraseRepository: UniquePassphraseRepositoryProtocol {
     static let authenticationService = "ch.admin.foitt.federal-wallet.authentication"
   }
 
-  private enum Error: Swift.Error {
-    case unavailableData
-  }
-
   @Injected(\.secretManager) private var secretManager: SecretManagerProtocol
 
   private var protection: CFString {
     kSecAttrAccessibleWhenUnlockedThisDeviceOnly
   }
 
+}
+
+// MARK: - UniquePassphraseRepositoryError
+
+enum UniquePassphraseRepositoryError: String, AppError {
+  case missingUniquePassphrase = "UN400"
+
+  var failureReason: String? {
+    switch self {
+    case .missingUniquePassphrase: "Unique passphrase data is missing, probably entered wrong pin"
+    }
+  }
 }

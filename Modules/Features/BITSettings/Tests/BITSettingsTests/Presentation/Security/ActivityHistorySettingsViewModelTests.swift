@@ -1,8 +1,9 @@
 // swiftlint:disable implicitly_unwrapped_optional
 import Combine
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITActivity
+@testable import BITAnalytics
 @testable import BITSettings
 @testable import BITTestingCore
 @testable import BITTheming
@@ -48,14 +49,16 @@ class ActivityHistorySettingsViewModelTests: XCTestCase {
     XCTAssertEqual(setActivityHistoryEnabledUseCaseSpy.callAsFunctionReceivedIsEnabled, true)
   }
 
-  func testToggleActivityHistory_enablingThrows_showsErrorToast() async {
+  func testToggleActivityHistory_enablingThrows_showsErrorToastAndLogs() async {
     setActivityHistoryEnabledUseCaseSpy.callAsFunctionThrowableError = TestingError.error
 
     await viewModel.send(.toggleActivityHistory)
 
     XCTAssertEqual(viewModel.isActivityHistoryEnabled, false)
-    XCTAssertNotNil(viewModel.toast)
-    XCTAssertEqual(viewModel.toast?.type, .error)
+    XCTAssertTrue(viewModel.toast?.message.contains(TestingError.error.code) == true)
+
+    XCTAssertEqual(analyticsSpy.logErrorEventCallsCount, 1)
+    XCTAssertEqual(analyticsSpy.logErrorEventReceivedErrorEvent?.error() as? TestingError, .error)
   }
 
   func testDeleteActivityHistory_confirmationIsPresented() async {
@@ -75,7 +78,7 @@ class ActivityHistorySettingsViewModelTests: XCTestCase {
     XCTAssertEqual(setActivityHistoryEnabledUseCaseSpy.callAsFunctionReceivedIsEnabled, false)
   }
 
-  func testConfirmHistoryDisabling_disablingThrows_showsErrorToast() async {
+  func testConfirmHistoryDisabling_disablingThrows_showsErrorToastAndLogs() async {
     viewModel.isConfirmHistoryDisablingAlertPresented = true
     viewModel.isActivityHistoryEnabled = true
     setActivityHistoryEnabledUseCaseSpy.callAsFunctionThrowableError = TestingError.error
@@ -84,8 +87,10 @@ class ActivityHistorySettingsViewModelTests: XCTestCase {
 
     XCTAssertEqual(viewModel.isConfirmHistoryDisablingAlertPresented, false)
     XCTAssertEqual(viewModel.isActivityHistoryEnabled, true)
-    XCTAssertNotNil(viewModel.toast)
-    XCTAssertEqual(viewModel.toast?.type, .error)
+    XCTAssertTrue(viewModel.toast?.message.contains(TestingError.error.code) == true)
+
+    XCTAssertEqual(analyticsSpy.logErrorEventCallsCount, 1)
+    XCTAssertEqual(analyticsSpy.logErrorEventReceivedErrorEvent?.error() as? TestingError, .error)
   }
 
   func testConfirmDeletion_deletesActivitiesAndPresentsToast() async {
@@ -96,18 +101,19 @@ class ActivityHistorySettingsViewModelTests: XCTestCase {
     XCTAssertTrue(deleteAllActivitiesUseCaseSpy.callAsFunctionCalled)
     XCTAssertEqual(viewModel.isConfirmDeletionAlertPresented, false)
     XCTAssertNotNil(viewModel.toast)
-    XCTAssertEqual(viewModel.toast?.type, .success)
   }
 
-  func testConfirmDeletion_deletionThrows_showsErrorToast() async {
+  func testConfirmDeletion_deletionThrows_showsErrorToastAndLogs() async {
     viewModel.isConfirmDeletionAlertPresented = true
     deleteAllActivitiesUseCaseSpy.callAsFunctionThrowableError = TestingError.error
 
     await viewModel.send(.confirmDeletion)
 
     XCTAssertEqual(viewModel.isConfirmDeletionAlertPresented, false)
-    XCTAssertNotNil(viewModel.toast)
-    XCTAssertEqual(viewModel.toast?.type, .error)
+    XCTAssertTrue(viewModel.toast?.message.contains(TestingError.error.code) == true)
+
+    XCTAssertEqual(analyticsSpy.logErrorEventCallsCount, 1)
+    XCTAssertEqual(analyticsSpy.logErrorEventReceivedErrorEvent?.error() as? TestingError, .error)
   }
 
   func testGetActivityHistoryEnabledSubjectReceive_newValue_setsValue() async {
@@ -127,6 +133,7 @@ class ActivityHistorySettingsViewModelTests: XCTestCase {
   private var getActivityHistoryEnabledSubjectUseCaseSpy: GetActivityHistoryEnabledSubjectUseCaseProtocolSpy!
   private var setActivityHistoryEnabledUseCaseSpy: SetActivityHistoryEnabledUseCaseProtocolSpy!
   private var deleteAllActivitiesUseCaseSpy: DeleteAllActivitiesUseCaseProtocolSpy!
+  private var analyticsSpy: AnalyticsProtocolSpy!
 
   private func registerMocks() {
     subjectMock = CurrentValueSubject(false)
@@ -136,10 +143,13 @@ class ActivityHistorySettingsViewModelTests: XCTestCase {
     self.setActivityHistoryEnabledUseCaseSpy = setActivityHistoryEnabledUseCaseSpy
     let deleteAllActivitiesUseCaseSpy = DeleteAllActivitiesUseCaseProtocolSpy()
     self.deleteAllActivitiesUseCaseSpy = deleteAllActivitiesUseCaseSpy
+    let analyticsSpy = AnalyticsProtocolSpy()
+    self.analyticsSpy = analyticsSpy
 
-    Container.shared.getActivityHistoryEnabledSubjectUseCase.register { @MainActor in getActivityHistoryEnabledSubjectUseCaseSpy }
-    Container.shared.setActivityHistoryEnabledUseCase.register { @MainActor in setActivityHistoryEnabledUseCaseSpy }
-    Container.shared.deleteAllActivitiesUseCase.register { @MainActor in deleteAllActivitiesUseCaseSpy }
+    Container.shared.getActivityHistoryEnabledSubjectUseCase.register { getActivityHistoryEnabledSubjectUseCaseSpy }
+    Container.shared.setActivityHistoryEnabledUseCase.register { setActivityHistoryEnabledUseCaseSpy }
+    Container.shared.deleteAllActivitiesUseCase.register { deleteAllActivitiesUseCaseSpy }
+    Container.shared.analytics.register { analyticsSpy }
   }
 
   private func createSuccessState() {

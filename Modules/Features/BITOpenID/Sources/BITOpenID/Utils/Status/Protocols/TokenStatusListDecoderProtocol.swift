@@ -4,7 +4,7 @@ import Spyable
 
 // MARK: - TokenStatusListDecoderProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol TokenStatusListDecoderProtocol: Sendable {
   func decode(_ jws: JWS<TokenStatusList>, index: Int) throws -> StatusCode
 }

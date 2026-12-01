@@ -1,5 +1,5 @@
 // swiftlint:disable implicitly_unwrapped_optional force_unwrapping weak_delegate
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITEIDRequest
 
@@ -13,7 +13,7 @@ final class WalletPairingPollingManagerTests: XCTestCase {
     delegate = WalletPairingPollingDelegateSpy()
     let fetchWalletPairingStateUseCase = FetchWalletPairingStateUseCaseProtocolSpy()
     self.fetchWalletPairingStateUseCase = fetchWalletPairingStateUseCase
-    Container.shared.fetchWalletPairingStateUseCase.register { @MainActor in fetchWalletPairingStateUseCase }
+    Container.shared.fetchWalletPairingStateUseCase.register { fetchWalletPairingStateUseCase }
 
     sut = WalletPairingPollingManager(pollingInterval: 0.1)
     sut.delegate = delegate

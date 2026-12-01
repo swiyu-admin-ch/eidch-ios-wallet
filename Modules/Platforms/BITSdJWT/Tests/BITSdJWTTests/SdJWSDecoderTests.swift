@@ -1,5 +1,5 @@
 // swiftlint: disable force_unwrapping force_cast
-import Factory
+import FactoryKit
 import Foundation
 import XCTest
 @testable import BITJWT
@@ -448,7 +448,7 @@ final class SdJWSDecoderTests: XCTestCase {
     let data = FlatJWT.Mock.data
     var decoderMock = JWSDecoderMock<FlatJWT>()
     decoderMock.throwingError = TestingError.error
-    Container.shared.jwsDecoder.register { @MainActor in decoderMock }
+    Container.shared.jwsDecoder.register { decoderMock }
 
     XCTAssertThrowsError(try SdJWSDecoder().decode(FlatJWT.self, from: data)) { error in
       XCTAssertEqual(error as? TestingError, .error)

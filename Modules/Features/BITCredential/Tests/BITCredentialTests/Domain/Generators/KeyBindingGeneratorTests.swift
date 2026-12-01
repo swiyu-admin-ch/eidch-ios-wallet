@@ -1,4 +1,5 @@
-import Factory
+import FactoryKit
+import FactoryTesting
 import Foundation
 import Testing
 @testable import BITCredential
@@ -7,14 +8,12 @@ import Testing
 
 // swiftlint:disable force_try force_unwrapping
 
-@Suite
+@Suite(.container)
 struct KeyBindingGeneratorTests {
 
   // MARK: Lifecycle
 
   init() {
-    Container.shared.reset()
-
     let keyManager = KeyManagerProtocolSpy()
     self.keyManager = keyManager
 

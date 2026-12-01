@@ -1,10 +1,10 @@
 import CoreNFC
-import Factory
+import FactoryKit
 import Spyable
 
 // MARK: - StartAutoVerificationUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol StartAutoVerificationUseCaseProtocol: Sendable {
   func execute(for caseId: String) async throws -> AutoVerificationResponse
 }

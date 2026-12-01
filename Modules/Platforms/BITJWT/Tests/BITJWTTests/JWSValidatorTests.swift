@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITJWT
 @testable import BITTestingCore
@@ -19,6 +19,7 @@ final class JWSValidatorTests: XCTestCase {
 
     Container.shared.jwsSignatureValidator.register { jwsSignatureValidatorMock }
     Container.shared.currentDate.register { dateMock }
+    Container.shared.dateBuffer.register { 0 }
 
     validator = JWSValidator()
   }

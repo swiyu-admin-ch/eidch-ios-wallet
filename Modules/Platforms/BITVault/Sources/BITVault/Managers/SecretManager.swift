@@ -53,7 +53,7 @@ public struct SecretManager: SecretManagerProtocol {
 
   public func set(_ value: Any?, forKey key: String, query: Query?) throws {
     guard let value else { return try removeObject(forKey: key, query: query) }
-    guard let data = data(from: value) else { throw VaultError.toDataFailed("") }
+    guard let data = data(from: value) else { throw VaultError.keyToDataFailed(reason: "") }
 
     try setValue(data, forKey: key, query: query)
   }

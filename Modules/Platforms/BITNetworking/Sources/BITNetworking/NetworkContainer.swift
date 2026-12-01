@@ -1,5 +1,5 @@
 import Alamofire
-import Factory
+import FactoryKit
 import Foundation
 import Moya
 import Network
@@ -83,10 +83,6 @@ extension NetworkContainer {
     self { nil }
   }
 
-  public var urlSession: Factory<URLSessionProtocol> {
-    self { URLSession.shared }
-  }
-
   public var timeoutIntervalBetweenDataPackages: Factory<TimeInterval> {
     self { 30 }
   }
@@ -96,28 +92,39 @@ extension NetworkContainer {
   }
 
   public func session(timeout: TimeInterval? = nil) -> Session {
-    let configuration = initSessionConfiguration(timeout: timeout)
-    return Session(configuration: configuration, serverTrustManager: serverTrustManager())
+    sessionFactory(timeout)
   }
 
   // MARK: Private
 
-  private var sessionConfigurationCache: Factory<URLCache> {
-    self { URLCache(memoryCapacity: 0, diskCapacity: 0, diskPath: nil) }
+  private var sessionFactory: ParameterFactory<TimeInterval?, Session> {
+    self { timeout in
+      Session(
+        configuration: self.sessionConfiguration(timeout),
+        serverTrustManager: self.serverTrustManager())
+    }
+    .scopeOnParameters
+    .cached
   }
 
-  private func initSessionConfiguration(timeout: TimeInterval? = nil) -> URLSessionConfiguration {
-    let configuration = URLSessionConfiguration.default
-    configuration.timeoutIntervalForRequest = timeoutIntervalBetweenDataPackages()
-    configuration.timeoutIntervalForResource = timeout ?? timeoutIntervalForTotalRequest()
-    configuration.headers = [
-      .defaultAcceptEncoding,
-      .defaultAcceptLanguage,
-      .userAgent(userAgent()),
-    ]
-    configuration.requestCachePolicy = .useProtocolCachePolicy
-    configuration.urlCache = sessionConfigurationCache()
-    return configuration
+  private var sessionConfigurationCache: Factory<URLCache> {
+    self { URLCache(memoryCapacity: 0, diskCapacity: 0, directory: nil) }.cached
+  }
+
+  private var sessionConfiguration: ParameterFactory<TimeInterval?, URLSessionConfiguration> {
+    self { timeout in
+      let configuration = URLSessionConfiguration.default
+      configuration.timeoutIntervalForRequest = self.timeoutIntervalBetweenDataPackages()
+      configuration.timeoutIntervalForResource = timeout ?? self.timeoutIntervalForTotalRequest()
+      configuration.headers = [
+        .defaultAcceptEncoding,
+        .defaultAcceptLanguage,
+        .userAgent(self.userAgent()),
+      ]
+      configuration.requestCachePolicy = .useProtocolCachePolicy
+      configuration.urlCache = self.sessionConfigurationCache()
+      return configuration
+    }
   }
 
 }

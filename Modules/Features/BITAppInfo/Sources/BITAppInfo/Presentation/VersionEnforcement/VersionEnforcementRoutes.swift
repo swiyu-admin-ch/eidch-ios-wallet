@@ -1,11 +1,11 @@
 import BITNavigation
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - VersionEnforcementRoutes
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 @MainActor
 public protocol VersionEnforcementRoutes {
   func versionEnforcement(_ versionEnforcement: VersionEnforcement, delegate: VersionEnforcementDelegate)

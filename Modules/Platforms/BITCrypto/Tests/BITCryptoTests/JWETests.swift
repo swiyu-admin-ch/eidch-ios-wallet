@@ -11,24 +11,6 @@ struct JWETests {
   // MARK: Internal
 
   @Test
-  func roundTrip_uncompressedA128GCM_returnsOriginalData() throws {
-    let originalData = Data("{\"key\": \"value\"}".utf8)
-
-    let data = try encryptAndDecrypt(data: originalData, encryptionAlgorithm: .A128GCM)
-
-    #expect(data == originalData)
-  }
-
-  @Test
-  func roundTrip_deflateCompressedA128GCM_returnsOriginalData() throws {
-    let originalData = Data("{\"key\": \"value\"}".utf8)
-
-    let data = try encryptAndDecrypt(data: originalData, encryptionAlgorithm: .A128GCM, compressionAlgorithm: .deflate)
-
-    #expect(data == originalData)
-  }
-
-  @Test
   func roundTrip_uncompressedA256GCM_returnsOriginalData() throws {
     let originalData = Data("{\"key\": \"value\"}".utf8)
 

@@ -1,159 +1,39 @@
+import BITAppAuth
 import BITL10n
-import BITTheming
-import Factory
-import PopupView
+import FactoryKit
+import NavigatorUI
 import SwiftUI
 
 // MARK: - PinCodeView
 
 struct PinCodeView: View {
 
-  // MARK: Lifecycle
-
-  init(router: OnboardingInternalRoutes) {
-    _viewModel = State(initialValue: Container.shared.pinCodeViewModel(router))
-  }
-
   // MARK: Internal
 
-  enum AccessibilityIdentifier: String {
-    case content = "pinCodeContent"
-    case pinField
-    case continueButton
-    case errorMessage
-  }
-
   var body: some View {
-    content()
+    NewPinCodeForm(
+      pinCode: $viewModel.pinCode,
+      placeholder: L10n.tkOnboardingPasswordInputPlaceholder,
+      accessibilityLabel: L10n.tkOnboardingPasswordInputAlt,
+      message: L10n.tkOnboardingPasswordInputSubtitle,
+      errorMessage: viewModel.errorMessage,
+      attempts: viewModel.attempts,
+      isSubmitEnabled: viewModel.isSubmitEnabled,
+      onSubmit: viewModel.submit)
       .navigationTitle(L10n.tkOnboardingPasswordTitle)
-      .foregroundStyle(ThemingAssets.Grays.white.swiftUIColor)
-      .background(
-        ThemingAssets.Gradient.gradient4.swiftUIImage
-          .resizable()
-          .ignoresSafeArea()
-          .accessibilityHidden(true))
       .accessibilityIdentifier(AccessibilityIdentifier.content.rawValue)
+      .navigate(to: $viewModel.destination)
   }
 
   // MARK: Private
 
-  private enum Defaults {
-    static let errorAnimation = Animation.interpolatingSpring(stiffness: 500, damping: 30)
+  private enum AccessibilityIdentifier: String {
+    case content = "pinCodeContent"
   }
 
-  @State private var viewModel: PinCodeViewModel
-  @FocusState private var inputFocused: Bool
-  @Environment(\.sizeCategory) private var sizeCategory
-
-  @Orientation private var orientation
-
-  private func content() -> some View {
-    ScrollView {
-      VStack {
-        if orientation.isLandscape {
-          landscapeLayout()
-        } else {
-          portraitLayout()
-        }
-      }
-      .frame(maxWidth: .infinity)
-      .multilineTextAlignment(.center)
-      .padding(.horizontal, .x6)
-      .padding(.vertical, .x2)
-    }
-    .safeAreaInset(edge: .bottom) {
-      if !orientation.isLandscape {
-        footerView()
-      }
-    }
-  }
-
-  private func landscapeLayout() -> some View {
-    VStack(alignment: .leading) {
-      HStack {
-        secureField()
-
-        continueButton()
-      }
-
-      inputFieldMessage(viewModel.inputFieldMessage)
-        .padding(.horizontal, .x3)
-    }
-  }
-
-  @ViewBuilder
-  private func portraitLayout() -> some View {
-    VStack(alignment: .leading) {
-      secureField()
-
-      inputFieldMessage(viewModel.inputFieldMessage)
-        .padding(.horizontal, .x3)
-    }
-    .padding(.top, sizeCategory.isAccessibilityCategory ? 0 : 100)
-
-    Spacer()
-  }
-
-  private func footerView() -> some View {
-    HStack {
-      Spacer()
-
-      continueButton()
-        .accessibilitySortPriority(600)
-    }
-    .padding(.horizontal, .x6)
-    .padding(.bottom, .x4)
-  }
-
-  private func secureField() -> some View {
-    SecureTextField(
-      text: $viewModel.pinCode,
-      prompt: L10n.tkOnboardingPasswordInputPlaceholder,
-      textColor: ThemingAssets.Label.primary.light,
-      tintColor: ThemingAssets.Label.secondary.light)
-    {
-      viewModel.validate()
-    }
-    .submitLabel(.done)
-    .frame(height: 52)
-    .padding(.horizontal, .x3)
-    .background(ThemingAssets.Grays.white.swiftUIColor)
-    .cornerRadius(10)
-    .focused($inputFocused)
-    .modifier(ShakeEffect(animatableData: CGFloat(viewModel.attempts)))
-    .onAppear {
-      inputFocused = false
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-        inputFocused = true
-      }
-    }
-    .accessibilityLabel(L10n.tkOnboardingPasswordInputAlt)
-    .accessibilitySortPriority(800)
-    .secureTextFieldAccessibilityIdentifier(AccessibilityIdentifier.pinField.rawValue)
-  }
-
-  private func continueButton() -> some View {
-    Button {
-      viewModel.validate()
-    } label: {
-      Text(L10n.tkGlobalContinue)
-    }
-    .environment(\.colorScheme, .light)
-    .buttonStyle(.primary)
-    .controlSize(.large)
-    .accessibilityIdentifier(AccessibilityIdentifier.continueButton.rawValue)
-  }
-
-  private func inputFieldMessage(_ message: String) -> some View {
-    Text(message)
-      .font(.custom.footnote)
-      .multilineTextAlignment(.leading)
-      .accessibilitySortPriority(700)
-      .accessibilityIdentifier(AccessibilityIdentifier.errorMessage.rawValue)
-  }
-
+  @InjectedObservable(\.pinCodeViewModel) private var viewModel: PinCodeViewModel
 }
 
 #Preview {
-  PinCodeView(router: OnboardingRouter())
+  PinCodeView()
 }

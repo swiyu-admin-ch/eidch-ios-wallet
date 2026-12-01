@@ -1,9 +1,9 @@
-import Factory
+import FactoryKit
 import Spyable
 
 // MARK: - VerifyOTPUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol VerifyOTPUseCaseProtocol: Sendable {
   func callAsFunction(email: String, code: String) async throws
 }

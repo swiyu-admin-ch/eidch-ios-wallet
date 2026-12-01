@@ -2,7 +2,11 @@ import NavigatorUI
 
 // MARK: - NonComplianceCheckpoints
 
-struct NonComplianceCheckpoints: NavigationCheckpoints {
+public struct NonComplianceCheckpoints: NavigationCheckpoints {
+  public static var reportSubmitted: NavigationCheckpoint<Bool> {
+    checkpoint()
+  }
+
   static var form: NavigationCheckpoint<NonComplianceFormCheckpointUpdate> {
     checkpoint()
   }

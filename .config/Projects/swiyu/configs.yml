@@ -24,6 +24,7 @@ targetTemplates:
           ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon-REF
           APP_GROUP_IDENTIFIER: group.ch.admin.foitt.swiyu.ref
           PRODUCT_BUNDLE_IDENTIFIER: ch.admin.foitt.swiyu.ref
+          RECOVERY_KEY_DOMAIN: recovery.ref.swiyu.admin.ch
           CODE_SIGN_IDENTITY: iPhone Developer
           PROVISIONING_PROFILE_SPECIFIER: match Development ch.admin.foitt.swiyu.ref
           SWIFT_ACTIVE_COMPILATION_CONDITIONS:
@@ -40,6 +41,7 @@ targetTemplates:
           ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon-ABN
           APP_GROUP_IDENTIFIER: group.ch.admin.foitt.swiyu.abn
           PRODUCT_BUNDLE_IDENTIFIER: ch.admin.foitt.swiyu.abn
+          RECOVERY_KEY_DOMAIN: recovery.abn.swiyu.admin.ch
           CODE_SIGN_IDENTITY: iPhone Developer
           PROVISIONING_PROFILE_SPECIFIER: match Development ch.admin.foitt.swiyu.abn
           SWIFT_ACTIVE_COMPILATION_CONDITIONS:
@@ -50,24 +52,12 @@ targetTemplates:
           DYNATRACE_DEBUG_LEVEL: "OFF"
           DYNATRACE_USER_OPT_IN: false
           PXL_APP_ID: 2NG6YF3PM2.ch.admin.foitt.swiyu.abn
-        Sandbox (debug):
-          <<: *swiyu_debug_defaults
-          ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon-SANDBOX
-          APP_GROUP_IDENTIFIER: group.ch.admin.foitt.swiyu.sandbox
-          PRODUCT_BUNDLE_IDENTIFIER: ch.admin.foitt.swiyu.sandbox
-          CODE_SIGN_IDENTITY: iPhone Developer
-          PROVISIONING_PROFILE_SPECIFIER: match Development ch.admin.foitt.swiyu.sandbox
-          SWIFT_ACTIVE_COMPILATION_CONDITIONS:
-            - "DEBUG"
-            - "PROD"
-            - "SANDBOX"
-          DYNATRACE_USER_OPT_IN: false
-          PXL_APP_ID: 2NG6YF3PM2.ch.admin.foitt.swiyu.sandbox
         Prod (debug):
           <<: *swiyu_debug_defaults
           ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
           APP_GROUP_IDENTIFIER: group.ch.admin.foitt.swiyu
           PRODUCT_BUNDLE_IDENTIFIER: ch.admin.foitt.swiyu
+          RECOVERY_KEY_DOMAIN: recovery.swiyu.admin.ch
           CODE_SIGN_IDENTITY: iPhone Developer
           PROVISIONING_PROFILE_SPECIFIER: match Development ch.admin.foitt.swiyu
           SWIFT_ACTIVE_COMPILATION_CONDITIONS:
@@ -84,6 +74,9 @@ targetTemplates:
           ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon-SANDBOX
           APP_GROUP_IDENTIFIER: group.ch.admin.foitt.swiyu.sandbox
           PRODUCT_BUNDLE_IDENTIFIER: ch.admin.foitt.swiyu.sandbox
+          RECOVERY_KEY_DOMAIN: recovery.sandbox.swiyu.admin.ch
+          CREDENTIAL_OFFER_SCHEME: swiyu-sandbox
+          PRESENTATION_SCHEME: swiyu-verify-sandbox
           CODE_SIGN_IDENTITY: iPhone Developer
           PROVISIONING_PROFILE_SPECIFIER: match Development ch.admin.foitt.swiyu.sandbox
           SWIFT_ACTIVE_COMPILATION_CONDITIONS:
@@ -96,6 +89,7 @@ targetTemplates:
           ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon-REF
           APP_GROUP_IDENTIFIER: group.ch.admin.foitt.swiyu.ref
           PRODUCT_BUNDLE_IDENTIFIER: ch.admin.foitt.swiyu.ref
+          RECOVERY_KEY_DOMAIN: recovery.ref.swiyu.admin.ch
           CODE_SIGN_IDENTITY: iPhone Distribution
           PROVISIONING_PROFILE_SPECIFIER: match AppStore ch.admin.foitt.swiyu.ref
           SWIFT_ACTIVE_COMPILATION_CONDITIONS:
@@ -111,6 +105,7 @@ targetTemplates:
           ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon-ABN
           APP_GROUP_IDENTIFIER: group.ch.admin.foitt.swiyu.abn
           PRODUCT_BUNDLE_IDENTIFIER: ch.admin.foitt.swiyu.abn
+          RECOVERY_KEY_DOMAIN: recovery.abn.swiyu.admin.ch
           CODE_SIGN_IDENTITY: iPhone Distribution
           PROVISIONING_PROFILE_SPECIFIER: match AppStore ch.admin.foitt.swiyu.abn
           SWIFT_ACTIVE_COMPILATION_CONDITIONS:
@@ -127,6 +122,7 @@ targetTemplates:
           ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
           APP_GROUP_IDENTIFIER: group.ch.admin.foitt.swiyu
           PRODUCT_BUNDLE_IDENTIFIER: ch.admin.foitt.swiyu
+          RECOVERY_KEY_DOMAIN: recovery.swiyu.admin.ch
           CODE_SIGN_IDENTITY: iPhone Distribution
           PROVISIONING_PROFILE_SPECIFIER: match AppStore ch.admin.foitt.swiyu
           SWIFT_ACTIVE_COMPILATION_CONDITIONS:
@@ -144,6 +140,9 @@ targetTemplates:
           ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon-SANDBOX
           APP_GROUP_IDENTIFIER: group.ch.admin.foitt.swiyu.sandbox
           PRODUCT_BUNDLE_IDENTIFIER: ch.admin.foitt.swiyu.sandbox
+          RECOVERY_KEY_DOMAIN: recovery.sandbox.swiyu.admin.ch
+          CREDENTIAL_OFFER_SCHEME: swiyu-sandbox
+          PRESENTATION_SCHEME: swiyu-verify-sandbox
           CODE_SIGN_IDENTITY: iPhone Distribution
           PROVISIONING_PROFILE_SPECIFIER: match AppStore ch.admin.foitt.swiyu.sandbox
           SWIFT_ACTIVE_COMPILATION_CONDITIONS:

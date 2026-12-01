@@ -1,9 +1,9 @@
-import Factory
+import FactoryKit
 import Spyable
 
 // MARK: - SetOTPEnabledUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol SetOTPEnabledUseCaseProtocol {
   func callAsFunction(_ enabled: Bool)
 }

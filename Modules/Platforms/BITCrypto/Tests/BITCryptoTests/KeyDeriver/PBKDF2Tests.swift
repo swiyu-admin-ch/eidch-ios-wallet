@@ -6,11 +6,6 @@ final class PBKDF2Tests: XCTestCase {
   // MARK: Internal
 
   func testDeriveKey_HmacSha256() throws {
-    let data = try "123456".asData()
-
-    let salt1 = try "846f5223407a1687eaa5bf937ba155e8d9900ec4f3caa8b14d84168a6d7a636b".asData()
-    let salt2 = try "3698d0a944a360369e3df545ca914e67dcce90a01bcdc5fe92b703fe7cf50037".asData()
-
     let deriver1 = PBKDF2(using: .hmacSHA256, configuration: configuration)
     let result1 = try deriver1.deriveKey(from: data, with: salt1)
     XCTAssertNotNil(result1)
@@ -29,11 +24,6 @@ final class PBKDF2Tests: XCTestCase {
   }
 
   func testDeriveKey_HmacSha512() throws {
-    let data = try "123456".asData()
-
-    let salt1 = try "846f5223407a1687eaa5bf937ba155e8d9900ec4f3caa8b14d84168a6d7a636b".asData()
-    let salt2 = try "3698d0a944a360369e3df545ca914e67dcce90a01bcdc5fe92b703fe7cf50037".asData()
-
     let deriver1 = PBKDF2(using: .hmacSHA512, configuration: configuration)
     let result1 = try deriver1.deriveKey(from: data, with: salt1)
     XCTAssertNotNil(result1)
@@ -54,5 +44,8 @@ final class PBKDF2Tests: XCTestCase {
   // MARK: Private
 
   private let configuration = PBKDF2.Configuration(iterations: 10, keyLength: 32)
+  private let data = Data("123456".utf8)
+  private let salt1 = Data("846f5223407a1687eaa5bf937ba155e8d9900ec4f3caa8b14d84168a6d7a636b".utf8)
+  private let salt2 = Data("3698d0a944a360369e3df545ca914e67dcce90a01bcdc5fe92b703fe7cf50037".utf8)
 
 }

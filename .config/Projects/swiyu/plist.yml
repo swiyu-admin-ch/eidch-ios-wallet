@@ -16,6 +16,7 @@ targetTemplates:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         AppGroupIdentifier: $(APP_GROUP_IDENTIFIER)
+        RecoveryKeyDomain: $(RECOVERY_KEY_DOMAIN)
         UIApplicationSupportsIndirectInputEvents: true
         UILaunchScreen:
           UIColorName: Launchscreen-background
@@ -32,12 +33,12 @@ targetTemplates:
             CFBundleURLName: credential-offer
             CFBundleURLSchemes:
               - openid-credential-offer
-              - swiyu
+              - $(CREDENTIAL_OFFER_SCHEME)
           - CFBundleTypeRole: Editor
             CFBundleURLName: presentation
             CFBundleURLSchemes:
               - openid4vp
-              - swiyu-verify
+              - $(PRESENTATION_SCHEME)
         UILaunchStoryboardName:
           LaunchScreen.storyboard
         NSCameraUsageDescription: 'swiyu app would like to use your camera to scan QRCodes.'
@@ -75,3 +76,4 @@ targetTemplates:
         AVBeamAppID: $(PXL_APP_ID)
         com.apple.developer.nfc.readersession.iso7816.select-identifiers:
           - A0000002471001
+          - A0000002472001

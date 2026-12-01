@@ -1,6 +1,8 @@
-import Factory
+import FactoryKit
 import XCTest
+@testable import BITAnalytics
 @testable import BITAppAuth
+@testable import BITAppInfo
 @testable import BITCredential
 @testable import BITCredentialShared
 @testable import BITEIDRequest
@@ -35,6 +37,14 @@ final class HomeViewModelTests: XCTestCase {
     XCTAssertNil(viewModel.externalURL)
   }
 
+  func testOnAppear_userNotLoggedIn_doesNotFetch() async {
+    isUserLoggedInUseCase.callAsFunctionReturnValue = false
+
+    await viewModel.onAppear()
+
+    XCTAssertFalse(getCredentialListUseCase.callAsFunctionCalled)
+  }
+
   // MARK: - onAppear()
 
   func testOnAppear_everythingEnabled_containResults() async {
@@ -60,6 +70,10 @@ final class HomeViewModelTests: XCTestCase {
     XCTAssertEqual(getCredentialListUseCase.callAsFunctionCallsCount, 1)
     XCTAssertEqual(getEIDRequestCaseListUseCase.callAsFunctionCallsCount, 2)
     XCTAssertEqual(viewModel.state, .results)
+    XCTAssertEqual(analytics.logErrorEventCallsCount, 1)
+    assertAnalyticsEvent {
+      if case .couldNotUpdatePushToken = $0 { true } else { false }
+    }
   }
 
   func testOnAppear_noCredential_stateEmpty() async {
@@ -77,12 +91,15 @@ final class HomeViewModelTests: XCTestCase {
 
     await viewModel.onAppear()
 
-    XCTAssertEqual(viewModel.state, .error(TestingError.error))
+    guard case .error(let errorEvent) = viewModel.state else {
+      return XCTFail("Expected error state")
+    }
+    XCTAssertEqual(errorEvent.error() as? TestingError, .error)
     XCTAssertTrue(viewModel.credentials.isEmpty)
   }
 
   func testOnAppear_eIDRequestFeatureNotEnabled_routeToEidRequest() async {
-    Container.shared.isEIDRequestFeatureEnabled.register { @MainActor in false }
+    Container.shared.isEIDRequestFeatureEnabled.register { false }
 
     await viewModel.onAppear()
 
@@ -102,13 +119,38 @@ final class HomeViewModelTests: XCTestCase {
     XCTAssertTrue(viewModel.requestCases.isEmpty)
   }
 
-  func testOnAppear_eidRequestFailure_stateResult() async {
+  func testOnAppear_eidRequestFailure_logsErrorOnly() async {
     getEIDRequestCaseListUseCase.callAsFunctionThrowableError = TestingError.error
 
     await viewModel.onAppear()
 
     XCTAssertEqual(viewModel.state, .results)
     XCTAssertTrue(viewModel.requestCases.isEmpty)
+    XCTAssertEqual(analytics.logErrorEventCallsCount, 1)
+    assertAnalyticsEvent {
+      if case .couldNotGetEIDRequestCases = $0 { true } else { false }
+    }
+  }
+
+  func testOnAppear_getNoticesSucceeds_updatesNotices() async {
+    await viewModel.onAppear()
+
+    XCTAssertEqual(viewModel.notices, mockNotices)
+    XCTAssertEqual(getNoticesUseCase.callAsFunctionCallsCount, 1)
+  }
+
+  func testOnAppear_getNoticesFails_logsErrorOnly() async {
+    getNoticesUseCase.callAsFunctionThrowableError = TestingError.error
+
+    await viewModel.onAppear()
+
+    XCTAssertEqual(viewModel.state, .results)
+    XCTAssertTrue(viewModel.notices.isEmpty)
+    XCTAssertEqual(analytics.logErrorEventCallsCount, 1)
+
+    assertAnalyticsEvent {
+      if case .couldNotGetNotices = $0 { true } else { false }
+    }
   }
 
   func testOnAppear_noData_stateEmpty() async {
@@ -144,12 +186,26 @@ final class HomeViewModelTests: XCTestCase {
     XCTAssertEqual(resetApplicationBadgeUseCase.callAsFunctionCallsCount, 1)
   }
 
+  func testRefresh_getNoticesSucceeds_updatesNotices() async {
+    let notices = [Notice.Mock.sample]
+    getNoticesUseCase.callAsFunctionReturnValue = notices
+
+    await viewModel.refresh()
+
+    XCTAssertEqual(viewModel.notices, notices)
+    XCTAssertEqual(getNoticesUseCase.callAsFunctionCallsCount, 1)
+  }
+
   func testRefresh_eIDRequestCasesRefreshFails_doesNotResetApplicationBadge() async {
     updateEIDRequestCaseStatusUseCase.executeThrowableError = TestingError.error
 
     await viewModel.refresh()
 
     XCTAssertEqual(resetApplicationBadgeUseCase.callAsFunctionCallsCount, 0)
+    XCTAssertEqual(analytics.logErrorEventCallsCount, 1)
+    assertAnalyticsEvent {
+      if case .couldNotRefreshEIDRequestCases = $0 { true } else { false }
+    }
   }
 
   func testDidLoginRefreshesHome() async {
@@ -229,6 +285,37 @@ final class HomeViewModelTests: XCTestCase {
     XCTAssertTrue(viewModel.requestCases.isEmpty)
   }
 
+  // MARK: - Dismiss notice
+
+  func testDismissNotice_hidesAndReloadsNotices() async {
+    let notice = Notice.Mock.sample
+    let remainingNotices = [Notice.Mock.showIfNoEntry]
+    getNoticesUseCase.callAsFunctionReturnValue = remainingNotices
+
+    await viewModel.dismissNotice(notice)
+
+    XCTAssertEqual(hideNoticeUseCase.callAsFunctionReceivedId, notice.id)
+    XCTAssertEqual(hideNoticeUseCase.callAsFunctionCallsCount, 1)
+
+    XCTAssertEqual(getNoticesUseCase.callAsFunctionCallsCount, 1)
+    XCTAssertEqual(viewModel.notices, remainingNotices)
+  }
+
+  func testDismissNotice_hideFails_logsErrorOnly() async {
+    hideNoticeUseCase.callAsFunctionThrowableError = TestingError.error
+
+    await viewModel.dismissNotice(.Mock.sample)
+
+    XCTAssertEqual(hideNoticeUseCase.callAsFunctionCallsCount, 1)
+    XCTAssertEqual(getNoticesUseCase.callAsFunctionCallsCount, 1)
+
+    XCTAssertEqual(analytics.logErrorEventCallsCount, 1)
+
+    assertAnalyticsEvent {
+      if case .couldNotGetNotices = $0 { true } else { false }
+    }
+  }
+
   // MARK: - Request case navigation
 
   func testDidStartAutoVerification() {
@@ -278,12 +365,16 @@ final class HomeViewModelTests: XCTestCase {
     XCTAssertTrue(credentialDisplays.contains(credentialMocks[1].displays))
   }
 
-  func testOnAppear_refreshThrowsError_silentFails() async {
+  func testOnAppear_refreshThrowsError_logsErrorOnly() async {
     refreshCredentialsUseCase.callAsFunctionThrowableError = TestingError.error
 
     await viewModel.onAppear()
 
     XCTAssertEqual(Set(viewModel.credentials.map(\.id)), Set(mockCredentials.map(\.id)))
+    XCTAssertEqual(analytics.logErrorEventCallsCount, 1)
+    assertAnalyticsEvent {
+      if case .couldNotRefreshCredentials = $0 { true } else { false }
+    }
   }
 
   func testDidSavedCredential_success() async {
@@ -295,6 +386,13 @@ final class HomeViewModelTests: XCTestCase {
 
   func testDidDeclineCredential_success() async {
     await viewModel.handleNavigationCheckpoint(state: .declineCredential)
+
+    XCTAssertNotNil(viewModel.toast)
+    assertRefresh()
+  }
+
+  func testDidSendNonComplianceReport_success() async {
+    await viewModel.handleNavigationCheckpoint(state: .nonComplianceReportSent)
 
     XCTAssertNotNil(viewModel.toast)
     assertRefresh()
@@ -358,6 +456,7 @@ final class HomeViewModelTests: XCTestCase {
 
   private let mockCaseId = "caseId"
   private let mockCredentials = VerifiableCredential.Mock.array
+  private let mockNotices = [Notice.Mock.sample]
   private let themeMock = "light"
   private var getCredentialListUseCase: GetCredentialListUseCaseProtocolSpy!
   private var refreshCredentialsUseCase: RefreshCredentialsUseCaseProtocolSpy!
@@ -370,6 +469,9 @@ final class HomeViewModelTests: XCTestCase {
   private var requestCasePollingManager: RequestCasePollingProtocolSpy!
   private var updatePushTokenUseCase: UpdatePushTokenUseCaseProtocolSpy!
   private var resetApplicationBadgeUseCase: ResetApplicationBadgeUseCaseProtocolSpy!
+  private var getNoticesUseCase: GetNoticesUseCaseProtocolSpy!
+  private var hideNoticeUseCase: HideNoticeUseCaseProtocolSpy!
+  private var analytics: AnalyticsProtocolSpy!
 
   private func registerMocks() {
     getCredentialListUseCase = GetCredentialListUseCaseProtocolSpy()
@@ -381,17 +483,23 @@ final class HomeViewModelTests: XCTestCase {
     requestCasePollingManager = RequestCasePollingProtocolSpy()
     updatePushTokenUseCase = UpdatePushTokenUseCaseProtocolSpy()
     resetApplicationBadgeUseCase = ResetApplicationBadgeUseCaseProtocolSpy()
+    getNoticesUseCase = GetNoticesUseCaseProtocolSpy()
+    hideNoticeUseCase = HideNoticeUseCaseProtocolSpy()
+    analytics = AnalyticsProtocolSpy()
 
-    Container.shared.getEIDRequestCaseListUseCase.register { @MainActor in self.getEIDRequestCaseListUseCase }
-    Container.shared.updateEIDRequestCaseStatusUseCase.register { @MainActor in self.updateEIDRequestCaseStatusUseCase }
-    Container.shared.deleteEIDRequestCaseUseCase.register { @MainActor in self.deleteEIDRequestCaseUseCase }
-    Container.shared.isUserLoggedInUseCase.register { @MainActor in self.isUserLoggedInUseCase }
-    Container.shared.getCredentialListUseCase.register { @MainActor in self.getCredentialListUseCase }
-    Container.shared.refreshCredentialsUseCase.register { @MainActor in self.refreshCredentialsUseCase }
-    Container.shared.requestCasePollingManager.register { @MainActor in self.requestCasePollingManager }
-    Container.shared.isEIDRequestFeatureEnabled.register { @MainActor in true }
-    Container.shared.updatePushTokenUseCase.register { @MainActor in self.updatePushTokenUseCase }
-    Container.shared.resetApplicationBadgeUseCase.register { @MainActor in self.resetApplicationBadgeUseCase }
+    Container.shared.getEIDRequestCaseListUseCase.register { self.getEIDRequestCaseListUseCase }
+    Container.shared.updateEIDRequestCaseStatusUseCase.register { self.updateEIDRequestCaseStatusUseCase }
+    Container.shared.deleteEIDRequestCaseUseCase.register { self.deleteEIDRequestCaseUseCase }
+    Container.shared.isUserLoggedInUseCase.register { self.isUserLoggedInUseCase }
+    Container.shared.getCredentialListUseCase.register { self.getCredentialListUseCase }
+    Container.shared.refreshCredentialsUseCase.register { self.refreshCredentialsUseCase }
+    Container.shared.requestCasePollingManager.register { self.requestCasePollingManager }
+    Container.shared.isEIDRequestFeatureEnabled.register { true }
+    Container.shared.updatePushTokenUseCase.register { self.updatePushTokenUseCase }
+    Container.shared.resetApplicationBadgeUseCase.register { self.resetApplicationBadgeUseCase }
+    Container.shared.getNoticesUseCase.register { self.getNoticesUseCase }
+    Container.shared.hideNoticeUseCase.register { self.hideNoticeUseCase }
+    Container.shared.analytics.register { self.analytics }
   }
 
   private func createSuccessState() {
@@ -399,6 +507,7 @@ final class HomeViewModelTests: XCTestCase {
     getCredentialListUseCase.callAsFunctionReturnValue = mockCredentials
     getEIDRequestCaseListUseCase.callAsFunctionReturnValue = mockEIDRequestCases
     refreshCredentialsUseCase.callAsFunctionReturnValue = mockCredentials
+    getNoticesUseCase.callAsFunctionReturnValue = mockNotices
   }
 
   private func assertRefresh() {
@@ -408,6 +517,18 @@ final class HomeViewModelTests: XCTestCase {
     XCTAssertEqual(getEIDRequestCaseListUseCase?.callAsFunctionCallsCount, 2)
     XCTAssertEqual(updateEIDRequestCaseStatusUseCase?.executeCallsCount, 1)
     XCTAssertEqual(updatePushTokenUseCase?.callAsFunctionCallsCount, 1)
+    XCTAssertEqual(getNoticesUseCase.callAsFunctionCallsCount, 1)
+  }
+
+  private func assertAnalyticsEvent(index: Int = 0, matches predicate: (HomeViewModel.AnalyticsErrorEvent) -> Bool) {
+    guard
+      let event = analytics.logErrorEventReceivedInvocations[index] as? HomeViewModel.AnalyticsErrorEvent
+    else {
+      return XCTFail("No analytics event")
+    }
+
+    XCTAssertTrue(predicate(event))
+    XCTAssertEqual(event.error() as? TestingError, .error)
   }
 }
 
@@ -420,8 +541,8 @@ extension HomeViewModel.State: Equatable {
       true
     case (.results, .results):
       true
-    case (.error(let lhsError), .error(let rhsError)):
-      lhsError.localizedDescription == rhsError.localizedDescription
+    case (.error(let lhsErrorEvent), .error(let rhsErrorEvent)):
+      lhsErrorEvent == rhsErrorEvent
     default:
       false
     }

@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Foundation
 import RegexBuilder
 
@@ -39,7 +39,7 @@ extension URL {
   /// The data component of the URL if the URL conforms to RFC 2397 (data URL); otherwise nil.
   public var dataURLData: Data? {
     guard let parsed = parsedDataURL else { return nil }
-    return parsed.isBase64 ? Data(base64Encoded: parsed.data) : parsed.data.data(using: .utf8)
+    return parsed.isBase64 ? Data(base64Encoded: parsed.data) : Data(parsed.data.utf8)
   }
 
   public var deletingPathAndQuery: URL? {

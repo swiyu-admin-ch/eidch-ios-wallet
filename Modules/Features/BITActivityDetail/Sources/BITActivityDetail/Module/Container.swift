@@ -1,11 +1,20 @@
 import BITActivity
-import Factory
+import FactoryKit
 import Foundation
+import NavigatorUI
 
 extension Container {
 
+  // MARK: Public
+
+  public var activityDetailExternalViewProvider: Factory<(any NavigationViewProviding<ActivityDetailExternalDestinations>)?> {
+    self { nil }
+  }
+
+  // MARK: Internal
+
   @MainActor
   var activityDetailViewModel: ParameterFactory<UUID, ActivityDetailViewModel> {
-    self { @MainActor in ActivityDetailViewModel($0) }
+    self { ActivityDetailViewModel($0) }
   }
 }

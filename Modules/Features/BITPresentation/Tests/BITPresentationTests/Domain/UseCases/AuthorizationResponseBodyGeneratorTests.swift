@@ -1,9 +1,8 @@
 // swiftlint:disable implicitly_unwrapped_optional force_unwrapping force_try
 import BITNetworking
-import Factory
+import FactoryKit
 import Foundation
 import XCTest
-@testable import BITAnalytics
 @testable import BITAnyCredentialFormat
 @testable import BITAppAuth
 @testable import BITCredential
@@ -29,29 +28,51 @@ final class AuthorizationResponseBodyGeneratorTests: XCTestCase {
   }
 
   func testCallAsFunction_WithKeyBinding_ReturnsBody() async throws {
-    let response = try await generator(for: compatibleCredentialMock, requestObject: mockRequestObject, withOrigin: nil)
+    let response = try await generator(for: compatibleCredentialMock, authorizationRequest: mockAuthorizationRequest, withOrigin: nil)
 
     assertArguments(for: compatibleCredentialMock, assertKeyPair: true)
 
     XCTAssertEqual(response.vpToken[Self.mockDcqlQueryId], [Self.mockVpToken])
     XCTAssertEqual(response.asDictionary()["state"] as? String, Self.mockState)
-    XCTAssertEqual(analyticsProvider.logCounter, 0)
   }
 
   func testCallAsFunction_WithoutKeyBinding_ReturnsBody() async throws {
-    let response = try await generator(for: compatibleCredentialWithoutKeyBindingMock, requestObject: mockRequestObject, withOrigin: nil)
+    let response = try await generator(for: compatibleCredentialWithoutKeyBindingMock, authorizationRequest: mockAuthorizationRequest, withOrigin: nil)
 
     assertArguments(for: compatibleCredentialWithoutKeyBindingMock, assertKeyPair: false)
 
     XCTAssertEqual(response.vpToken[Self.mockDcqlQueryId], [Self.mockVpToken])
     XCTAssertEqual(response.asDictionary()["state"] as? String, Self.mockState)
-    XCTAssertEqual(analyticsProvider.logCounter, 0)
+  }
+
+  func testCallAsFunction_hardwareBoundKeyBinding_resolvesSecureEnclaveKeyPair() async throws {
+    let keyBinding = KeyBinding(id: UUID(), algorithm: "ES256", bindingType: .hardware)
+    spyKeyManager.getKeyPairWithIdentifierAlgorithmQueryReturnValue = Self.vaultKeyPair(for: keyBinding.id)
+
+    _ = try await generator(for: compatibleCredential(with: keyBinding), authorizationRequest: mockAuthorizationRequest, withOrigin: nil)
+
+    XCTAssertEqual(spyKeyManager.getKeyPairWithIdentifierAlgorithmQueryReceivedArguments?.identifier, keyBinding.id.uuidString)
+    let keyPair = spyVpTokenGenerator.generateAuthorizationRequestCredentialKeyPairPathsWithOriginReceivedArguments?.keyPair
+    XCTAssertEqual(keyPair?.identifier, keyBinding.id.uuidString)
+    XCTAssertEqual(keyPair?.options?.contains(.secureEnclave), true)
+  }
+
+  func testCallAsFunction_softwareBoundKeyBinding_resolvesNonSecureEnclaveKeyPair() async throws {
+    let keyBinding = KeyBinding(id: UUID(), algorithm: "ES256", bindingType: .software)
+    spyKeyManager.getKeyPairWithIdentifierAlgorithmQueryReturnValue = Self.vaultKeyPair(for: keyBinding.id)
+
+    _ = try await generator(for: compatibleCredential(with: keyBinding), authorizationRequest: mockAuthorizationRequest, withOrigin: nil)
+
+    XCTAssertEqual(spyKeyManager.getKeyPairWithIdentifierAlgorithmQueryReceivedArguments?.identifier, keyBinding.id.uuidString)
+    let keyPair = spyVpTokenGenerator.generateAuthorizationRequestCredentialKeyPairPathsWithOriginReceivedArguments?.keyPair
+    XCTAssertEqual(keyPair?.identifier, keyBinding.id.uuidString)
+    XCTAssertNotEqual(keyPair?.options?.contains(.secureEnclave), true)
   }
 
   func testCallAsFunction_WithDcApiJwtResponseMode_ReturnsVpTokenDictionaryInBody() async throws {
-    let requestObject = try makeRequestObject(responseMode: .dcApiJWT, clientMetadata: nil)
+    let authorizationRequest = try makeAuthorizationRequest(responseMode: .dcApiJWT, clientMetadata: nil)
 
-    let response = try await generator(for: compatibleCredentialMock, requestObject: requestObject, withOrigin: nil)
+    let response = try await generator(for: compatibleCredentialMock, authorizationRequest: authorizationRequest, withOrigin: nil)
 
     let dictionary = response.asDictionary()
     XCTAssertEqual(dictionary["vp_token"] as? [String: [String]], [Self.mockDcqlQueryId: [Self.mockVpToken]])
@@ -60,9 +81,9 @@ final class AuthorizationResponseBodyGeneratorTests: XCTestCase {
   }
 
   func testCallAsFunction_WithDcApiResponseMode_ReturnsVpTokenDictionaryInBody() async throws {
-    let requestObject = try makeRequestObject(responseMode: .dcApi, clientMetadata: nil)
+    let authorizationRequest = try makeAuthorizationRequest(responseMode: .dcApi, clientMetadata: nil)
 
-    let response = try await generator(for: compatibleCredentialMock, requestObject: requestObject, withOrigin: nil)
+    let response = try await generator(for: compatibleCredentialMock, authorizationRequest: authorizationRequest, withOrigin: nil)
 
     let dictionary = response.asDictionary()
     XCTAssertEqual(dictionary["vp_token"] as? [String: [String]], [Self.mockDcqlQueryId: [Self.mockVpToken]])
@@ -71,48 +92,44 @@ final class AuthorizationResponseBodyGeneratorTests: XCTestCase {
   }
 
   func testCallAsFunction_missingQueryId_throws() async throws {
-    await XCTAssertThrowsErrorAsync(try await generator(for: CompatibleCredential.Mock.BIT, requestObject: mockRequestObject, withOrigin: nil)) { error in
-      XCTAssertEqual(error as? RequestObjectError, .invalidQuery)
+    await XCTAssertThrowsErrorAsync(try await generator(for: CompatibleCredential.Mock.BIT, authorizationRequest: mockAuthorizationRequest, withOrigin: nil)) { error in
+      XCTAssertEqual(error as? AuthorizationResponseBodyGeneratorError, .missingDcqlQueryId)
     }
   }
 
   func testCallAsFunction_CreateAnyCredentialUseCaseThrows_ThrowsError() async throws {
     spyCreateAnyCredentialUseCase.executeFromFormatThrowableError = TestingError.error
 
-    await XCTAssertThrowsErrorAsync(try await generator(for: compatibleCredentialWithoutKeyBindingMock, requestObject: mockRequestObject, withOrigin: nil)) { error in
+    await XCTAssertThrowsErrorAsync(try await generator(for: compatibleCredentialWithoutKeyBindingMock, authorizationRequest: mockAuthorizationRequest, withOrigin: nil)) { error in
       XCTAssertEqual(error as? TestingError, .error)
       XCTAssertTrue(spyCreateAnyCredentialUseCase.executeFromFormatCalled)
-      XCTAssertEqual(analyticsProvider.logCounter, 0)
     }
   }
 
   func testCallAsFunction_GetPrivateKeyThrows_ThrowsError() async throws {
     spyKeyManager.getKeyPairWithIdentifierAlgorithmQueryThrowableError = TestingError.error
 
-    await XCTAssertThrowsErrorAsync(try await generator(for: compatibleCredentialMock, requestObject: mockRequestObject, withOrigin: nil)) { error in
+    await XCTAssertThrowsErrorAsync(try await generator(for: compatibleCredentialMock, authorizationRequest: mockAuthorizationRequest, withOrigin: nil)) { error in
       XCTAssertEqual(error as? TestingError, .error)
       XCTAssertTrue(spyKeyManager.getKeyPairWithIdentifierAlgorithmQueryCalled)
-      XCTAssertEqual(analyticsProvider.logCounter, 1)
     }
   }
 
   func testCallAsFunction_AnyVpTokenGeneratorThrows_ThrowsError() async throws {
-    spyVpTokenGenerator.generateRequestObjectCredentialKeyPairPathsWithOriginThrowableError = TestingError.error
+    spyVpTokenGenerator.generateAuthorizationRequestCredentialKeyPairPathsWithOriginThrowableError = TestingError.error
 
-    await XCTAssertThrowsErrorAsync(try await generator(for: compatibleCredentialMock, requestObject: mockRequestObject, withOrigin: nil)) { error in
+    await XCTAssertThrowsErrorAsync(try await generator(for: compatibleCredentialMock, authorizationRequest: mockAuthorizationRequest, withOrigin: nil)) { error in
       XCTAssertEqual(error as? TestingError, .error)
-      XCTAssertTrue(spyVpTokenGenerator.generateRequestObjectCredentialKeyPairPathsWithOriginCalled)
-      XCTAssertEqual(analyticsProvider.logCounter, 0)
+      XCTAssertTrue(spyVpTokenGenerator.generateAuthorizationRequestCredentialKeyPairPathsWithOriginCalled)
     }
   }
 
   func testCallAsFunction_userLoggedOut() async throws {
     userSession.isLoggedIn = false
 
-    await XCTAssertThrowsErrorAsync(try await generator(for: compatibleCredentialMock, requestObject: mockRequestObject, withOrigin: nil)) { error in
+    await XCTAssertThrowsErrorAsync(try await generator(for: compatibleCredentialMock, authorizationRequest: mockAuthorizationRequest, withOrigin: nil)) { error in
       XCTAssertEqual(error as? UserSessionError, .notLoggedIn)
       XCTAssertEqual(userSession.endSessionCallsCount, 1)
-      XCTAssertEqual(analyticsProvider.logCounter, 0)
     }
   }
 
@@ -123,14 +140,12 @@ final class AuthorizationResponseBodyGeneratorTests: XCTestCase {
   private static let mockState = "1234"
 
   private var mockAnyCredential = AnyCredentialSpy()
-  private var mockRequestObject = RequestObjectJWS.Mock.sample.payload
+  private var mockAuthorizationRequest = AuthorizationRequestJWS.Mock.sample.payload
   private let mockKeyPair = VaultKeyPair.Mock.ES256
   private var generator: AuthorizationResponseBodyGenerator!
   private var spyVpTokenGenerator: AnyVpTokenGeneratorProtocolSpy!
   private var spyKeyManager: KeyManagerProtocolSpy!
   private var spyCreateAnyCredentialUseCase: CreateAnyCredentialUseCaseProtocolSpy!
-  private var analytics: AnalyticsProtocol!
-  private var analyticsProvider: MockProvider!
   private var userSession: SessionSpy!
   private let selectCredentialBundleItemUseCaseSpy = SelectCredentialBundleItemUseCaseProtocolSpy()
 
@@ -148,6 +163,25 @@ final class AuthorizationResponseBodyGeneratorTests: XCTestCase {
       dcqlQueryId: Self.mockDcqlQueryId)
   }
 
+  private static func vaultKeyPair(for id: UUID) -> VaultKeyPair {
+    VaultKeyPair(
+      identifier: id.uuidString,
+      privateKey: VaultKeyPair.Mock.ES256.privateKey,
+      algorithm: .eciesEncryptionStandardVariableIVX963SHA256AESGCM)
+  }
+
+  private func compatibleCredential(with keyBinding: KeyBinding) -> CompatibleCredential {
+    var credential = compatibleCredentialMock.credential
+    credential.bundleItems = credential.bundleItems.map {
+      BundleItem(id: $0.id, payload: $0.payload, keyBinding: keyBinding)
+    }
+
+    return CompatibleCredential(
+      credential: credential,
+      presentingPaths: [CompatibleCredential.Mock.pathFirstName, CompatibleCredential.Mock.pathLastName],
+      dcqlQueryId: Self.mockDcqlQueryId)
+  }
+
   // swiftlint:enable all
 
   private func setupMocks() {
@@ -159,17 +193,11 @@ final class AuthorizationResponseBodyGeneratorTests: XCTestCase {
     self.spyVpTokenGenerator = spyVpTokenGenerator
     let spyCreateAnyCredentialUseCase = CreateAnyCredentialUseCaseProtocolSpy()
     self.spyCreateAnyCredentialUseCase = spyCreateAnyCredentialUseCase
-    analyticsProvider = MockProvider()
-    let analytics = AnalyticsSpy()
-    self.analytics = analytics
 
     Container.shared.keyManager.register { spyKeyManager }
     Container.shared.userSession.register { userSession }
     Container.shared.anyVpTokenGenerator.register { spyVpTokenGenerator }
     Container.shared.createAnyCredentialUseCase.register { spyCreateAnyCredentialUseCase }
-    Container.shared.analytics.register { analytics }
-
-    analytics.register(analyticsProvider)
 
     userSession.isLoggedIn = true
     userSession.context = LAContextProtocolSpy()
@@ -182,7 +210,7 @@ final class AuthorizationResponseBodyGeneratorTests: XCTestCase {
   private func success() {
     spyCreateAnyCredentialUseCase.executeFromFormatReturnValue = mockAnyCredential
     spyKeyManager.getKeyPairWithIdentifierAlgorithmQueryReturnValue = mockKeyPair
-    spyVpTokenGenerator.generateRequestObjectCredentialKeyPairPathsWithOriginReturnValue = Self.mockVpToken
+    spyVpTokenGenerator.generateAuthorizationRequestCredentialKeyPairPathsWithOriginReturnValue = Self.mockVpToken
   }
 
   private func assertArguments(for compatibleCredential: CompatibleCredential, assertKeyPair: Bool) {
@@ -198,11 +226,11 @@ final class AuthorizationResponseBodyGeneratorTests: XCTestCase {
       XCTAssertFalse(spyKeyManager.getKeyPairWithIdentifierAlgorithmQueryCalled)
     }
 
-    guard let tokenGeneratorArguments = spyVpTokenGenerator.generateRequestObjectCredentialKeyPairPathsWithOriginReceivedArguments else {
+    guard let tokenGeneratorArguments = spyVpTokenGenerator.generateAuthorizationRequestCredentialKeyPairPathsWithOriginReceivedArguments else {
       XCTFail("No arguments received")
       return
     }
-    XCTAssertEqual(tokenGeneratorArguments.requestObject, mockRequestObject)
+    XCTAssertEqual(tokenGeneratorArguments.authorizationRequest, mockAuthorizationRequest)
     if assertKeyPair {
       XCTAssertEqual(tokenGeneratorArguments.keyPair, mockKeyPair)
     } else {
@@ -211,13 +239,13 @@ final class AuthorizationResponseBodyGeneratorTests: XCTestCase {
     XCTAssertEqual(tokenGeneratorArguments.paths, [[.string("firstName")], [.string("lastName")]])
   }
 
-  private func makeRequestObject(
-    responseMode: RequestObject.ResponseMode,
+  private func makeAuthorizationRequest(
+    responseMode: AuthorizationRequest.ResponseMode,
     clientMetadata: ClientMetadata?) throws
-    -> RequestObject
+    -> AuthorizationRequest
   {
-    try RequestObject(
-      dcqlQuery: mockRequestObject.dcqlQuery,
+    try AuthorizationRequest(
+      dcqlQuery: mockAuthorizationRequest.dcqlQuery,
       state: nil,
       nonce: "nonce",
       responseUri: URL(string: "https://example.com")!,
@@ -226,6 +254,7 @@ final class AuthorizationResponseBodyGeneratorTests: XCTestCase {
       clientId: "did:example:12345",
       responseMode: responseMode,
       scope: nil,
+      identityTrustStatement: IdentityTrustStatementJWT.Mock.validSample,
       transactionData: nil)
   }
 }

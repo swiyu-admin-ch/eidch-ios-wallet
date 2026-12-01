@@ -1,16 +1,17 @@
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - SubmitNonComplianceReportUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol SubmitNonComplianceReportUseCaseProtocol: Sendable {
-  func execute(
-    category: NonComplianceCategory,
+  func callAsFunction(
+    type: NonComplianceReportType,
     description: String,
-    email: String?,
-    activityId: UUID) async throws
+    context: String,
+    email: String,
+    subject: NonComplianceReportSubject) async throws
 }
 
 // MARK: - SubmitNonComplianceReportUseCase
@@ -19,14 +20,19 @@ struct SubmitNonComplianceReportUseCase: SubmitNonComplianceReportUseCaseProtoco
 
   // MARK: Internal
 
-  func execute(
-    category: NonComplianceCategory,
+  func callAsFunction(
+    type: NonComplianceReportType,
     description: String,
-    email: String?,
-    activityId: UUID) async throws
+    context: String,
+    email: String,
+    subject: NonComplianceReportSubject) async throws
   {
-    let activity = try nonComplianceRepository.getActivity(activityId)
-    let report = createReport(category: category, description: description, email: email, activity: activity)
+    let report = NonComplianceReport(
+      type: type,
+      description: description,
+      context: context,
+      email: email,
+      evidence: subject.evidence)
 
     try await nonComplianceRepository.create(report)
   }
@@ -34,19 +40,4 @@ struct SubmitNonComplianceReportUseCase: SubmitNonComplianceReportUseCaseProtoco
   // MARK: Private
 
   @Injected(\.nonComplianceRepository) private var nonComplianceRepository: NonComplianceRepositoryProtocol
-
-  private func createReport(
-    category: NonComplianceCategory,
-    description: String,
-    email: String?,
-    activity: NonComplianceActivity)
-    -> NonComplianceReport
-  {
-    switch category {
-    case .excessiveDataRequest: NonComplianceExcessiveDataReport(
-        description: description,
-        email: email,
-        activity: activity)
-    }
-  }
 }

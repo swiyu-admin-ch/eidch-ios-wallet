@@ -1,6 +1,6 @@
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import NavigatorUI
 import SwiftUI
 
@@ -10,7 +10,7 @@ struct UnregisteredRequestView: View {
 
   // MARK: Lifecycle
 
-  init(context: PresentationRequestContext) {
+  init(context: AuthorizationRequestContext) {
     _viewModel = State(wrappedValue: Container.shared.unregisteredRequestViewModel(context))
   }
 

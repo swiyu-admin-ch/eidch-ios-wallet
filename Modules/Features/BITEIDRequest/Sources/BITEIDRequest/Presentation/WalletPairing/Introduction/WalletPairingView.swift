@@ -1,12 +1,18 @@
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import NavigatorUI
 import SwiftUI
 
 // MARK: - WalletPairingView
 
 struct WalletPairingView: View {
+
+  // MARK: Lifecycle
+
+  init(caseId: String) {
+    _viewModel = State(initialValue: Container.shared.walletPairingViewModel(caseId))
+  }
 
   // MARK: Internal
 
@@ -24,7 +30,7 @@ struct WalletPairingView: View {
         { _ in
           await viewModel.primaryAction()
         },
-        .secondaryAsync(L10n.tkEidRequestWalletPairing1SecondaryButton, actionOptions: [.showProgressView]) { _ in
+        .secondaryAsync(L10n.tkEidRequestWalletPairing1SecondaryButton, isDisabled: viewModel.isPairing, actionOptions: [.showProgressView]) { _ in
           await viewModel.secondaryAction()
         },
       ])
@@ -35,9 +41,9 @@ struct WalletPairingView: View {
 
   // MARK: Private
 
-  @InjectedObservable(\.walletPairingViewModel) private var viewModel: WalletPairingViewModel
+  @State private var viewModel: WalletPairingViewModel
 }
 
 #Preview {
-  WalletPairingView()
+  WalletPairingView(caseId: "caseId")
 }

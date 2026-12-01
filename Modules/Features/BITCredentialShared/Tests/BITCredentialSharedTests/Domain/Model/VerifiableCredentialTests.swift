@@ -1,5 +1,5 @@
 import BITCore
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITAnyCredentialFormat
 @testable import BITCredentialShared
@@ -36,7 +36,7 @@ final class VerifiableCredentialTests: XCTestCase {
     }
   }
 
-  func testInit_swiyuIntDid_returnsSwiyuIntCredential() throws {
+  func testInit_swiyuIntDid_returnsExternalCredential() throws {
     for didMethod in ["tdw", "webvh"] {
       let issuer = "did:\(didMethod):mock=:identifier-reg.trust-infra.swiyu-int.admin.ch:api:v1:did:123"
 
@@ -49,7 +49,7 @@ final class VerifiableCredentialTests: XCTestCase {
         issuer: issuer,
         authentication: CredentialAuthentication(accessToken: "accessToken"))
 
-      XCTAssertEqual(credential.environment, .swiyuInt, "didMethod: \(didMethod)")
+      XCTAssertEqual(credential.environment, .external, "didMethod: \(didMethod)")
     }
   }
 

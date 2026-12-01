@@ -1,10 +1,18 @@
+import BITCore
 import Foundation
 
 // MARK: - SRIError
 
-enum SRIError: Error {
-  case malformedIntegrity
-  case unsupportedAlgorithm
+enum SRIError: String, AppError {
+  case unsupportedAlgorithm = "SR000"
+  case malformedIntegrity = "SR300"
+
+  var failureReason: String? {
+    switch self {
+    case .unsupportedAlgorithm: "SRI integrity uses an unsupported algorithm"
+    case .malformedIntegrity: "SRI integrity hash is malformed (should be e.g. sha256-xxx)"
+    }
+  }
 }
 
 // MARK: - SRIValidator

@@ -1,5 +1,5 @@
 import BITCore
-import Factory
+import FactoryKit
 import Foundation
 import Testing
 @testable import BITAppAuth

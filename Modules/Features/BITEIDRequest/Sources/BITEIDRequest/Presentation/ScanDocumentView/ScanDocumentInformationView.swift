@@ -1,6 +1,7 @@
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
+import NavigatorUI
 import SwiftUI
 
 // MARK: - NFCHelpView
@@ -20,7 +21,7 @@ struct ScanDocumentInformationView: View {
       lottie: lottie,
       contents: [
         .title(L10n.tkEidRequestScanDocumentInformationPrimary, identifier: "primaryText"),
-        .body(L10n.tkEidRequestScanDocumentInformationSecondary, identifier: "secondaryText"),
+        .anyView { ScanInstructionsView(instructions) },
       ],
       actions: [
         .primary(L10n.tkEidRequestScanDocumentInformationButtonPrimary, identifier: "primaryButton", { navigator in
@@ -41,6 +42,14 @@ struct ScanDocumentInformationView: View {
   @ObservationIgnored @Injected(\.eidRequestContext) private var context
 
   private var isBackEnabled: Bool
+
+  private let instructions = [
+    L10n.tkEidRequestScanDocumentInformationFlatSurfaceBody,
+    L10n.tkEidRequestScanDocumentInformationDirectLightBody,
+    L10n.tkEidRequestScanDocumentInformationReflectionsBody,
+    L10n.tkEidRequestScanDocumentInformationSteadyDeviceBody,
+    L10n.tkEidRequestScanDocumentInformationRedButtonBody,
+  ]
 
   private var lottie: LottieView {
     guard case .passport = context.identityType else {

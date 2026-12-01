@@ -13,6 +13,7 @@ extension FetchCredentialContext {
 
     nonisolated(unsafe) static let sample = make()
     nonisolated(unsafe) static let sampleWithoutHolderBinding = make(holderBindings: nil)
+    nonisolated(unsafe) static let sampleWithEmptyHolderBindings = make(holderBindings: [])
     nonisolated(unsafe) static let sampleBatch = make(holderBindings: [
       HolderBinding(keyPair: VaultKeyPair.Mock.ES256, keyAttestationJWS: "attestationJWS-1"),
       HolderBinding(keyPair: VaultKeyPair.Mock.ES256SavePermanently(id: UUID()), keyAttestationJWS: nil),

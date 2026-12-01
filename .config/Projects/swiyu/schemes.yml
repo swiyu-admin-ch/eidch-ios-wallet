@@ -120,16 +120,3 @@ schemes:
       config: Sandbox (release)
       customArchiveName: swiyu-Sandbox
       revealArchiveInOrganizer: true
-
-  swiyu-debugger:
-    build:
-      targets:
-        swiyu-debugger: all
-    run:
-      config: Dev (debug)
-      commandLineArguments: 
-        <<: *launch_arguments
-    archive:
-      config: Dev (release)
-      customArchiveName: swiyu-debugger-Dev
-      revealArchiveInOrganizer: true

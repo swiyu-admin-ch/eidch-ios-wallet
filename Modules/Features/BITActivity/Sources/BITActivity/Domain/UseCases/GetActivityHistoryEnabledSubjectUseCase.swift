@@ -1,11 +1,11 @@
 import Combine
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - GetActivityHistoryEnabledSubjectUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol GetActivityHistoryEnabledSubjectUseCaseProtocol {
   func callAsFunction() -> CurrentValueSubject<Bool, Never>
 }

@@ -1,19 +1,21 @@
 import BITActivity
+import BITCore
 import BITL10n
 import BITTheming
 import Combine
-import Factory
+import FactoryKit
 import Foundation
 
 // MARK: - ActivityHistorySettingsViewModel
 
 @MainActor
 @Observable
-class ActivityHistorySettingsViewModel {
+class ActivityHistorySettingsViewModel: ViewModel {
 
   // MARK: Lifecycle
 
   init(getActivityHistoryEnabledSubject: GetActivityHistoryEnabledSubjectUseCaseProtocol) {
+    super.init()
     getActivityHistoryEnabledSubject()
       .receive(on: DispatchQueue.main)
       .sink(receiveValue: { [weak self] in
@@ -51,7 +53,8 @@ class ActivityHistorySettingsViewModel {
         clearToast()
       }
     } catch {
-      toast = Toast(L10n.tkErrorGenericPrimary, type: .error)
+      let errorEvent = log(error)
+      toast = Toast(L10n.tkErrorGenericPrimaryWithCode(errorEvent.displayCode))
     }
   }
 

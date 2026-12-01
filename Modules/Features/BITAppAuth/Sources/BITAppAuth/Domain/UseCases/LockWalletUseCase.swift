@@ -1,11 +1,11 @@
 import BITVault
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - LockWalletUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol LockWalletUseCaseProtocol {
   func callAsFunction() throws
 }

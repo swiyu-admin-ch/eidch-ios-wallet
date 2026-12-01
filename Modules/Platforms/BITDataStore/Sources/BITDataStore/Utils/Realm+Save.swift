@@ -1,6 +1,6 @@
 #if DEBUG
 // swiftlint:disable force_try
-import Factory
+import FactoryKit
 import RealmSwift
 
 extension Realm {

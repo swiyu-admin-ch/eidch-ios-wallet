@@ -1,16 +1,10 @@
-import Factory
+import FactoryKit
 import Foundation
 
 // MARK: - DisplayLocalizable
 
 public protocol DisplayLocalizable {
   var locale: UserLocale? { get }
-}
-
-// MARK: - DisplayLocalizableError
-
-enum DisplayLocalizableError: Error {
-  case displayNotFound
 }
 
 extension Array where Element: DisplayLocalizable {

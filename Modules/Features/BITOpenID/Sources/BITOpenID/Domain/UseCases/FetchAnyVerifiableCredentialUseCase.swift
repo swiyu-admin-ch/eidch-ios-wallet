@@ -1,37 +1,45 @@
 import BITAnyCredentialFormat
 import BITAppAttestation
 import BITAppAuth
+import BITCore
 import BITJWT
 import BITNetworking
 import BITVault
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - FetchAnyVerifiableCredentialError
 
-public enum FetchAnyVerifiableCredentialError: Error {
-  case unsupportedAlgorithm
-  case credentialEndpointCreationError
-  case selectedCredentialNotFound
-  case unknownIssuer
-  case expiredInvitation
-  case validationFailed
-  case missingTypeMetadata
-  case invalidVcSchema
-  case vctMismatch
-  case missingVctIntegrity
-  case unsupportedKeyStorage
+public enum FetchAnyVerifiableCredentialError: String, AppError {
+  case credentialEndpointCreationError = "FA300"
+  case unknownIssuer = "FA400"
+  case expiredInvitation = "FA401"
+  case validationFailed = "FA402"
+  case invalidVcSchema = "FA403"
+
+  // MARK: Public
+
+  public var failureReason: String? {
+    switch self {
+    case .credentialEndpointCreationError: "Credential issuer metadata has an invalid credential endpoint"
+    case .unknownIssuer: "Issuer is unknown to the trust registries"
+    case .expiredInvitation: "Credential offer has expired"
+    case .validationFailed: "Credential did not pass validation"
+    case .invalidVcSchema: "Credential did not pass JSON schema validation"
+    }
+  }
 }
 
 // MARK: - FetchAnyVerifiableCredentialUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol FetchAnyVerifiableCredentialUseCaseProtocol: Sendable {
   func callAsFunction(
     from offer: CredentialOffer,
     metadataWrapper: CredentialIssuerMetadataWrapper,
-    holderBindings: [HolderBinding]?) async throws
+    holderBindings: [HolderBinding]?,
+    transactionCode: String?) async throws
     -> FetchAnyCredentialResult
 }
 
@@ -44,7 +52,8 @@ struct FetchAnyVerifiableCredentialUseCase: FetchAnyVerifiableCredentialUseCaseP
   func callAsFunction(
     from offer: CredentialOffer,
     metadataWrapper: CredentialIssuerMetadataWrapper,
-    holderBindings: [HolderBinding]?) async throws
+    holderBindings: [HolderBinding]?,
+    transactionCode: String?) async throws
     -> FetchAnyCredentialResult
   {
     let credentialEndpoint = try getCredentialEndpoint(from: metadataWrapper)
@@ -63,6 +72,7 @@ struct FetchAnyVerifiableCredentialUseCase: FetchAnyVerifiableCredentialUseCaseP
       let authorization = try await fetchAccessToken(
         tokenEndpoint: configuration.tokenEndpoint,
         credentialOffer: offer,
+        transactionCode: transactionCode,
         dpopKeyPair: issuanceDPoPKeyPair,
         dpopNonce: tokenRequestDPoPNonce,
         dpopKeyAttestationJWS: tokenRequestDPoPKeyAttestationJWS)
@@ -106,7 +116,7 @@ struct FetchAnyVerifiableCredentialUseCase: FetchAnyVerifiableCredentialUseCaseP
 
   // MARK: Private
 
-  @Injected(\.openIDRepository) private var repository: OpenIDRepositoryProtocol
+  @Injected(\.openID4VCIRepository) private var repository: OpenID4VCIRepositoryProtocol
   @Injected(\.anyFetchCredentialDispatcher) private var dispatcher: [CredentialFormat: FetchAnyCredentialUseCaseProtocol]
   @Injected(\.credentialEncryptionContextGenerator) private var credentialEncryptionContextGenerator: CredentialEncryptionContextGeneratorProtocol
   @Injected(\.issuanceDPoPKeyRepository) private var issuanceDPoPKeyRepository: IssuanceDPoPKeyRepositoryProtocol
@@ -130,6 +140,7 @@ struct FetchAnyVerifiableCredentialUseCase: FetchAnyVerifiableCredentialUseCaseP
   private func fetchAccessToken(
     tokenEndpoint: URL,
     credentialOffer: CredentialOffer,
+    transactionCode: String?,
     dpopKeyPair: VaultKeyPair?,
     dpopNonce: String?,
     dpopKeyAttestationJWS: String?) async throws
@@ -139,6 +150,7 @@ struct FetchAnyVerifiableCredentialUseCase: FetchAnyVerifiableCredentialUseCaseP
       return try await repository.fetchAccessToken(
         from: tokenEndpoint,
         preAuthorizedCode: credentialOffer.preAuthorizedCode,
+        transactionCode: transactionCode,
         dpopKeyPair: dpopKeyPair,
         dpopNonce: dpopNonce,
         dpopKeyAttestationJWS: dpopKeyAttestationJWS)
@@ -146,7 +158,7 @@ struct FetchAnyVerifiableCredentialUseCase: FetchAnyVerifiableCredentialUseCaseP
       if let err = error as? NetworkError, err.status == .invalidGrant {
         throw FetchAnyVerifiableCredentialError.expiredInvitation
       }
-      if case .invalidGrant = error as? OpenIdRepositoryError {
+      if case .invalidGrant = error as? OpenID4VCIRepositoryError {
         throw FetchAnyVerifiableCredentialError.expiredInvitation
       }
       throw error

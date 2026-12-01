@@ -1,5 +1,5 @@
 import BITL10n
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITAVWrapper
 @testable import BITEIDRequest
@@ -30,7 +30,7 @@ final class NFCScanResultViewModelTests: XCTestCase {
     let mockContext = EIDRequestContext.Mock.documentRecordingSample
     self.mockContext = mockContext
 
-    Container.shared.eidRequestContext.register { @MainActor in mockContext }
+    Container.shared.eidRequestContext.register { mockContext }
     viewModel = NFCScanResultViewModel(package: mockAVBeamPackageResult)
 
     viewModel.primaryAction()
@@ -109,8 +109,8 @@ final class NFCScanResultViewModelTests: XCTestCase {
       .text(key: L10n.tkEidRequestNfcScanResultPassportNumberKey, value: mockNFCScanResult.passportNumber),
     ]
 
-    Container.shared.eidRequestContext.register { @MainActor in mockContext }
-    Container.shared.fetchNFCScanResultUseCase.register { @MainActor in fetchNFCScanResultUseCase }
+    Container.shared.eidRequestContext.register { mockContext }
+    Container.shared.fetchNFCScanResultUseCase.register { fetchNFCScanResultUseCase }
   }
 
   private func createSuccesState() {

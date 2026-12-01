@@ -1,14 +1,20 @@
 import BITAnalytics
 import BITCore
 import BITNetworking
-import Factory
+import FactoryKit
 import Foundation
 import Moya
 
 // MARK: - VersionEnforcementRepositoryError
 
-enum VersionEnforcementRepositoryError: Error {
-  case missingDetachedJWS
+enum VersionEnforcementRepositoryError: String, AppError {
+  case missingDetachedJWS = "VR400"
+
+  var failureReason: String? {
+    switch self {
+    case .missingDetachedJWS: "Detached JWS not found in header of version enforcement"
+    }
+  }
 }
 
 // MARK: - VersionEnforcementRepository
@@ -28,7 +34,7 @@ struct VersionEnforcementRepository: VersionEnforcementRepositoryProtocol, Swiss
         try await fetchSignedVersionEnforcement()
       }
     } catch let error as NetworkError where error.status == .pinning {
-      analytics.log(AnalyticsEvent.versionEnforcementServerEvaluationFailed)
+      analytics.log(event: AnalyticsEvent.versionEnforcementServerEvaluationFailed)
       throw error
     }
   }

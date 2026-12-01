@@ -23,6 +23,15 @@ extension EIDRequestCaseFile {
       EIDRequestCaseFile(fileName: "sample3.jpg", mime: .jpg, data: Data(), category: .documentScan),
     ]
 
+    static let singlePageSampleArray: [EIDRequestCaseFile] = [
+      EIDRequestCaseFile(fileName: "firstImage.png", mime: .png, data: Data(), category: .documentScan),
+      EIDRequestCaseFile(
+        fileName: "fullFrameFirstPage.png",
+        mime: .png,
+        data: "fullFrameFirstPage".data(using: .utf8)!,
+        category: .documentScan),
+    ]
+
     static func sample(name: String = "sample.jpg", category: Category = .documentScan) -> EIDRequestCaseFile {
       EIDRequestCaseFile(fileName: name, mime: .jpg, data: Data(), category: category)
     }

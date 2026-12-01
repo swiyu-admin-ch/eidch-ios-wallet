@@ -1,8 +1,8 @@
-import BITAnalytics
 import BITAVWrapper
+import BITCore
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import NavigatorUI
 import SwiftUI
 
@@ -10,11 +10,12 @@ import SwiftUI
 
 @MainActor
 @Observable
-final class RecordDocumentViewModel {
+final class RecordDocumentViewModel: ViewModel {
 
   // MARK: Lifecycle
 
-  init() {
+  override init() {
+    super.init()
     avBeam.messageDelegate = self
     avBeam.recordDocumentDelegate = self
     recordingStateManager.delegate = self
@@ -147,7 +148,7 @@ final class RecordDocumentViewModel {
 
   // MARK: Private
 
-  @ObservationIgnored @Injected(\.analytics) private var analytics: AnalyticsProtocol
+  @ObservationIgnored @Injected(\.cameraAccessibilityFeedback) private var cameraAccessibilityFeedback
   @ObservationIgnored @Injected(\.scanDelay) private var scanDelay
   @ObservationIgnored @Injected(\.saveEIDRequestFilesUseCase) private var saveEIDRequestFilesUseCase
   @ObservationIgnored @Injected(\.recordDocumentTimeout) private var recordDocumentTimeout
@@ -170,39 +171,34 @@ final class RecordDocumentViewModel {
 // MARK: AVBeamMessageDelegate
 
 extension RecordDocumentViewModel: AVBeamMessageDelegate {
-  nonisolated func didReceiveError(error: AVBeamError) {
-    Task { @MainActor in
-      analytics.log(error)
-    }
+  func didReceiveError(error: AVBeamError) {
+    log(error)
   }
 
-  nonisolated func didReceiveNotification(notification: AVBeamNotification) {
-    nonisolated(unsafe) let notification = notification
-    Task { @MainActor in
-      switch notification {
-      case .initialized:
-        self.startCamera()
-        state = .camera
+  func didReceiveNotification(notification: AVBeamNotification) {
+    switch notification {
+    case .initialized:
+      startCamera()
+      state = .camera
 
-      case .streamingStarted:
-        recordingStateManager.stopRecording()
+    case .streamingStarted:
+      recordingStateManager.stopRecording()
 
-      case .docRecordingStarted:
-        // The SDK does not have an event to notify the record of one side, so we use a Timer to flip the overlay and indicate the user to turn its document
-        if !recordingState.isRecording {
-          return
-        }
-
-        self.timer?.invalidate()
-        self.timer = .scheduledTimer(withTimeInterval: self.recordDocumentTimeout / 2, repeats: false, block: { _ in
-          Task { @MainActor in
-            self.scanningState = .verso
-          }
-        })
-
-      default:
-        break
+    case .docRecordingStarted:
+      // The SDK does not have an event to notify the record of one side, so we use a Timer to flip the overlay and indicate the user to turn its document
+      if !recordingState.isRecording {
+        return
       }
+
+      timer?.invalidate()
+      timer = .scheduledTimer(withTimeInterval: recordDocumentTimeout / 2, repeats: false, block: { [weak self] _ in
+        Task { @MainActor in
+          self?.scanningState = .verso
+        }
+      })
+
+    default:
+      break
     }
   }
 }
@@ -210,28 +206,29 @@ extension RecordDocumentViewModel: AVBeamMessageDelegate {
 // MARK: AVBeamRecordDocumentDelegate
 
 extension RecordDocumentViewModel: AVBeamRecordDocumentDelegate {
-  nonisolated func didCompleteRecordDocument(packageResult: AVBeamPackageResult) {
-    nonisolated(unsafe) let packageResult = packageResult
-    Task { @MainActor in
+  func didCompleteRecordDocument(packageResult: AVBeamPackageResult) {
+    guard packageResult.data.errorCode == .none else {
+      return handleError(packageResult.data.errorCode)
+    }
+
+    recordingStateManager.startProcessing()
+
+    try? avBeam.stopCamera()
+
+    Task {
       do {
-        guard packageResult.data.errorCode == .none else {
-          return self.handleError(packageResult.data.errorCode)
-        }
-
-        recordingStateManager.startProcessing()
-
-        try? avBeam.stopCamera()
-        guard let caseId = self.context.caseId else { throw EIDRequestError.missingCaseId }
+        guard let caseId = context.caseId else { throw EIDRequestError.missingCaseId }
         let output = RecordDocumentOutput(packageResult)
-        try await self.saveEIDRequestFilesUseCase.execute(output.files, forRequestCaseId: caseId)
+        try await saveEIDRequestFilesUseCase.execute(output.files, forRequestCaseId: caseId)
 
         try? await Task.sleep(nanoseconds: scanDelay)
         recordingStateManager.finishProcessingSuccessfully()
         try? await Task.sleep(nanoseconds: scanDelay)
 
-        self.destination = .avIntroSelfieVideo
+        await cameraAccessibilityFeedback.announceCameraDidStopRunning(afterProcessingFinished: false)
+        destination = .avIntroSelfieVideo
       } catch {
-        self.handleError(error)
+        handleError(error)
       }
     }
   }
@@ -242,32 +239,20 @@ extension RecordDocumentViewModel: AVBeamRecordDocumentDelegate {
 extension RecordDocumentViewModel {
 
   private func handleError(_ error: Error) {
-    analytics.log(error)
     reset()
     stop()
-    destination = .error(errorDataset(for: error))
-  }
 
-  private func errorDataset(for error: Error) -> ErrorDataset {
     guard let avBeamError = error as? AVBeamError else {
-      return ErrorDataset.retry(error, retryHandler())
+      return destination = .error(.retry(log(error), retryAction))
     }
 
-    return .avBeamError(avBeamError, retryAction: retryHandler(), closeAction: closeHandler())
+    log(avBeamError)
+    destination = .error(.avBeam(avBeamError, retryAction: retryAction))
   }
 
-  private func closeHandler() -> VoidAction {
-    { [weak self] in
-      self?.coordinator.cleanup()
-    }
-  }
-
-  private func retryHandler() -> NavigatorAction {
-    { [weak self] navigator in
-      guard let self else { return }
-      reset()
-      navigator.returnToCheckpointSafely(EIDRequestCheckpoints.recordDocumentInformation)
-    }
+  private func retryAction(_ navigator: Navigator) {
+    reset()
+    navigator.returnToCheckpointSafely(EIDRequestCheckpoints.recordDocumentInformation)
   }
 }
 

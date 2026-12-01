@@ -1,11 +1,11 @@
 import BITCore
 import BITEIDRequestShared
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol GetEIDRequestCaseListUseCaseProtocol: Sendable {
   func callAsFunction() async throws -> [EIDRequestCase]
 }
@@ -17,7 +17,7 @@ struct GetEIDRequestCaseListUseCase: GetEIDRequestCaseListUseCaseProtocol {
 
   func callAsFunction() async throws -> [EIDRequestCase] {
     try await eIDRequestCaseRepository.getAll()
-      .reorder(by: requestCasePriorityOrder, using: { $0.state?.state ?? .unknown }, thenCompare: { $0.createdAt < $1.createdAt })
+      .reorder(by: requestCasePriorityOrder, using: { $0.state?.state }, thenCompare: { $0.createdAt < $1.createdAt })
   }
 
   // MARK: Private

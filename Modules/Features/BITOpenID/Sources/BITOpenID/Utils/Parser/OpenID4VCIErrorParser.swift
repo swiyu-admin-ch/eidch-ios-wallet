@@ -4,7 +4,7 @@ import Spyable
 
 // MARK: - OpenID4VCIErrorParserProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol OpenID4VCIErrorParserProtocol: Sendable {
   func parse(_ error: Error) -> Error
 }
@@ -26,9 +26,9 @@ struct OpenID4VCIErrorParser: OpenID4VCIErrorParserProtocol {
       let wwwAuthenticate = networkError.response?.response?.value(forHTTPHeaderField: Self.wwwAuthenticateHeaderField)?
         .lowercased()
       if let wwwAuthenticate, wwwAuthenticate.contains(Self.useDPoPNonceError) {
-        return OpenIdRepositoryError.useDPoPNonce(Self.useDPoPNonceError, dpopNonce)
+        return OpenID4VCIRepositoryError.useDPoPNonce(Self.useDPoPNonceError, dpopNonce)
       }
-      return OpenIdRepositoryError.expiredAccessToken
+      return OpenID4VCIRepositoryError.expiredAccessToken
 
     case .badRequest:
       guard
@@ -40,27 +40,27 @@ struct OpenID4VCIErrorParser: OpenID4VCIErrorParserProtocol {
 
       switch response.error {
       case .credentialRequestDenied:
-        return OpenIdRepositoryError.invalidCredential
+        return OpenID4VCIRepositoryError.invalidCredential
       case .invalidCredentialRequest:
-        return OpenIdRepositoryError.invalidCredentialRequest(response.error.rawValue)
+        return OpenID4VCIRepositoryError.invalidCredentialRequest(response.error.rawValue)
       case .invalidEncryptionParameters:
-        return OpenIdRepositoryError.invalidEncryptionParameters(response.error.rawValue)
+        return OpenID4VCIRepositoryError.invalidEncryptionParameters(response.error.rawValue)
       case .invalidNonce:
-        return OpenIdRepositoryError.invalidNonce(response.error.rawValue)
+        return OpenID4VCIRepositoryError.invalidNonce(response.error.rawValue)
       case .invalidProof:
-        return OpenIdRepositoryError.invalidProof(response.error.rawValue)
+        return OpenID4VCIRepositoryError.invalidProof(response.error.rawValue)
       case .unknownCredentialConfiguration:
-        return OpenIdRepositoryError.unknownCredentialConfiguration(response.error.rawValue)
+        return OpenID4VCIRepositoryError.unknownCredentialConfiguration(response.error.rawValue)
       case .unknownCredentialIdentifier:
-        return OpenIdRepositoryError.unknownCredentialIdentifier(response.error.rawValue)
+        return OpenID4VCIRepositoryError.unknownCredentialIdentifier(response.error.rawValue)
       case .invalidTransactionId:
-        return OpenIdRepositoryError.invalidTransactionId(response.error.rawValue)
+        return OpenID4VCIRepositoryError.invalidTransactionId(response.error.rawValue)
       case .invalidRequest:
-        return OpenIdRepositoryError.invalidRequest(response.error.rawValue)
+        return OpenID4VCIRepositoryError.invalidRequest(response.error.rawValue)
       case .invalidToken:
-        return OpenIdRepositoryError.expiredAccessToken
+        return OpenID4VCIRepositoryError.expiredAccessToken
       case .insufficientScope:
-        return OpenIdRepositoryError.insufficientScope(response.error.rawValue)
+        return OpenID4VCIRepositoryError.insufficientScope(response.error.rawValue)
       }
 
     default:

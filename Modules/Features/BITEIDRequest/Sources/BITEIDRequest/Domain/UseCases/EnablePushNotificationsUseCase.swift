@@ -1,10 +1,10 @@
 import BITCore
-import Factory
+import FactoryKit
 import Spyable
 
 // MARK: - EnablePushNotificationsUseCaseProtocol
 
-@Spyable @MainActor
+@Spyable(behindPreprocessorFlag: "DEBUG") @MainActor
 protocol EnablePushNotificationsUseCaseProtocol {
   func callAsFunction(for caseId: String) async throws
 }

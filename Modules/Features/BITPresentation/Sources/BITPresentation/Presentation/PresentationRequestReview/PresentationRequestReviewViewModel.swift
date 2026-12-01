@@ -7,18 +7,19 @@ import BITL10n
 import BITNetworking
 import BITNonCompliance
 import BITOpenID
-import Factory
+import BITTheming
+import FactoryKit
 import Foundation
 
 // MARK: - PresentationRequestReviewViewModel
 
 @MainActor
 @Observable
-public class PresentationRequestReviewViewModel {
+public class PresentationRequestReviewViewModel: ViewModel {
 
   // MARK: Lifecycle
 
-  init(context: PresentationRequestContext) {
+  init(context: AuthorizationRequestContext) {
     self.context = context
 
     guard let credential = context.selectedCredential else {
@@ -76,9 +77,8 @@ public class PresentationRequestReviewViewModel {
   // MARK: Private
 
   private let credential: CompatibleCredential
-  private var context: PresentationRequestContext
+  private var context: AuthorizationRequestContext
 
-  @ObservationIgnored @Injected(\.analytics) private var analytics: AnalyticsProtocol
   @ObservationIgnored @Injected(\.submitPresentationUseCase) private var submitPresentationUseCase: SubmitPresentationUseCaseProtocol
   @ObservationIgnored @Injected(\.declinePresentationUseCase) private var declinePresentationUseCase: DeclinePresentationUseCaseProtocol
   @ObservationIgnored @Injected(\.preferredUserLanguageCodes) private var preferredUserLanguageCodes: [UserLanguageCode]
@@ -112,7 +112,7 @@ public class PresentationRequestReviewViewModel {
 
   private func validateProtectedClaims() async {
     do {
-      try await validateVerificationAuthorizationTrustStatementUseCase(requestObject: context.requestObject, requestedClaims: credential.presentingPaths)
+      try await validateVerificationAuthorizationTrustStatementUseCase(authorizationRequest: context.authorizationRequest, requestedClaims: credential.presentingPaths)
     } catch let error as ValidateVerificationAuthorizationTrustStatementUseCaseError {
       switch error {
       case .unauthorizedVerification(let presentationResponse):
@@ -122,10 +122,12 @@ public class PresentationRequestReviewViewModel {
             errorDescription: L10n.tkPresentErrorUnauthorizedVerificationSecondary),
           presentationResponse)
       }
-    } catch is PresentationResponseValidationError {
-      destination = .error(.invalidRedirectUri, nil)
+    } catch let error as PresentationResponseValidationError {
+      let errorEvent = log(error)
+      destination = .error(ErrorDataset.createInvalidRedirectUri(errorEvent), nil)
     } catch {
-      destination = .resultState(.error, context)
+      let errorEvent = log(error)
+      destination = .result(.error(errorEvent), context)
     }
   }
 
@@ -137,26 +139,22 @@ public class PresentationRequestReviewViewModel {
       return
     }
 
-    if force || context.trustInformation.identity != .unknown {
-      let viewState = PresentationRequestReviewState.Processing(result: result)
-      state = .processing(viewState)
-      startDelayedLoadingMessageTask()
-      do {
-        for try await event in submitPresentationUseCase.execute(context: context) {
-          switch event {
-          case .progress(let progress):
-            guard case .processing(let currentState) = state else { continue }
-            state = .processing(currentState.changing(\.progress, to: progress))
-          case .success(let presentationResponse):
-            destination = .resultState(.dataTransmitted(presentationResponse), context)
-            return
-          }
+    let viewState = PresentationRequestReviewState.Processing(result: result)
+    state = .processing(viewState)
+    startDelayedLoadingMessageTask()
+    do {
+      for try await event in submitPresentationUseCase.execute(context: context) {
+        switch event {
+        case .progress(let progress):
+          guard case .processing(let currentState) = state else { continue }
+          state = .processing(currentState.changing(\.progress, to: progress))
+        case .success(let presentationResponse):
+          destination = .result(.dataTransmitted(presentationResponse), context)
+          return
         }
-      } catch {
-        handleSubmitError(error, processing: viewState)
       }
-    } else {
-      alert = .unknownVerifier
+    } catch {
+      handleSubmitError(error, processing: viewState)
     }
   }
 
@@ -173,21 +171,21 @@ public class PresentationRequestReviewViewModel {
   }
 
   private func handleSubmitError(_ error: Error, processing: PresentationRequestReviewState.Processing) {
-    analytics.log(error)
+    let errorEvent = log(error)
     if error is PresentationResponseValidationError {
-      destination = .error(.invalidRedirectUri, nil)
+      destination = .error(ErrorDataset.createInvalidRedirectUri(errorEvent), nil)
     } else if let networkError = error as? NetworkError {
       switch networkError.status {
       case .hostnameNotFound,
            .noConnection,
            .timeout,
            .unknown:
-        destination = .resultState(.error, context)
+        destination = .result(.error(errorEvent), context)
       default:
-        destination = .resultState(.dataTransmitted(nil), context)
+        destination = .result(.dataTransmitted(nil), context)
       }
     } else {
-      destination = .resultState(.error, context)
+      destination = .result(.error(errorEvent), context)
     }
     let viewModel = PresentationRequestReviewState.Result(
       credential: credential,
@@ -201,11 +199,13 @@ public class PresentationRequestReviewViewModel {
   private func deny() async {
     do {
       let presentationResponse = try await declinePresentationUseCase(context: context)
-      destination = .resultState(.deny(presentationResponse), context)
-    } catch is PresentationResponseValidationError {
-      destination = .error(.invalidRedirectUri, nil)
+      destination = .result(.deny(presentationResponse), context)
+    } catch let error as PresentationResponseValidationError {
+      let errorEvent = log(error)
+      destination = .error(ErrorDataset.createInvalidRedirectUri(errorEvent), nil)
     } catch {
-      destination = .resultState(.deny(nil), context)
+      _ = log(error)
+      destination = .result(.deny(nil), context)
     }
   }
 }

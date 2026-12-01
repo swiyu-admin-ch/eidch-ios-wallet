@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Spyable
 import XCTest
 @testable import BITCore
@@ -154,8 +154,8 @@ final class OcaBundleValidatorTests: XCTestCase {
     CaptureBase1x0(digest: digest, attributes: attributes, classification: nil, flaggedAttributes: nil)
   }
 
-  private static func createLabelOverlay(captureBaseDigest: String = digestMock, language: String = languageMock, attributes: [AttributeKey: String] = [:]) -> LabelOverlay1x0 {
-    LabelOverlay1x0(captureBaseDigest: captureBaseDigest, language: language, attributeLabels: attributes, attributeCategories: nil, categoryLabels: nil)
+  private static func createLabelOverlay(captureBaseDigest: String = digestMock, language: String = languageMock, attributes: [AttributeKey: String] = [:]) -> LabelOverlay1x1 {
+    LabelOverlay1x1(captureBaseDigest: captureBaseDigest, language: language, attributeLabels: attributes, attributeCategories: nil, categoryLabels: nil)
   }
 
   private static func createBrandingOverlay(captureBaseDigest: String = digestMock, language: String = languageMock, logo: URL? = nil) throws -> BrandingOverlay1x1 {

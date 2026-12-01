@@ -1,6 +1,5 @@
 import BITL10n
 import BITTheming
-import Factory
 import SwiftUI
 
 // MARK: - NonComplianceFormCell
@@ -22,12 +21,13 @@ struct NonComplianceFormCell: View {
         .font(.custom.bodyEmphasized)
         .foregroundStyle(ThemingAssets.Label.primary.swiftUIColor)
         .accessibilityLabel(viewModel.field.titleAlt)
-      switch viewModel.field {
-      case .description: text
-      case .email: emailField
+      if viewModel.field.isMultiline {
+        text
+      } else {
+        emailField
       }
-      if viewModel.isInvalid {
-        hintText
+      if let hint = viewModel.hint {
+        hintText(hint)
       }
     }
     .accessibilityElement(children: .contain)
@@ -64,11 +64,9 @@ struct NonComplianceFormCell: View {
       .accessibilityLabel(Text(viewModel.field.title))
   }
 
-  private var hintText: some View {
+  private func hintText(_ hint: NonComplianceFormFieldHint) -> some View {
     HStack {
-      if let hint = viewModel.field.hint(for: viewModel.validation) {
-        Text(hint)
-      }
+      Text(hint.message)
       if let maxLength = viewModel.field.maximumLength {
         Spacer()
         Text("\(viewModel.value.wrappedValue.count)/\(maxLength)")
@@ -76,6 +74,6 @@ struct NonComplianceFormCell: View {
       }
     }
     .font(.custom.caption1)
-    .foregroundStyle(ThemingAssets.Brand.Bright.swissRedLabel.swiftUIColor)
+    .foregroundStyle(hint.color)
   }
 }

@@ -1,11 +1,11 @@
 import BITCredentialShared
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - DeleteCredentialUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol DeleteCredentialUseCaseProtocol: Sendable {
   func execute(_ credential: CredentialProtocol) async throws
 }

@@ -1,6 +1,6 @@
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import SwiftUI
 import UIKit
 
@@ -18,7 +18,7 @@ public struct PushPermissionView: View {
     primaryButtonNotDeterminatedTitle: String,
     primaryButtonDeniedTitle: String,
     onSkipAction: @escaping () -> Void,
-    onErrorAction: @escaping () -> Void,
+    onErrorAction: @escaping (Error) -> Void,
     onGrantPermissionAction: @escaping () -> Void,
     onDeniedPermissionAction: @escaping () -> Void,
     onCloseAction: @escaping () -> Void)
@@ -53,7 +53,7 @@ public struct PushPermissionView: View {
         await viewModel.refreshPermissionStatus()
       }
     }
-    .toolbar { CloseButtonToolbar(action: onCloseAction) }
+    .closeButtonToolbar(onCloseAction)
     .navigationBarBackButtonHidden()
   }
 

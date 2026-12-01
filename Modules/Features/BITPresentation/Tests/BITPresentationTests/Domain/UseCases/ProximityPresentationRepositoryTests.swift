@@ -1,6 +1,6 @@
 // swiftlint:disable implicitly_unwrapped_optional force_unwrapping force_try
 @preconcurrency import BITSwiyuSharedKMP
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITOpenID
 @testable import BITPresentation
@@ -21,7 +21,7 @@ final class ProximityPresentationRepositoryTests: XCTestCase {
     try await super.setUp()
     let controller = ProximityPresentationControllerProtocolSpy()
     self.controller = controller
-    Container.shared.proximityPresentationController.register { @MainActor in controller }
+    Container.shared.proximityPresentationController.register { controller }
     repository = ProximityPresentationRepository()
   }
 

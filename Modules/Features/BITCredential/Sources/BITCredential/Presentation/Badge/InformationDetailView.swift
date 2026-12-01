@@ -32,7 +32,7 @@ struct InformationDetailView<Header: View>: View {
       content
     }
     .navigationBar(.secondaryScroll, scrollEdgeAppearance: .secondary)
-    .toolbar { CloseButtonToolbar(action: { dismiss() }) }
+    .closeButtonToolbar { dismiss() }
   }
 
   // MARK: Private

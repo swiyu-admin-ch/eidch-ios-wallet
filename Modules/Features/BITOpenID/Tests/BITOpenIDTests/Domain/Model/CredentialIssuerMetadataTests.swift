@@ -70,6 +70,35 @@ struct CredentialIssuerMetadataTests {
   }
 
   @Test
+  func decodeMetadataWithEmptyProofTypes_returnsEmptyProofTypes() throws {
+    let data = CredentialIssuerMetadata.Mock.emptyProofTypesData
+
+    let metadata = try JSONDecoder().decode(CredentialIssuerMetadata.self, from: data)
+
+    let credentialConfigurationsSupported = try #require(metadata.credentialConfigurationsSupported["sample-credential"] as? CredentialIssuerMetadata.VcSdJwtCredentialConfigurationSupported)
+    #expect(credentialConfigurationsSupported.proofTypesSupported.isEmpty)
+  }
+
+  @Test
+  func decodeMetadataWithoutProofTypes_returnsEmptyProofTypes() throws {
+    let data = CredentialIssuerMetadata.Mock.noProofTypesData
+
+    let metadata = try JSONDecoder().decode(CredentialIssuerMetadata.self, from: data)
+
+    let credentialConfigurationsSupported = try #require(metadata.credentialConfigurationsSupported["sample-credential"] as? CredentialIssuerMetadata.VcSdJwtCredentialConfigurationSupported)
+    #expect(credentialConfigurationsSupported.proofTypesSupported.isEmpty)
+  }
+
+  @Test
+  func decodeMetadataWithCryptographicBindingMethodsSupported_WithoutProofTypes_throwsInvalidProofTypes() throws {
+    let data = CredentialIssuerMetadata.Mock.missingProofTypesData
+
+    #expect(throws: CredentialIssuerMetadata.AnyCredentialConfigurationSupportedError.invalidProofType) {
+      try JSONDecoder().decode(CredentialIssuerMetadata.self, from: data)
+    }
+  }
+
+  @Test
   func decode_lowerBoundBatchSize_returnsBatchSize() throws {
     let data = try createIssuerMetadata(batchSize: 10)
 

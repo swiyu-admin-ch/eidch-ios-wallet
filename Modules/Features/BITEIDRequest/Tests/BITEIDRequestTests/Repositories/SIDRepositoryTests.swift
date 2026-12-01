@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import FactoryTesting
 import Foundation
 import Testing
@@ -23,8 +23,12 @@ struct SIDRepositoryTests {
     self.clientAttestationRepository = clientAttestationRepository
 
     let proofOfPossessionGenerator = ProofOfPossessionGeneratorProtocolSpy()
-    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderReturnValue = mockClientAttestationProofOfPossession
+    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderReturnValue = mockClientAttestationProofOfPossession
     self.proofOfPossessionGenerator = proofOfPossessionGenerator
+
+    let attestationChallengeRepository = AttestationChallengeRepositoryProtocolSpy()
+    attestationChallengeRepository.fetchFromReturnValue = mockChallenge
+    self.attestationChallengeRepository = attestationChallengeRepository
 
     let jweDecrypter = JWEDecrypterProtocolSpy()
     jweDecrypter.decryptPayloadPrivateKeyKeyTypeLimitReturnValue = WalletPairingResponse.Mock.sampleData
@@ -47,6 +51,7 @@ struct SIDRepositoryTests {
 
     Container.shared.clientAttestationRepository.register { clientAttestationRepository }
     Container.shared.proofOfPossessionGenerator.register { proofOfPossessionGenerator }
+    Container.shared.attestationChallengeRepository.register { attestationChallengeRepository }
     Container.shared.userSession.register { userSession }
     Container.shared.sidBaseUrl.register { strURL }
     Container.shared.jweDecrypter.register { jweDecrypter }
@@ -96,19 +101,44 @@ struct SIDRepositoryTests {
     let response = try await repository.apply(with: mockeIDRequestPayload)
 
     #expect(expectedResponse == response)
-    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderReceivedArguments?.body as? EIDRequestPayload == mockeIDRequestPayload)
-    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderReceivedArguments?.audience == strURL.absoluteString)
-    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderReceivedArguments?.challengeEndpoint == URL(target: SIDRepositoryEndpoint.challenge))
-    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderReceivedArguments?.clientAttestation == mockClientAttestation)
+    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderReceivedArguments?.body as? EIDRequestPayload == mockeIDRequestPayload)
+    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderReceivedArguments?.audience == strURL.absoluteString)
+    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderReceivedArguments?.challenge == mockChallenge)
+    #expect(attestationChallengeRepository.fetchFromReceivedEndpoint.map { URL(target: $0) } == URL(target: SIDRepositoryEndpoint.challenge))
+    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderReceivedArguments?.clientAttestation == mockClientAttestation)
   }
 
   @Test
-  func applyRequest_generateProofOfPossessionsFails_throwsError() async throws {
-    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderThrowableError = TestingError.error
+  func applyRequest_fetchChallengeFails_throwsError() async throws {
+    attestationChallengeRepository.fetchFromThrowableError = TestingError.error
 
     let mockeIDRequestPayload = try #require(MRZData.Mock.array.first?.payload)
 
     await #expect(throws: TestingError.error) {
+      _ = try await repository.apply(with: mockeIDRequestPayload)
+    }
+
+    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderCallsCount == 0)
+  }
+
+  @Test
+  func applyRequest_generateProofOfPossessionsFails_throwsError() async throws {
+    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderThrowableError = TestingError.error
+
+    let mockeIDRequestPayload = try #require(MRZData.Mock.array.first?.payload)
+
+    await #expect(throws: TestingError.error) {
+      _ = try await repository.apply(with: mockeIDRequestPayload)
+    }
+  }
+
+  @Test
+  func applyRequest_noChipDocument_throwsNoChipDocumentError() async throws {
+    try mockResponse(code: 422, data: JSONEncoder().encode(EIDRequestErrorResponse.Mock.noEMRTDSample))
+
+    let mockeIDRequestPayload = try #require(MRZData.Mock.array.first?.payload)
+
+    await #expect(throws: SIDRepositoryError.noChipDocument) {
       _ = try await repository.apply(with: mockeIDRequestPayload)
     }
   }
@@ -139,7 +169,7 @@ struct SIDRepositoryTests {
   func fetchLegalRepresentantVerification_legalRepresentantNotRequired_throwsLegalRepresentantNotRequiredError() async throws {
     try mockResponse(code: 400, data: JSONEncoder().encode(EIDRequestErrorResponse.Mock.legalRepresentantNotRequiredSample))
 
-    await #expect(throws: SIDRepository.Error.legalRepresentantNotRequired) {
+    await #expect(throws: SIDRepositoryError.legalRepresentantNotRequired) {
       _ = try await repository.fetchLegalRepresentantVerification(for: mockCaseId)
     }
   }
@@ -150,7 +180,7 @@ struct SIDRepositoryTests {
   func validateAttestations_clientAttestationInvalid_throwsInvalidClientAttestationError() async throws {
     try mockResponse(code: 422, data: JSONEncoder().encode(EIDRequestErrorResponse.Mock.clientAttestationSample))
 
-    await #expect(throws: SIDRepository.Error.invalidClientAttestation) {
+    await #expect(throws: SIDRepositoryError.invalidClientAttestation) {
       try await repository.validateAttestations(mockValidateAttestationsRequestBody)
     }
   }
@@ -159,7 +189,7 @@ struct SIDRepositoryTests {
   func validateAttestations_keyAttestationInvalid_throwsInvalidKeyAttestationError() async throws {
     try mockResponse(code: 422, data: JSONEncoder().encode(EIDRequestErrorResponse.Mock.keyAttestationSample))
 
-    await #expect(throws: SIDRepository.Error.invalidKeyAttestation) {
+    await #expect(throws: SIDRepositoryError.invalidKeyAttestation) {
       try await repository.validateAttestations(mockValidateAttestationsRequestBody)
     }
   }
@@ -168,7 +198,16 @@ struct SIDRepositoryTests {
   func validateAttestations_insufficientKeyStorageResistance_throwsInsufficientKeyStorageResistanceError() async throws {
     try mockResponse(code: 422, data: JSONEncoder().encode(EIDRequestErrorResponse.Mock.insuffisanceResistanceSample))
 
-    await #expect(throws: SIDRepository.Error.insufficientKeyStorageResistance) {
+    await #expect(throws: SIDRepositoryError.insufficientKeyStorageResistance) {
+      try await repository.validateAttestations(mockValidateAttestationsRequestBody)
+    }
+  }
+
+  @Test
+  func validateAttestations_nonMatchingClientAttestation_throwsNonMatchingClientAttestationError() async throws {
+    try mockResponse(code: 422, data: JSONEncoder().encode(EIDRequestErrorResponse.Mock.nonMatchingClientAttestationSample))
+
+    await #expect(throws: SIDRepositoryError.nonMatchingClientAttestation) {
       try await repository.validateAttestations(mockValidateAttestationsRequestBody)
     }
   }
@@ -177,7 +216,7 @@ struct SIDRepositoryTests {
   func validateAttestationsFails_throwsUnknownError() async throws {
     mockResponse(code: 400)
 
-    await #expect(throws: SIDRepository.Error.unknownError) {
+    await #expect(throws: SIDRepositoryError.unknownError) {
       try await repository.validateAttestations(mockValidateAttestationsRequestBody)
     }
   }
@@ -190,17 +229,17 @@ struct SIDRepositoryTests {
 
     try await repository.startOnlineSession(caseId: mockCaseId)
 
-    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderCallsCount == 1)
+    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderCallsCount == 1)
   }
 
   @Test
   func startOnlineSession_generateProofOfPossessionsFails_throwsError() async throws {
-    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderThrowableError = TestingError.error
+    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderThrowableError = TestingError.error
 
     await #expect(throws: TestingError.error) {
       try await repository.startOnlineSession(caseId: mockCaseId)
     }
-    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderCallsCount == 1)
+    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderCallsCount == 1)
   }
 
   // MARK: - Pair wallet
@@ -212,7 +251,7 @@ struct SIDRepositoryTests {
     let result = try await repository.pairWallet(caseId: mockCaseId)
 
     #expect(result == WalletPairingResponse.Mock.sample)
-    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderCallsCount == 1)
+    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderCallsCount == 1)
 
     #expect(appAttestationKeyRepository.getForCallsCount == 1)
     #expect(appAttestationKeyRepository.getForReceivedType == .client)
@@ -225,7 +264,7 @@ struct SIDRepositoryTests {
 
   @Test
   func pairWallet_generateProofOfPossessionsFails_throwsError() async throws {
-    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderThrowableError = TestingError.error
+    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderThrowableError = TestingError.error
 
     await #expect(throws: TestingError.error) {
       _ = try await repository.pairWallet(caseId: mockCaseId)
@@ -259,12 +298,12 @@ struct SIDRepositoryTests {
     let result = try await repository.startAutoVerification(caseId: mockCaseId, autoVerificationType: .av1, isNFCAvailable: true)
 
     #expect(result == AutoVerificationResponse.Mock.nfcSample)
-    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderCallsCount == 1)
+    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderCallsCount == 1)
   }
 
   @Test
   func startAutoVerification_generateProofOfPossessionsFails_throwsError() async throws {
-    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderThrowableError = TestingError.error
+    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderThrowableError = TestingError.error
 
     await #expect(throws: TestingError.error) {
       _ = try await repository.startAutoVerification(caseId: mockCaseId, autoVerificationType: .av1, isNFCAvailable: true)
@@ -280,11 +319,12 @@ struct SIDRepositoryTests {
 
     try await repository.registerPushId(mockePushIdRegistrationBody, caseId: mockCaseId)
 
-    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderCallsCount == 1)
-    #expect((proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderReceivedArguments?.body as? PushIdRegistrationBody)?.pushId == pushId)
-    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderReceivedArguments?.audience == strURL.absoluteString)
-    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderReceivedArguments?.challengeEndpoint == URL(target: SIDRepositoryEndpoint.challenge))
-    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderReceivedArguments?.clientAttestation == mockClientAttestation)
+    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderCallsCount == 1)
+    #expect((proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderReceivedArguments?.body as? PushIdRegistrationBody)?.pushId == pushId)
+    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderReceivedArguments?.audience == strURL.absoluteString)
+    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderReceivedArguments?.challenge == mockChallenge)
+    #expect(attestationChallengeRepository.fetchFromReceivedEndpoint.map { URL(target: $0) } == URL(target: SIDRepositoryEndpoint.challenge))
+    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderReceivedArguments?.clientAttestation == mockClientAttestation)
   }
 
   @Test
@@ -298,7 +338,7 @@ struct SIDRepositoryTests {
 
   @Test
   func registerPushId_generateProofOfPossessionsFails_throwsError() async throws {
-    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderThrowableError = TestingError.error
+    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderThrowableError = TestingError.error
 
     await #expect(throws: TestingError.error) {
       try await repository.registerPushId(mockePushIdRegistrationBody, caseId: mockCaseId)
@@ -313,12 +353,12 @@ struct SIDRepositoryTests {
 
     try await repository.abortRequestCase(for: mockCaseId)
 
-    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderCallsCount == 1)
+    #expect(proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderCallsCount == 1)
   }
 
   @Test
   func abortRequestCase_generateProofOfPossessionsFails_throwsError() async throws {
-    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeEndpointClientAttestationEncoderThrowableError = TestingError.error
+    proofOfPossessionGenerator.callAsFunctionForAudienceChallengeClientAttestationEncoderThrowableError = TestingError.error
 
     await #expect(throws: TestingError.error) {
       try await repository.abortRequestCase(for: mockCaseId)
@@ -340,6 +380,8 @@ struct SIDRepositoryTests {
 
   private let clientAttestationRepository: ClientAttestationRepositoryProtocolSpy
   private let proofOfPossessionGenerator: ProofOfPossessionGeneratorProtocolSpy
+  private let attestationChallengeRepository: AttestationChallengeRepositoryProtocolSpy
+  private let mockChallenge = "mock_challenge"
   private let appAttestationKeyRepository: AppAttestationKeyRepositoryProtocolSpy
   private let jweDecrypter: JWEDecrypterProtocolSpy
   private let userSession: SessionSpy

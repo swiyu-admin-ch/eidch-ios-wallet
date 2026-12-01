@@ -14,9 +14,8 @@ let package = Package(
       targets: ["BITAppAuth"]),
   ],
   dependencies: [
-    .package(url: "https://github.com/hmlongco/Factory", exact: "2.5.3"),
-    .package(url: "https://github.com/Matejkob/swift-spyable", exact: "0.8.0"),
-    .package(url: "https://github.com/exyte/PopupView", exact: "3.1.4"), // 4.1.11 available
+    .package(url: "https://github.com/hmlongco/Factory", exact: "3.4.0"),
+    .package(url: "https://github.com/Matejkob/swift-spyable", exact: "0.9.0"),
     .package(path: "../../Platforms/BITL10n"),
     .package(path: "../../Platforms/BITCore"),
     .package(path: "../../Platforms/BITCrypto"),
@@ -26,14 +25,14 @@ let package = Package(
     .package(path: "../../Platforms/BITNavigation"),
     .package(path: "../../Platforms/BITDataStore"),
     .package(path: "../BITAppInfo"),
+    .package(path: "../../Platforms/BITSwiyuSharedKMP"),
   ],
   targets: [
     .target(
       name: "BITAppAuth",
       dependencies: [
         .product(name: "BITL10n", package: "BITL10n"),
-        .product(name: "Factory", package: "Factory"),
-        .product(name: "PopupView", package: "PopupView"),
+        .product(name: "FactoryKit", package: "Factory"),
         .product(name: "BITCore", package: "BITCore"),
         .product(name: "BITCrypto", package: "BITCrypto"),
         .product(name: "BITTheming", package: "BITTheming"),
@@ -43,6 +42,7 @@ let package = Package(
         .product(name: "BITNavigation", package: "BITNavigation"),
         .product(name: "BITDataStore", package: "BITDataStore"),
         .product(name: "BITAppInfo", package: "BITAppInfo"),
+        .product(name: "BITSwiyuSharedKMP", package: "BITSwiyuSharedKMP"),
       ],
       resources: [.process("Resources")],
       swiftSettings: [
@@ -52,6 +52,7 @@ let package = Package(
       name: "BITAppAuthTests",
       dependencies: [
         "BITAppAuth",
+        .product(name: "BITDataStore", package: "BITDataStore"),
         .product(name: "BITTestingCore", package: "BITCore"),
         .product(name: "FactoryTesting", package: "Factory"),
         .product(name: "BITNavigation", package: "BITNavigation"),

@@ -1,18 +1,18 @@
 import BITCore
 import BITCredential
 import BITCredentialShared
-import Factory
+import FactoryKit
 import Foundation
 
 // MARK: - CompatibleCredentialViewModel
 
 @MainActor
 @Observable
-final class CompatibleCredentialViewModel {
+final class CompatibleCredentialViewModel: ViewModel {
 
   // MARK: Lifecycle
 
-  init(context: PresentationRequestContext) {
+  init(context: AuthorizationRequestContext) {
     self.context = context
   }
 
@@ -28,7 +28,11 @@ final class CompatibleCredentialViewModel {
   func didSelect(credential: VerifiableCredential) {
     guard let compatibleCredential = context.compatibleCredentials.first(where: { $0.id == credential.id }) else { return }
     context.selectedCredential = compatibleCredential
-    destination = .requestReview(context)
+    if context.hasVerifiedQuery {
+      destination = .requestReview(context)
+    } else {
+      destination = .unregisteredRequest(context)
+    }
   }
 
   func updateCredentialViewModels(with colorScheme: String) {
@@ -39,7 +43,7 @@ final class CompatibleCredentialViewModel {
 
   // MARK: Private
 
-  private var context: PresentationRequestContext
+  private var context: AuthorizationRequestContext
 
   @ObservationIgnored @Injected(\.preferredUserLanguageCodes) private var preferredUserLanguageCodes: [UserLanguageCode]
 

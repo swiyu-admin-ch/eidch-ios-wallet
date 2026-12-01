@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITAnyCredentialFormat
 @testable import BITCrypto
@@ -59,7 +59,7 @@ final class RefreshAnyVerifiableCredentialUseCaseTests: XCTestCase {
   func testCallAsFunction_expiredAccessToken_refreshesTokenAndRetries() async throws {
     fetchAnyCredentialUseCase.executeForClosure = { context in
       if self.fetchAnyCredentialUseCase.executeForCallsCount == 1 {
-        throw OpenIdRepositoryError.expiredAccessToken
+        throw OpenID4VCIRepositoryError.expiredAccessToken
       }
 
       XCTAssertEqual(context.accessToken, self.refreshedAccessToken)
@@ -83,7 +83,7 @@ final class RefreshAnyVerifiableCredentialUseCaseTests: XCTestCase {
   }
 
   func testCallAsFunction_expiredAccessTokenWithoutRefreshToken_throws() async {
-    fetchAnyCredentialUseCase.executeForThrowableError = OpenIdRepositoryError.expiredAccessToken
+    fetchAnyCredentialUseCase.executeForThrowableError = OpenID4VCIRepositoryError.expiredAccessToken
 
     do {
       _ = try await useCase(
@@ -95,7 +95,7 @@ final class RefreshAnyVerifiableCredentialUseCaseTests: XCTestCase {
             tokenType: accessToken.tokenType)))
       XCTFail("Expected expiredAccessToken")
     } catch {
-      XCTAssertEqual(error as? OpenIdRepositoryError, .expiredAccessToken)
+      XCTAssertEqual(error as? OpenID4VCIRepositoryError, .expiredAccessToken)
       XCTAssertFalse(repository.fetchOpenIdConfigurationFromCalled)
       XCTAssertFalse(repository.refreshAccessTokenFromRefreshTokenDpopKeyPairDpopNonceCalled)
     }
@@ -115,20 +115,20 @@ final class RefreshAnyVerifiableCredentialUseCaseTests: XCTestCase {
   private let openIdConfiguration = OpenIdConfiguration.Mock.sample
   private let encryptionContext = CredentialEncryptionContext(
     issuerPublicKey: JWK.Mock.build(alg: KeyManagementAlgorithm.ECDH_ES.rawValue),
-    credentialRequestEncryptionAlgorithm: .A128GCM,
+    credentialRequestEncryptionAlgorithm: .A256GCM,
     credentialRequestEncryptionZipValue: .deflate,
     responseKeyPair: VaultKeyPair.Mock.ES256,
-    credentialResponseEncryptionAlgorithm: .A128GCM,
+    credentialResponseEncryptionAlgorithm: .A256GCM,
     credentialResponseEncryptionZipValue: .deflate)
 
-  private var repository: OpenIDRepositoryProtocolSpy!
+  private var repository: OpenID4VCIRepositoryProtocolSpy!
   private var fetchAnyCredentialUseCase: FetchAnyCredentialUseCaseProtocolSpy!
   private var credentialEncryptionContextGenerator: CredentialEncryptionContextGeneratorProtocolSpy!
   private var dispatcher: [CredentialFormat: FetchAnyCredentialUseCaseProtocol]!
   private var useCase: RefreshAnyVerifiableCredentialUseCase!
 
   private func registerMocks() {
-    let repository = OpenIDRepositoryProtocolSpy()
+    let repository = OpenID4VCIRepositoryProtocolSpy()
     self.repository = repository
     fetchAnyCredentialUseCase = FetchAnyCredentialUseCaseProtocolSpy()
     let credentialEncryptionContextGenerator = CredentialEncryptionContextGeneratorProtocolSpy()
@@ -136,7 +136,7 @@ final class RefreshAnyVerifiableCredentialUseCaseTests: XCTestCase {
     let dispatcher: [CredentialFormat: FetchAnyCredentialUseCaseProtocol] = [.vcSdJwt: fetchAnyCredentialUseCase]
     self.dispatcher = dispatcher
 
-    Container.shared.openIDRepository.register { repository }
+    Container.shared.openID4VCIRepository.register { repository }
     Container.shared.anyFetchCredentialDispatcher.register { dispatcher }
     Container.shared.credentialEncryptionContextGenerator.register { credentialEncryptionContextGenerator }
 

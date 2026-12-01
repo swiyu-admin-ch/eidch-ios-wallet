@@ -1,14 +1,7 @@
+// swiftlint: disable force_unwrapping force_cast
 #if DEBUG
 import Foundation
 @testable import BITVault
-
-// MARK: - JWSEncoderMockError
-
-// swiftlint: disable force_unwrapping force_cast
-
-enum JWSEncoderMockError: Error {
-  case noReturnValue
-}
 
 // MARK: - JWSEncoderMock
 
@@ -28,8 +21,7 @@ final class JWSEncoderMock<U: JWT>: JWSEncoderProtocol, @unchecked Sendable {
     receivedKeyPair = keyPair
     receivedValue = value as? U
     receivedAdditionalHeaderParameters = additionalHeaderParameters
-    guard let data = encodeUsingReturnValue else { throw JWSEncoderMockError.noReturnValue }
-    return data
+    return encodeUsingReturnValue!
   }
 
   func encode<T: JWT>(_ value: T, keyPair: VaultKeyPair, additionalHeaderParameters: [String: Any]) throws -> JWS<T> {
@@ -39,11 +31,8 @@ final class JWSEncoderMock<U: JWT>: JWSEncoderProtocol, @unchecked Sendable {
     receivedKeyPair = keyPair
     receivedValue = value as? U
     receivedAdditionalHeaderParameters = additionalHeaderParameters
-    guard let jws = encodeReturnValue else { throw JWSEncoderMockError.noReturnValue }
-
-    return jws as! JWS<T>
+    return encodeReturnValue! as! JWS<T>
   }
 }
 
-// swiftlint: enable force_unwrapping force_cast
 #endif

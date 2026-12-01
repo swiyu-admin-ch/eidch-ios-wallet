@@ -53,6 +53,7 @@ extension SwiftUI.Font {
     public static let subheadlineItalic: SwiftUI.Font = FontFamily.ABCDiatype.regularItalic.swiftUIFont(size: 15, relativeTo: .subheadline)
     public static let subheadlineEmphasized: SwiftUI.Font = FontFamily.ABCDiatype.medium.swiftUIFont(size: 15, relativeTo: .subheadline)
     public static let subheadlineItalicEmphasized: SwiftUI.Font = FontFamily.ABCDiatype.mediumItalic.swiftUIFont(size: 15, relativeTo: .subheadline)
+    public static let subheadlineBold: SwiftUI.Font = FontFamily.ABCDiatype.bold.swiftUIFont(size: 15, relativeTo: .subheadline)
 
     public static let footnote: SwiftUI.Font = FontFamily.ABCDiatype.regular.swiftUIFont(size: 13, relativeTo: .footnote)
     public static let footnoteItalic: SwiftUI.Font = FontFamily.ABCDiatype.regularItalic.swiftUIFont(size: 13, relativeTo: .footnote)

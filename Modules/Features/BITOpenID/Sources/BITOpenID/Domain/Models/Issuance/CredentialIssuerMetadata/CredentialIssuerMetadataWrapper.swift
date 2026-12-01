@@ -1,10 +1,17 @@
+import BITCore
 import BITJWT
 import Foundation
 
 // MARK: - CredentialIssuerMetadataWrapperError
 
-enum CredentialIssuerMetadataWrapperError: Error {
-  case selectedCredentialNotFound
+enum CredentialIssuerMetadataWrapperError: String, AppError {
+  case selectedCredentialNotFound = "CW300"
+
+  var failureReason: String? {
+    switch self {
+    case .selectedCredentialNotFound: "No credential configuration found on credential offer"
+    }
+  }
 }
 
 // MARK: - CredentialIssuerMetadataWrapper
@@ -44,7 +51,7 @@ public struct CredentialIssuerMetadataWrapper: Sendable {
   }
 
   public var rawData: Data {
-    Data(metadataJws.rawPayload.utf8)
+    Data(metadataJws.rawJWS.utf8)
   }
 
 }

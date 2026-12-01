@@ -1,85 +1,79 @@
-// swiftlint:disable implicitly_unwrapped_optional force_unwrapping
-import Factory
-import XCTest
+import FactoryKit
+import FactoryTesting
+import Testing
 @testable import BITEIDRequest
 @testable import BITEIDRequestShared
 @testable import BITPresentation
 @testable import BITTestingCore
 
-@MainActor
-class LegalRepresentantVerificationViewModelTests: XCTestCase {
+@Suite(.container) @MainActor
+struct LegalRepresentantVerificationViewModelTests {
 
-  // MARK: Internal
+  // MARK: Lifecycle
 
-  override func setUp() async throws {
-    try await super.setUp()
-    Container.shared.reset()
-    registerMocks()
+  init() {
+    let getLegalRepresentantAuthorizationRequestContextUseCaseSpy = GetLegalRepresentantAuthorizationRequestContextUseCaseProtocolSpy()
+    let updateEIDRequestCaseStatusUseCaseSpy = UpdateEIDRequestCaseStatusUseCaseProtocolSpy()
+    self.getLegalRepresentantAuthorizationRequestContextUseCaseSpy = getLegalRepresentantAuthorizationRequestContextUseCaseSpy
+    self.updateEIDRequestCaseStatusUseCaseSpy = updateEIDRequestCaseStatusUseCaseSpy
+
+    Container.shared.getLegalRepresentantAuthorizationRequestContextUseCase.register { getLegalRepresentantAuthorizationRequestContextUseCaseSpy }
+    Container.shared.updateEIDRequestCaseStatusUseCase.register { updateEIDRequestCaseStatusUseCaseSpy }
+    Container.shared.eidRequestFlowCoordinator.register { EIDRequestFlowCoordinatorProtocolSpy() }
 
     viewModel = LegalRepresentantVerificationViewModel(caseId: mockCaseId)
   }
 
-  override func tearDown() async throws {
-    Container.shared.reset()
-    try await super.tearDown()
-  }
+  // MARK: Internal
 
-  func testStartVerification_success_validRouteCalled() async {
-    let context = PresentationRequestContext.Mock.vcSdJwtSample
-    getLegalRepresentantPresentationRequestContextUseCaseSpy.executeForReturnValue = context
+  @Test
+  func startVerification_success_validRouteCalled() async {
+    let context = AuthorizationRequestContext.Mock.vcSdJwtSample
+    getLegalRepresentantAuthorizationRequestContextUseCaseSpy.executeForReturnValue = context
 
     await viewModel.startVerification()
 
-    if case .external(.presentation(let destinationContext)) = viewModel.destination {
-      XCTAssertEqual(destinationContext.requestObject, context.requestObject)
-    } else {
-      XCTFail("Expected destination: .external(.presentation)")
+    guard case .external(.presentation(let destinationContext)) = viewModel.destination else {
+      Issue.record("Expected destination: .external(.presentation)")
+      return
     }
+
+    #expect(destinationContext.authorizationRequest == context.authorizationRequest)
   }
 
-  func testStartVerification_notRequiredError_constentStateRouteCalled() async {
-    getLegalRepresentantPresentationRequestContextUseCaseSpy.executeForThrowableError = SIDRepository.Error.legalRepresentantNotRequired
-    let mockRequestCase = EIDRequestCase.Mock.sampleInQueue
-    updateEIDRequestCaseStatusUseCaseSpy.executeForReturnValue = mockRequestCase
+  @Test
+  func startVerification_notRequiredError_consentStateRouteCalled() async {
+    getLegalRepresentantAuthorizationRequestContextUseCaseSpy.executeForThrowableError = SIDRepositoryError.legalRepresentantNotRequired
+    updateEIDRequestCaseStatusUseCaseSpy.executeForReturnValue = EIDRequestCase.Mock.sampleInQueue
 
     await viewModel.startVerification()
 
-    if case .legalRepresentantConsentState = viewModel.destination {
-      XCTAssert(true)
-    } else {
-      XCTFail("Expected destination: .legalRepresentantConsentState")
+    guard case .legalRepresentantConsentState = viewModel.destination else {
+      Issue.record("Expected destination: .legalRepresentantConsentState")
+      return
     }
+
+    #expect(true)
   }
 
-  func testStartVerification_useCaseError_errorRouteCalled() async {
-    getLegalRepresentantPresentationRequestContextUseCaseSpy.executeForThrowableError = TestingError.error
+  @Test
+  func startVerification_useCaseError_errorRouteCalled() async {
+    getLegalRepresentantAuthorizationRequestContextUseCaseSpy.executeForThrowableError = TestingError.error
 
     await viewModel.startVerification()
 
-    if case .error = viewModel.destination {
-      XCTAssert(true)
-    } else {
-      XCTFail("Expected destination: .error")
+    guard case .error = viewModel.destination else {
+      Issue.record("Expected destination: .error")
+      return
     }
+
+    #expect(true)
   }
 
   // MARK: Private
 
   private let mockCaseId = "caseId"
-
-  private var viewModel: LegalRepresentantVerificationViewModel!
-  private var getLegalRepresentantPresentationRequestContextUseCaseSpy: GetLegalRepresentantPresentationRequestContextUseCaseProtocolSpy!
-  private var updateEIDRequestCaseStatusUseCaseSpy: UpdateEIDRequestCaseStatusUseCaseProtocolSpy!
-
-  private func registerMocks() {
-    let getLegalRepresentantPresentationRequestContextUseCaseSpy = GetLegalRepresentantPresentationRequestContextUseCaseProtocolSpy()
-    self.getLegalRepresentantPresentationRequestContextUseCaseSpy = getLegalRepresentantPresentationRequestContextUseCaseSpy
-    let updateEIDRequestCaseStatusUseCaseSpy = UpdateEIDRequestCaseStatusUseCaseProtocolSpy()
-    self.updateEIDRequestCaseStatusUseCaseSpy = updateEIDRequestCaseStatusUseCaseSpy
-
-    Container.shared.getLegalRepresentantPresentationRequestContextUseCase.register { @MainActor in getLegalRepresentantPresentationRequestContextUseCaseSpy }
-    Container.shared.updateEIDRequestCaseStatusUseCase.register { @MainActor in updateEIDRequestCaseStatusUseCaseSpy }
-    Container.shared.eidRequestFlowCoordinator.register { @MainActor in EIDRequestFlowCoordinatorProtocolSpy() }
-  }
-
+  private let viewModel: LegalRepresentantVerificationViewModel
+  private let getLegalRepresentantAuthorizationRequestContextUseCaseSpy: GetLegalRepresentantAuthorizationRequestContextUseCaseProtocolSpy
+  private let updateEIDRequestCaseStatusUseCaseSpy: UpdateEIDRequestCaseStatusUseCaseProtocolSpy
 }

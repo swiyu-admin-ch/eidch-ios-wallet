@@ -1,5 +1,5 @@
 import BITTestingCore
-import Factory
+import FactoryKit
 import Testing
 @testable import BITEIDRequest
 @testable import BITEIDRequestShared
@@ -15,8 +15,8 @@ class PushPermissionViewModelTests {
     let enablePushNotificationsUseCase = EnablePushNotificationsUseCaseProtocolSpy()
     let coordinator = EIDRequestFlowCoordinatorProtocolSpy()
 
-    Container.shared.enablePushNotificationsUseCase.register { @MainActor in enablePushNotificationsUseCase }
-    Container.shared.eidRequestFlowCoordinator.register { @MainActor in coordinator }
+    Container.shared.enablePushNotificationsUseCase.register { enablePushNotificationsUseCase }
+    Container.shared.eidRequestFlowCoordinator.register { coordinator }
 
     self.enablePushNotificationsUseCase = enablePushNotificationsUseCase
     self.coordinator = coordinator
@@ -71,13 +71,14 @@ class PushPermissionViewModelTests {
 
   @Test
   func continueNavigation_withoutPush_routesToWalletPairing() async {
-    coordinator.getNextDestinationAfterApplyForReturnValue = .walletPairing
-    viewModel = PushPermissionViewModel(EIDRequestCase.Mock.sampleAVReady)
+    let requestCase = EIDRequestCase.Mock.sampleAVReady
+    coordinator.getNextDestinationAfterApplyForReturnValue = .walletPairing(caseId: requestCase.id)
+    viewModel = PushPermissionViewModel(requestCase)
 
     await viewModel.continueNavigation(withPush: false)
 
     #expect(!enablePushNotificationsUseCase.callAsFunctionForCalled)
-    #expect(viewModel.destination == .walletPairing)
+    #expect(viewModel.destination == .walletPairing(caseId: requestCase.id))
   }
 
   @Test

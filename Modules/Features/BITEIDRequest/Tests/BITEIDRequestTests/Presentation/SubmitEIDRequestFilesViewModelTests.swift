@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 import XCTest
@@ -320,18 +320,18 @@ final class SubmitEIDRequestFilesViewModelTests: XCTestCase {
     let submitEIDRequestUseCase = SubmitEIDRequestUseCaseProtocolSpy()
     self.submitEIDRequestUseCase = submitEIDRequestUseCase
 
-    Container.shared.eidRequestContext.register { @MainActor in context }
+    Container.shared.eidRequestContext.register { context }
     registerSIDFiles(allowedFiles: [mockFile1.fileName, mockFile2.fileName, mockFile3.fileName])
-    Container.shared.getEIDRequestCaseFilesUseCase.register { @MainActor in getEIDRequestFilesUseCase }
-    Container.shared.submitEIDRequestFileUseCase.register { @MainActor in submitEIDRequestFileUseCase }
-    Container.shared.submitEIDRequestUseCase.register { @MainActor in submitEIDRequestUseCase }
-    Container.shared.deleteEIDRequestCaseFileUseCase.register { @MainActor in deleteEIDRequestCaseFileUseCase }
+    Container.shared.getEIDRequestCaseFilesUseCase.register { getEIDRequestFilesUseCase }
+    Container.shared.submitEIDRequestFileUseCase.register { submitEIDRequestFileUseCase }
+    Container.shared.submitEIDRequestUseCase.register { submitEIDRequestUseCase }
+    Container.shared.deleteEIDRequestCaseFileUseCase.register { deleteEIDRequestCaseFileUseCase }
   }
 
   /// The view model resolves these at construction, so tests must register their values before creating a new view model.
   private func registerSIDFiles(filenameMap: [String: String?] = [:], allowedFiles: [String]) {
-    Container.shared.sidFilenameMap.register { @MainActor in filenameMap }
-    Container.shared.sidAllowedFiles.register { @MainActor in allowedFiles }
+    Container.shared.sidFilenameMap.register { filenameMap }
+    Container.shared.sidAllowedFiles.register { allowedFiles }
   }
 
   private func success() {

@@ -1,10 +1,10 @@
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - IsUserLoggedInUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol IsUserLoggedInUseCaseProtocol {
   func callAsFunction() -> Bool
 }

@@ -1,18 +1,13 @@
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import Foundation
+import NavigatorUI
 import SwiftUI
 
 // MARK: - BiometricsView
 
 struct BiometricsView: View {
-
-  // MARK: Lifecycle
-
-  init(router: OnboardingInternalRoutes) {
-    _viewModel = State(initialValue: Container.shared.biometricsViewModel(router))
-  }
 
   // MARK: Internal
 
@@ -32,11 +27,11 @@ struct BiometricsView: View {
         viewModel.checkBiometricStatus()
       }
       .popup(isPresented: $viewModel.isErrorPresented) {
-        if let error = viewModel.error {
+        if let errorEvent = viewModel.errorEvent {
           Notification(
             systemImageName: "exclamationmark.triangle",
             imageColor: ThemingAssets.Brand.Core.swissRed.swiftUIColor,
-            content: error.localizedDescription,
+            content: errorEvent.error().localizedDescription + " (\(errorEvent.displayCode))",
             contentColor: ThemingAssets.Brand.Core.swissRed.swiftUIColor,
             closeAction: {
               viewModel.hideError()
@@ -60,6 +55,8 @@ struct BiometricsView: View {
       }
       .accessibilityElement(children: .contain)
       .accessibilityIdentifier(AccessibilityIdentifier.content.rawValue)
+      .navigate(to: $viewModel.destination)
+      .backButton(returningTo: OnboardingCheckpoints.pinCodeInformation)
   }
 
   // MARK: Private
@@ -70,7 +67,7 @@ struct BiometricsView: View {
 
   @AccessibilityFocusState private var errorFocusedState: Bool
 
-  @State private var viewModel: BiometricsViewModel
+  @InjectedObservable(\.biometricsViewModel) private var viewModel: BiometricsViewModel
 }
 
 // MARK: - Components
@@ -121,5 +118,5 @@ extension BiometricsView {
 }
 
 #Preview {
-  BiometricsView(router: OnboardingRouter())
+  BiometricsView()
 }

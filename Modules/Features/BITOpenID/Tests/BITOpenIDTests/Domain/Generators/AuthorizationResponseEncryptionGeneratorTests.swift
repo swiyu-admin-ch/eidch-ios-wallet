@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Foundation
 import Testing
 @testable import BITCore
@@ -21,7 +21,7 @@ struct AuthorizationResponseEncryptionGeneratorTests {
 
   // MARK: Internal
 
-  @Test(arguments: ["A128GCM", "A256GCM"])
+  @Test(arguments: ["A256GCM"])
   func generate_valid_returnsEncryption(algorithm: String) throws {
     let clientMetadata = clientMetadataMock.changing(\.encryptedResponseEncValuesSupported, to: [algorithm])
 
@@ -31,9 +31,9 @@ struct AuthorizationResponseEncryptionGeneratorTests {
     #expect(encryption.algorithm.rawValue == algorithm)
   }
 
-  @Test(arguments: ["A128GCM", "A256GCM"])
+  @Test(arguments: ["A256GCM"])
   func generate_unknownEncryptionAlgorithm_returnsEncryption(algorithm: String) throws {
-    let clientMetadata = clientMetadataMock.changing(\.encryptedResponseEncValuesSupported, to: ["unknown", algorithm])
+    let clientMetadata = clientMetadataMock.changing(\.encryptedResponseEncValuesSupported, to: ["A128GCM", algorithm])
 
     let encryption = try generator(for: clientMetadata)
 

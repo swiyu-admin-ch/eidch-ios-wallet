@@ -32,9 +32,9 @@ let package = Package(
     .package(path: "../../Platforms/BITAnyCredentialFormat"),
     .package(path: "../../Platforms/BITSwiyuSharedKMP"),
     .package(path: "../BITOpenID"),
-    .package(url: "https://github.com/hmlongco/Factory", exact: "2.5.3"),
+    .package(url: "https://github.com/hmlongco/Factory", exact: "3.4.0"),
     .package(url: "https://github.com/hmlongco/Navigator", exact: "2.0.2"),
-    .package(url: "https://github.com/Matejkob/swift-spyable", exact: "0.8.0"),
+    .package(url: "https://github.com/Matejkob/swift-spyable", exact: "0.9.0"),
   ],
   targets: [
     .target(
@@ -54,7 +54,7 @@ let package = Package(
         .product(name: "BITVault", package: "BITVault"),
         .product(name: "BITAnalytics", package: "BITAnalytics"),
         .product(name: "BITLocalAuthentication", package: "BITLocalAuthentication"),
-        .product(name: "Factory", package: "Factory"),
+        .product(name: "FactoryKit", package: "Factory"),
         .product(name: "Spyable", package: "swift-spyable"),
         .product(name: "BITAnyCredentialFormat", package: "BITAnyCredentialFormat"),
         .product(name: "BITSwiyuSharedKMP", package: "BITSwiyuSharedKMP"),

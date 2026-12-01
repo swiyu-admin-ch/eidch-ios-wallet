@@ -8,7 +8,7 @@ struct KeyBindingJWT: JWT, Codable, Equatable {
 
   // MARK: Lifecycle
 
-  init(sdHash: String, audience: String, nonce: String? = nil, issuedAt: Date? = Date()) {
+  init(sdHash: String, audience: String, nonce: String, issuedAt: Date? = Date()) {
     self.sdHash = sdHash
     self.audience = audience
     self.nonce = nonce
@@ -33,7 +33,7 @@ struct KeyBindingJWT: JWT, Codable, Equatable {
 
   private let sdHash: String
 
-  private let nonce: String?
+  private let nonce: String
 
 }
 

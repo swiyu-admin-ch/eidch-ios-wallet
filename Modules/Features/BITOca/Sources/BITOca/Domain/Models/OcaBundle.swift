@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Foundation
 
 public typealias AttributeKey = String

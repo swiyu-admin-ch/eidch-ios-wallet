@@ -1,7 +1,7 @@
 import BITCore
 import BITCredential
 import BITNonCompliance
-import Factory
+import FactoryKit
 import Foundation
 
 // MARK: - VerifierDisplay
@@ -10,14 +10,11 @@ struct VerifierDisplay: Equatable {
 
   // MARK: Lifecycle
 
-  init(
-    name: String?, locale: UserLocale? = nil, logo: Data?, trustInformation: TrustInformation,
-    actorCompliance: ActorCompliance = .compliant)
-  {
+  init(name: String?, locale: UserLocale? = nil, logo: Data?, isCheckApp: Bool, actorCompliance: ActorCompliance = .compliant) {
     self.name = name
     self.locale = locale
     self.logo = logo
-    self.trustInformation = trustInformation
+    self.isCheckApp = isCheckApp
     self.actorCompliance = actorCompliance
   }
 
@@ -26,7 +23,7 @@ struct VerifierDisplay: Equatable {
   var name: String?
   var locale: UserLocale?
   var logo: Data?
-  var trustInformation: TrustInformation
+  var isCheckApp: Bool
   var actorCompliance: ActorCompliance
 
 }
@@ -34,8 +31,7 @@ struct VerifierDisplay: Equatable {
 #if DEBUG
 extension VerifierDisplay {
   struct Mock {
-    static let sample = VerifierDisplay(
-      name: "Verifier", logo: nil, trustInformation: .Mock.trustedIdentity)
+    static let sample = VerifierDisplay(name: "Verifier", logo: nil, isCheckApp: false)
   }
 }
 #endif

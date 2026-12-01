@@ -1,25 +1,18 @@
 import BITTheming
-import Factory
+import FactoryKit
 import Foundation
+import NavigatorUI
 import SwiftUI
 
 // MARK: - PinCodeInformationView
 
 struct PinCodeInformationView: View {
 
-  // MARK: Lifecycle
-
-  init(router: OnboardingInternalRoutes) {
-    _viewModel = State(initialValue: Container.shared.pinCodeInformationViewModel(router))
-  }
-
   // MARK: Internal
 
   enum AccessibilityIdentifier: String {
     case content = "pinCodeInformationContent"
   }
-
-  @State var viewModel: PinCodeInformationViewModel
 
   var body: some View {
     InformationView(
@@ -40,5 +33,12 @@ struct PinCodeInformationView: View {
       }
       .accessibilityElement(children: .contain)
       .accessibilityIdentifier(AccessibilityIdentifier.content.rawValue)
+      .navigationCheckpoint(OnboardingCheckpoints.pinCodeInformation)
+      .navigate(to: $viewModel.destination)
   }
+
+  // MARK: Private
+
+  @InjectedObservable(\.pinCodeInformationViewModel) private var viewModel: PinCodeInformationViewModel
+
 }

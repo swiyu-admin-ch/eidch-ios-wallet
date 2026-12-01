@@ -1,7 +1,6 @@
-import BITActivity
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import NavigatorUI
 import SwiftUI
 
@@ -11,8 +10,8 @@ struct NonComplianceFormView: View {
 
   // MARK: Lifecycle
 
-  init(category: NonComplianceCategory, activityId: UUID) {
-    _viewModel = State(initialValue: NonComplianceFormViewModel(category: category, activityId: activityId))
+  init(reportType: NonComplianceReportType, subject: NonComplianceReportSubject) {
+    _viewModel = State(initialValue: Container.shared.nonComplianceFormViewModel((reportType, subject)))
   }
 
   // MARK: Internal
@@ -20,7 +19,9 @@ struct NonComplianceFormView: View {
   var body: some View {
     Content(
       state: viewModel.state,
+      sensitiveDataWarning: viewModel.sensitiveDataWarning,
       description: $viewModel.description,
+      reference: $viewModel.reference,
       email: $viewModel.email,
       eventAction: { event in await viewModel.send(event) })
       .navigationBar(.secondaryScroll, scrollEdgeAppearance: .secondary)
@@ -30,18 +31,12 @@ struct NonComplianceFormView: View {
       .navigationCheckpoint(NonComplianceCheckpoints.form) { update in
         Task { await viewModel.send(.updateForm(update)) }
       }
-      .toolbar {
-        CloseButtonToolbar(action: {
-          navigator.dismiss()
-        })
+      .closeButtonToolbar {
+        navigator.returnToCheckpointSafely(NonComplianceCheckpoints.reportSubmitted, value: false)
       }
       .onChange(of: viewModel.state) { _, state in
         guard state == .final else { return }
-        navigator.returnToCheckpointSafely(ActivityCheckpoints.activityDetail, value: true)
-        navigator.dismiss()
-      }
-      .task {
-        await viewModel.send(.fetchActorDisplay)
+        navigator.returnToCheckpointSafely(NonComplianceCheckpoints.reportSubmitted, value: true)
       }
   }
 
@@ -60,12 +55,16 @@ extension NonComplianceFormView {
 
     init(
       state: NonComplianceFormViewState,
+      sensitiveDataWarning: String? = nil,
       description: Binding<String>,
+      reference: Binding<String>,
       email: Binding<String>,
       eventAction: @escaping (NonComplianceFormViewModel.Event) async -> Void = { _ in })
     {
       self.state = state
+      self.sensitiveDataWarning = sensitiveDataWarning
       _description = description
+      _reference = reference
       _email = email
       self.eventAction = eventAction
     }
@@ -85,23 +84,21 @@ extension NonComplianceFormView {
     // MARK: Private
 
     @Binding private var description: String
+    @Binding private var reference: String
     @Binding private var email: String
 
     @Environment(\.navigator) private var navigator
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private let state: NonComplianceFormViewState
+    private let sensitiveDataWarning: String?
     private let eventAction: (NonComplianceFormViewModel.Event) async -> Void
 
     @ViewBuilder
     private var content: some View {
       switch state {
-      case .loading:
-        ProgressView()
       case .result(let result):
         resultContent(result)
-      case .error(let error):
-        EmptyStateView(.error(error: error)) {}
       case .final:
         EmptyView()
       }
@@ -110,6 +107,13 @@ extension NonComplianceFormView {
     private func resultContent(_ result: NonComplianceFormViewState.Result) -> some View {
       Form {
         actorView(actorImage: result.actorImage, actorName: result.actorName)
+        if let sensitiveDataWarning {
+          Section {
+            CalloutView(text: sensitiveDataWarning)
+              .listRowInsets(EdgeInsets())
+              .listRowBackground(Color.clear)
+          }
+        }
         formFields(result)
       }
       .landscapeMaxWidth()
@@ -121,15 +125,8 @@ extension NonComplianceFormView {
 
     private func formFields(_ result: NonComplianceFormViewState.Result) -> some View {
       Section {
-        Button {
-          navigator.navigate(to: NonComplianceInternalDestinations.description(value: description))
-        } label: {
-          NonComplianceFormCell(
-            viewModel: NonComplianceFormCellViewModel(
-              field: .description,
-              value: $description,
-              validation: result.validations[.description]))
-        }
+        textEntryCell(field: .description, value: $description, validation: result.validations[.description])
+        textEntryCell(field: .reference, value: $reference, validation: result.validations[.reference])
 
         NonComplianceFormCell(
           viewModel: NonComplianceFormCellViewModel(
@@ -145,6 +142,18 @@ extension NonComplianceFormView {
         Text(L10n.tkNonComplianceReportFormContactFooter)
       }
       .textCase(nil)
+    }
+
+    private func textEntryCell(field: NonComplianceFormField, value: Binding<String>, validation: NonComplianceFormFieldValidation?) -> some View {
+      Button {
+        navigator.navigate(to: NonComplianceInternalDestinations.textEntry(field: field, value: value.wrappedValue))
+      } label: {
+        NonComplianceFormCell(
+          viewModel: NonComplianceFormCellViewModel(
+            field: field,
+            value: value,
+            validation: validation))
+      }
     }
 
     private func actorView(actorImage: Data?, actorName: String?) -> some View {
@@ -169,7 +178,7 @@ extension NonComplianceFormView {
         AsyncButton {
           await eventAction(.sendReport)
         } label: {
-          Text(L10n.tkNonComplianceReportFormSendButton)
+          Text(L10n.nonComplianceReportFormSendButton)
             .frame(maxWidth: .infinity)
         }
         .disabled(!isEnabled)
@@ -185,6 +194,7 @@ extension NonComplianceFormView {
   NonComplianceFormView.Content(
     state: .Mock.resultValid,
     description: .constant("description"),
+    reference: .constant("https://example.ch"),
     email: .constant("email@example.com"))
 }
 #endif

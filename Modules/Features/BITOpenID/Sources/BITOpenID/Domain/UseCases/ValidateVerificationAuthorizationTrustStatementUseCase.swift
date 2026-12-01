@@ -1,20 +1,40 @@
-import BITAnalytics
 import BITClaimsPathPointer
-import Factory
+import BITCore
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - ValidateVerificationAuthorizationTrustStatementUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol ValidateVerificationAuthorizationTrustStatementUseCaseProtocol: Sendable {
-  func callAsFunction(requestObject: RequestObject, requestedClaims: [ClaimsPathPointer]) async throws
+  func callAsFunction(authorizationRequest: AuthorizationRequest, requestedClaims: [ClaimsPathPointer]) async throws
 }
 
 // MARK: - ValidateVerificationAuthorizationTrustStatementUseCaseError
 
-public enum ValidateVerificationAuthorizationTrustStatementUseCaseError: Error, Equatable {
+public enum ValidateVerificationAuthorizationTrustStatementUseCaseError: AppError {
   case unauthorizedVerification(presentationResponse: PresentationResponse? = nil)
+
+  // MARK: Public
+
+  public var code: String {
+    switch self {
+    case .unauthorizedVerification: "VV400"
+    }
+  }
+
+  public var failureReason: String? {
+    switch self {
+    case .unauthorizedVerification: "Presentation authorization request asks for protected claims without ProtectedVerificationAuthorizationTrustStatement (pvaTS)"
+    }
+  }
+
+  public static func == (lhs: ValidateVerificationAuthorizationTrustStatementUseCaseError, rhs: ValidateVerificationAuthorizationTrustStatementUseCaseError) -> Bool {
+    switch (lhs, rhs) {
+    case (.unauthorizedVerification, .unauthorizedVerification): true
+    }
+  }
 }
 
 // MARK: - ValidateVerificationAuthorizationTrustStatementUseCase
@@ -23,26 +43,21 @@ struct ValidateVerificationAuthorizationTrustStatementUseCase: ValidateVerificat
 
   // MARK: Internal
 
-  func callAsFunction(requestObject: RequestObject, requestedClaims: [ClaimsPathPointer]) async throws {
-    #warning("Remove once TP 2.0 is enforced")
-    guard requestObject.identityTrustStatement != nil else { return }
-
+  func callAsFunction(authorizationRequest: AuthorizationRequest, requestedClaims: [ClaimsPathPointer]) async throws {
     do {
       let protectedClaims = getProtectedClaims(requestedClaims)
       guard !protectedClaims.isEmpty else { return }
 
       guard
-        let trustStatement = requestObject.protectedVerificationAuthorizationTrustStatement,
+        let trustStatement = authorizationRequest.protectedVerificationAuthorizationTrustStatement,
         protectedClaims.allSatisfy(trustStatement.payload.authorizedFields.contains)
       else {
         throw GovernanceError.unauthorizedVerification
       }
 
-      try await trustStatementValidator.validate(trustStatement, for: requestObject.clientIdentifier.clientId)
+      try await trustStatementValidator.validate(trustStatement, for: authorizationRequest.clientIdentifier.clientId)
     } catch {
-      let error = GovernanceError.unauthorizedVerification
-      analytics.log(error)
-      let presentationResponse = try await declineRequest(requestObject)
+      let presentationResponse = try await declineRequest(authorizationRequest)
       throw ValidateVerificationAuthorizationTrustStatementUseCaseError.unauthorizedVerification(presentationResponse: presentationResponse)
     }
   }
@@ -51,8 +66,7 @@ struct ValidateVerificationAuthorizationTrustStatementUseCase: ValidateVerificat
 
   @Injected(\.trustStatementValidator) private var trustStatementValidator
   @Injected(\.protectedVerificationClaims) private var protectedVerificationClaims
-  @Injected(\.presentationRequestService) private var presentationRequestService
-  @Injected(\.analytics) private var analytics: AnalyticsProtocol
+  @Injected(\.authorizationRequestService) private var authorizationRequestService
 
   private func getProtectedClaims(_ requestedClaims: [ClaimsPathPointer]) -> [String] {
     requestedClaims.flatMap { path in
@@ -65,11 +79,11 @@ struct ValidateVerificationAuthorizationTrustStatementUseCase: ValidateVerificat
     }.uniqued()
   }
 
-  private func declineRequest(_ requestObject: RequestObject) async throws -> PresentationResponse? {
-    guard let url = requestObject.responseUri else { return nil }
+  private func declineRequest(_ authorizationRequest: AuthorizationRequest) async throws -> PresentationResponse? {
+    guard let url = authorizationRequest.responseUri else { return nil }
 
     do {
-      return try await presentationRequestService.decline(url: url, state: requestObject.state, with: .accessDenied)
+      return try await authorizationRequestService.decline(url: url, state: authorizationRequest.state, with: .accessDenied)
     } catch let error as PresentationResponseValidationError {
       throw error
     } catch {

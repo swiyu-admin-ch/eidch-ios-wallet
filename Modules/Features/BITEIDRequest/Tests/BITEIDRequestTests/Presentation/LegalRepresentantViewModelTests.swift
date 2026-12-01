@@ -1,45 +1,32 @@
-// swiftlint:disable implicitly_unwrapped_optional force_unwrapping
-import Factory
-import XCTest
+import FactoryKit
+import FactoryTesting
+import Testing
 @testable import BITEIDRequest
 
-@MainActor
-class LegalRepresentantViewModelTests: XCTestCase {
+@Suite(.container) @MainActor
+struct LegalRepresentantViewModelTests {
 
-  // MARK: Internal
+  // MARK: Lifecycle
 
-  override func setUp() async throws {
-    try await super.setUp()
+  init() {
     let context = EIDRequestContext()
+    Container.shared.eidRequestContext.register { context }
     self.context = context
-    Container.shared.eidRequestContext.register { @MainActor in context }
-
     viewModel = LegalRepresentantViewModel()
   }
 
-  override func tearDown() async throws {
-    Container.shared.reset()
-    try await super.tearDown()
-  }
+  // MARK: Internal
 
-  func testYesAction() {
-    viewModel.action(true)
+  @Test(arguments: [true, false])
+  func actionStoresAnswerAndContinuesToScan(hasLegalRepresentant: Bool) {
+    viewModel.action(hasLegalRepresentant)
 
-    XCTAssertEqual(viewModel.destination, .documentSelection)
-    XCTAssertEqual(context.hasLegalRepresentant, true)
-  }
-
-  func testNoAction() {
-    viewModel.action(false)
-
-    XCTAssertEqual(viewModel.destination, .documentSelection)
-    XCTAssertEqual(context.hasLegalRepresentant, false)
+    #expect(viewModel.destination == .scanDocumentInformation(isBackEnabled: true))
+    #expect(context.hasLegalRepresentant == hasLegalRepresentant)
   }
 
   // MARK: Private
 
-  private var viewModel: LegalRepresentantViewModel!
-  private var context: EIDRequestContext!
+  private let context: EIDRequestContext
+  private let viewModel: LegalRepresentantViewModel
 }
-
-// swiftlint:enable implicitly_unwrapped_optional force_unwrapping

@@ -1,11 +1,10 @@
-import BITL10n
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - ValidatePinCodeRuleUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol ValidatePinCodeRuleUseCaseProtocol {
   func callAsFunction(_ pinCode: String) throws
 }
@@ -14,21 +13,14 @@ public protocol ValidatePinCodeRuleUseCaseProtocol {
 
 struct ValidatePinCodeRuleUseCase: ValidatePinCodeRuleUseCaseProtocol {
 
-  @Injected(\.pinCodeMinimumSize) private var pinCodeMinimumSize: Int
-
   func callAsFunction(_ pinCode: String) throws {
     let pinCode = pinCode.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !pinCode.isEmpty else { throw PinCodeError.empty }
     guard pinCode.count >= pinCodeMinimumSize else { throw PinCodeError.tooShort }
+    guard pinCode.count <= pinCodeMaximumSize else { throw PinCodeError.tooLong }
   }
 
-}
+  @Injected(\.pinCodeMinimumSize) private var pinCodeMinimumSize: Int
+  @Injected(\.pinCodeMaximumSize) private var pinCodeMaximumSize: Int
 
-// MARK: - PinCodeError
-
-public enum PinCodeError: Sendable {
-  case tooShort
-  case empty
-  case mismatch
-  case wrongPinCode
 }

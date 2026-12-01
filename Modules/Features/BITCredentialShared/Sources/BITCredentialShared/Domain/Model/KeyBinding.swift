@@ -1,5 +1,6 @@
 import BITCrypto
 import BITEntities
+import BITVault
 import Foundation
 
 public struct KeyBinding: Codable, Equatable, Swift.Hashable, Sendable {
@@ -54,4 +55,8 @@ public struct KeyBinding: Codable, Equatable, Swift.Hashable, Sendable {
   public let bindingType: KeyType
   public let publicKey: Data?
   public let privateKey: Data?
+
+  public var vaultOptions: VaultOptions {
+    bindingType == .hardware ? .secureEnclave : .none
+  }
 }

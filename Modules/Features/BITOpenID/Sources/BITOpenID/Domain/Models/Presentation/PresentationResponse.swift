@@ -43,7 +43,9 @@ public struct PresentationResponse: Decodable, Equatable, Hashable, Sendable {
 
   private static let disallowedSchemes = [
     "swiyu",
+    "swiyu-sandbox",
     "swiyu-verify",
+    "swiyu-verify-sandbox",
     "openid-credential-offer",
     "openid4vp",
     "mdoc",
@@ -56,6 +58,12 @@ public struct PresentationResponse: Decodable, Equatable, Hashable, Sendable {
 
 // MARK: - PresentationResponseValidationError
 
-public enum PresentationResponseValidationError: Error, Equatable {
-  case invalidRedirectUri
+public enum PresentationResponseValidationError: String, AppError {
+  case invalidRedirectUri = "PP300"
+
+  public var failureReason: String? {
+    switch self {
+    case .invalidRedirectUri: "Presentation authorization response has an invalid redirect uri"
+    }
+  }
 }

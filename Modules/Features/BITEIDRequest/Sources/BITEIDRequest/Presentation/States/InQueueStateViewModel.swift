@@ -1,5 +1,6 @@
 import BITEIDRequestShared
 import BITL10n
+import BITTheming
 import Foundation
 
 @MainActor
@@ -41,7 +42,7 @@ public class InQueueStateViewModel: RequestCaseStateBaseViewModel {
     return L10n.tkEidRequestNotificationLegalRepresentantPendingConsentInQueueSecondary
   }
 
-  var notificationType: RequestCaseNotificationView.NotificationType {
+  var notificationType: NotificationView.NotificationType {
     if isLegalRepresentantConsentVerified {
       return .default
     }

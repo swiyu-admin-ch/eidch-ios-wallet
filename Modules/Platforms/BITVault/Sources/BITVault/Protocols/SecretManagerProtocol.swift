@@ -3,7 +3,7 @@ import Spyable
 
 // MARK: - SecretManagerProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol SecretManagerProtocol: Sendable {
   func string(forKey key: String, query: Query?) -> String?
   func integer(forKey key: String, query: Query?) -> Int?

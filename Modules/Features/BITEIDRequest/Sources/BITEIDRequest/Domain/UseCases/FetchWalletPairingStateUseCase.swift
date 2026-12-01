@@ -1,10 +1,10 @@
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - FetchWalletPairingStateUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol FetchWalletPairingStateUseCaseProtocol: Sendable {
   func execute(for caseId: String, pairingId: String) async throws -> WalletPairingState
 }

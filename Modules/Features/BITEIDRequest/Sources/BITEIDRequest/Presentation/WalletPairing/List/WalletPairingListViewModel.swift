@@ -1,8 +1,9 @@
+import BITCore
 import BITEIDRequestShared
 import BITL10n
 import BITNavigation
 import BITTheming
-import Factory
+import FactoryKit
 import Foundation
 import NavigatorUI
 import Spyable
@@ -12,11 +13,12 @@ import SwiftUI
 
 @MainActor
 @Observable
-final class WalletPairingListViewModel {
+final class WalletPairingListViewModel: ViewModel {
 
   // MARK: Lifecycle
 
   init(caseId: String) {
+    super.init()
     context.caseId = caseId
     walletPairingPollingManager.delegate = self
   }
@@ -39,7 +41,6 @@ final class WalletPairingListViewModel {
   var targetWallets: EIDRequestStatus.TargetWallet?
 
   var destination: EIDRequestDestinations?
-  var isNavigationCloseTriggered = false
 
   var isPrimaryButtonDisabled: Bool {
     targetWallets?.pairedWallets.isEmpty ?? true
@@ -102,9 +103,12 @@ final class WalletPairingListViewModel {
   }
 
   func close() {
-    walletPairingPollingManager.stopPolling()
-    isNavigationCloseTriggered = true
+    stopPolling()
     coordinator.cleanup()
+  }
+
+  func stopPolling() {
+    walletPairingPollingManager.stopPolling()
   }
 
   func didPairWallet() {
@@ -128,11 +132,9 @@ final class WalletPairingListViewModel {
       let status = try await fetchEIDRequestStatusUseCase.execute(for: caseId)
       handleStatus(status)
     } catch {
-      destination = .error(ErrorDataset(error, [
-        .primary(L10n.tkGlobalClose, { _ in
-          self.close()
-        }),
-      ]))
+      destination = .error(.close(action: { [weak self] _ in
+        self?.close()
+      }, error: log(error)))
     }
   }
 

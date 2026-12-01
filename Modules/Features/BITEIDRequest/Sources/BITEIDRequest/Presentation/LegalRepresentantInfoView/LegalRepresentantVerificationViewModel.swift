@@ -1,12 +1,13 @@
+import BITCore
 import BITNavigation
 import BITPresentation
 import BITTheming
-import Factory
+import FactoryKit
 import Foundation
 
 @MainActor
 @Observable
-class LegalRepresentantVerificationViewModel: NavigationBackable {
+final class LegalRepresentantVerificationViewModel: ViewModel, NavigationBackable {
 
   // MARK: Lifecycle
 
@@ -22,14 +23,12 @@ class LegalRepresentantVerificationViewModel: NavigationBackable {
 
   func startVerification() async {
     do {
-      let context = try await getLegalRepresentantPresentationRequestContextUseCase.execute(for: caseId)
+      let context = try await getLegalRepresentantAuthorizationRequestContextUseCase.execute(for: caseId)
       destination = .external(.presentation(context))
-    } catch SIDRepository.Error.legalRepresentantNotRequired {
+    } catch SIDRepositoryError.legalRepresentantNotRequired {
       await openConsentState()
     } catch {
-      destination = .error(.retry(error) { [weak self] _ in
-        self?.errorCallback(error)
-      })
+      handleError(error)
     }
   }
 
@@ -38,7 +37,7 @@ class LegalRepresentantVerificationViewModel: NavigationBackable {
     coordinator.cleanup()
   }
 
-  func finish(with state: PresentationRequestResultState) async {
+  func finish(with state: PresentationResult) async {
     switch state {
     case .dataTransmitted: await openConsentState()
     default: close()
@@ -49,7 +48,7 @@ class LegalRepresentantVerificationViewModel: NavigationBackable {
 
   private let caseId: String
 
-  @ObservationIgnored @Injected(\.getLegalRepresentantPresentationRequestContextUseCase) private var getLegalRepresentantPresentationRequestContextUseCase
+  @ObservationIgnored @Injected(\.getLegalRepresentantAuthorizationRequestContextUseCase) private var getLegalRepresentantAuthorizationRequestContextUseCase
   @ObservationIgnored @Injected(\.updateEIDRequestCaseStatusUseCase) private var updateEIDRequestCaseStatusUseCase
   @ObservationIgnored @Injected(\.eidRequestFlowCoordinator) private var coordinator
 
@@ -64,15 +63,19 @@ class LegalRepresentantVerificationViewModel: NavigationBackable {
 
       destination = .legalRepresentantConsentState(state: state)
     } catch {
-      destination = .error(.retry(error) { [weak self] _ in
-        self?.errorCallback(error)
-      })
+      handleError(error)
     }
+  }
+
+  private func handleError(_ error: Error) {
+    destination = .error(.retry(log(error), { [weak self] _ in
+      self?.errorCallback(error)
+    }))
   }
 
   private func errorCallback(_ error: Error) {
     switch error {
-    case SIDRepository.Error.unknownError:
+    case SIDRepositoryError.unknownError:
       back()
     default:
       close()

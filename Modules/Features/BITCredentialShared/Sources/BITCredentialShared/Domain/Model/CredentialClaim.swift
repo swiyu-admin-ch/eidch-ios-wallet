@@ -3,7 +3,7 @@ import BITClaimsPathPointer
 import BITCore
 import BITEntities
 import BITOpenID
-import Factory
+import FactoryKit
 import Foundation
 
 // MARK: - CredentialClaim
@@ -111,9 +111,7 @@ public struct CredentialClaim: Codable, ClusterItem, Sendable {
 
   // MARK: Private
 
-  private var currentLocale: Locale {
-    Locale(identifier: Container.shared.preferredUserLocales().first ?? UserLocale.defaultLocaleIdentifier)
-  }
+  @Injected(\.currentLocale) private var currentLocale: Locale
 
   private func dateTimeFormatted() -> String? {
     guard

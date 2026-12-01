@@ -2,7 +2,7 @@ import BITAppAuth
 import BITCore
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import Foundation
 import SwiftUI
 
@@ -10,7 +10,7 @@ import SwiftUI
 
 @MainActor
 @Observable
-final class SecuritySettingsViewModel {
+final class SecuritySettingsViewModel: ViewModel {
 
   // MARK: Internal
 
@@ -41,11 +41,8 @@ final class SecuritySettingsViewModel {
          .enabled: .toggle(isOn: .constant(isBiometricEnabled)) {
         self.destination = .biometrics(self)
       }
-    case .notEnrolled:
-      .navigation {
-        self.toast = Toast(L10n.tkSettingsSecurityPrivacySecurityBiometricNotEnrolledToast(self.biometricType.text))
-      }
-    case .declined:
+    case .declined,
+         .notEnrolled:
       .navigation(action: openSettings)
     }
   }
@@ -98,7 +95,7 @@ final class SecuritySettingsViewModel {
 extension SecuritySettingsViewModel: ChangePinCodeDelegate {
 
   func didChangePinCode() {
-    toast = Toast(L10n.tkChangepasswordSuccessfulNotification)
+    toast = Toast(L10n.settingsGeneralSecurityPrivacyChangePasswordSuccessfulBody)
   }
 }
 
@@ -108,7 +105,7 @@ extension SecuritySettingsViewModel: BiometricChangeDelegate {
 
   func didBiometricStatusChange(to isEnabled: Bool) {
     let biometricType = getBiometricTypeUseCase()
-    let message = isEnabled ? L10n.tkSettingsSecurityPrivacyStatusEnabled(biometricType.text) : L10n.tkSettingsSecurityPrivacyStatusDisabled(biometricType.text)
+    let message = isEnabled ? L10n.settingsGeneralSecurityPrivacyBiometricsEnableSuccessfulBody(biometricType.text) : L10n.settingsGeneralSecurityPrivacyBiometricsDisableSuccessfulBody(biometricType.text)
     toast = Toast(message)
   }
 }

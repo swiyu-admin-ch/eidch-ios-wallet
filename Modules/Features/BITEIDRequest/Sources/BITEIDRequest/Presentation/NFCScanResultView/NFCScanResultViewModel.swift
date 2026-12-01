@@ -1,12 +1,12 @@
 import BITAVWrapper
 import BITL10n
 import BITNavigation
-import Factory
+import FactoryKit
 import Foundation
 
 @MainActor
 @Observable
-class NFCScanResultViewModel {
+final class NFCScanResultViewModel {
 
   // MARK: Lifecycle
 

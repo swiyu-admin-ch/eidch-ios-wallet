@@ -1,6 +1,6 @@
 import BITEIDRequestShared
 import BITNetworking
-import Factory
+import FactoryKit
 import Foundation
 import Moya
 

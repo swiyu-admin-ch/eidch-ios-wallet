@@ -1,16 +1,17 @@
+import BITCore
 import BITCrypto
 import BITDataStore
 import BITEntities
 import BITJWT
 import BITLocalAuthentication
 import BITVault
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - ClientAttestationRepositoryProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol ClientAttestationRepositoryProtocol: Sendable {
   func get(using context: LAContextProtocol) async throws -> ClientAttestation
   func create(_ clientAttestation: ClientAttestation) async throws -> ClientAttestation
@@ -118,8 +119,16 @@ struct ClientAttestationRepository: ClientAttestationRepositoryProtocol {
 
 // MARK: - ClientAttestationRepositoryError
 
-enum ClientAttestationRepositoryError: Error {
-  case notFound
-  case invalidBindingKey
-  case invalidClientAttestation
+enum ClientAttestationRepositoryError: String, AppError {
+  case notFound = "CA000"
+  case invalidBindingKey = "CA400"
+  case invalidClientAttestation = "CA401"
+
+  var failureReason: String? {
+    switch self {
+    case .notFound: "No client attestation found locally"
+    case .invalidBindingKey: "Binding key for client attestation challenge is invalid"
+    case .invalidClientAttestation: "Client attestation did not pass validation"
+    }
+  }
 }

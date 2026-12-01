@@ -1,20 +1,27 @@
 import BITAnyCredentialFormat
+import BITCore
 import BITJWT
 import BITOca
 import BITSdJWT
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - VcMetadataForVcSdJwtError
 
-public enum VcMetadataForVcSdJwtError: Error {
-  case superfluousVctIntegrity
+public enum VcMetadataForVcSdJwtError: String, AppError {
+  case superfluousVctIntegrity = "VM300"
+
+  public var failureReason: String? {
+    switch self {
+    case .superfluousVctIntegrity: "Credential has vct#integrity but vct is not an URL"
+    }
+  }
 }
 
 // MARK: - FetchVcMetadataForCredentialUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol FetchVcMetadataForCredentialUseCaseProtocol: Sendable {
   func execute(anyCredential: AnyCredential) async throws -> (VcSchema?, RawOcaBundle?)
   func execute(metadata: any CredentialIssuerMetadata.AnyCredentialConfigurationSupported) async throws -> (VcSchema?, RawOcaBundle?)

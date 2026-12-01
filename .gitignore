@@ -123,5 +123,7 @@ Modules/**/.build/*
 Modules/**/Package.resolved
 # Ignore generated SwiftPM/Xcode metadata inside modules
 Modules/**/.swiftpm/
+# Upstream binaries re-linked by `mise run upstream-frameworks`
+Modules/Platforms/*/Upstream/
 buildServer.json
 .codex/environments/environment.toml

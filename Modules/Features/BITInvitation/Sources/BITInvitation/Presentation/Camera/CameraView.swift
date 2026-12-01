@@ -2,7 +2,7 @@ import BITL10n
 import BITNavigation
 import BITQRCode
 import BITTheming
-import Factory
+import FactoryKit
 import PopupView
 import SwiftUI
 
@@ -20,13 +20,6 @@ struct CameraView: View {
             await viewModel.onCameraPermissionChange(state)
           }
         }
-        .bluetoothPermission(trigger: viewModel.isBluetoothPermissionRequired) { state in
-          Task {
-            if state == .authorized {
-              await viewModel.onAppear()
-            }
-          }
-        }
         .popup(isPresented: $viewModel.isTorchEnabled) {
           torchTipView
         } customize: {
@@ -39,20 +32,18 @@ struct CameraView: View {
         }
         .popup(item: $viewModel.notificationState, itemView: notificationView, customize: customizeNotification)
         .onChange(of: viewModel.notificationState, focusOnNotificationIfNeeded)
-        .popup(isPresented: $viewModel.isLoading) {
+        .popup(isPresented: .constant(viewModel.isLoading)) {
           progressView
         } customize: {
           $0.type(.floater())
+            .closeOnTap(false)
             .appearFrom(.centerScale)
             .position(.bottom)
         }
-        .onChange(of: viewModel.onDismiss) { _, newValue in
-          if newValue {
-            viewModel.resetProximityEngagementIfNeeded()
-            navigator.returnToHomeSafely(with: .acceptCredential)
-          }
-        }
         .navigate(to: $viewModel.destination)
+        .navigationCheckpoint(InvitationCheckpoints.scanner)
+        .task { await viewModel.onAppear() }
+        .onDisappear { viewModel.stopScanning() }
         .navigationBarBackButtonHidden()
         .navigationTitle(L10n.tkQrscannerScanningTitle)
         .navigationBarTitleDisplayMode(.inline)
@@ -68,7 +59,6 @@ struct CameraView: View {
     case tip, flashlight
   }
 
-  @Environment(\.navigator) private var navigator
   @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
   @Environment(\.invitationTabBarInset) private var bottomInset
 
@@ -174,9 +164,9 @@ extension CameraView {
     let invitationError = error as? InvitationError ?? .invalidQRCode()
     return tipView(
       primary: invitationError.primaryText,
-      secondary: invitationError.secondaryText,
+      secondary: [invitationError.secondaryText, viewModel.errorCode].compactMap { $0 }.joined(separator: " "),
       icon: invitationError.icon,
-      close: viewModel.closeErrorView)
+      close: viewModel.startScanning)
       .frame(maxWidth: orientation.isPortrait ? .infinity : tipViewMaxWidth)
       .padding(.horizontal, orientation.isPortrait ? .x3 : .x1)
   }

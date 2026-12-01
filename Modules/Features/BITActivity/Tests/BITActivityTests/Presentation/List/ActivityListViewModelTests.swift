@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Foundation
 import Testing
 @testable import BITActivity
@@ -14,7 +14,7 @@ struct ActivityListViewModelTests {
     getCredentialActivitiesUseCaseSpy.callAsFunctionForLimitReturnValue = activityMocks
     self.getCredentialActivitiesUseCaseSpy = getCredentialActivitiesUseCaseSpy
 
-    Container.shared.getCredentialActivitiesUseCase.register { @MainActor in getCredentialActivitiesUseCaseSpy }
+    Container.shared.getCredentialActivitiesUseCase.register { getCredentialActivitiesUseCaseSpy }
 
     viewModel = ActivityListViewModel(credentialIdMock)
   }
@@ -51,11 +51,11 @@ struct ActivityListViewModelTests {
 
     await viewModel.fetchActivities()
 
-    if case .error(let error) = viewModel.state {
-      #expect(error as? TestingError == .error)
-    } else {
+    guard case .error(let event) = viewModel.state else {
       Issue.record("Expected error state")
+      return
     }
+    #expect(event.error() as? TestingError == .error)
   }
 
   @Test

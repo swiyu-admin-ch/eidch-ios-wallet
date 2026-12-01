@@ -1,151 +1,178 @@
-import Factory
+// swiftlint:disable implicitly_unwrapped_optional
+import FactoryKit
+import FactoryTesting
 import Foundation
 import Spyable
-import XCTest
+import Testing
 @testable import BITAppAuth
 @testable import BITOnboarding
 
-// MARK: - PinCodeViewModelTests
-
 @MainActor
-final class PinCodeConfirmationViewModelTests: XCTestCase {
+@Suite(.container)
+struct PinCodeConfirmationViewModelTests {
+
+  // MARK: Lifecycle
+
+  init() {
+    registerMocks()
+    viewModel = PinCodeConfirmationViewModel()
+    viewModel.pinCode = pinCode
+  }
 
   // MARK: Internal
 
-  override func setUp() async throws {
-    try await super.setUp()
+  @Test
+  mutating func initialState() {
+    viewModel = PinCodeConfirmationViewModel()
 
-    spyDelegate = PinCodeDelegateSpy()
-    router = MockOnboardingInternalRoutes()
-    router.context.pincode = pincode
-    router.context.pinCodeDelegate = spyDelegate
-    let getBiometricStateUseCase = GetBiometricStateUseCaseProtocolSpy()
-    getBiometricStateUseCase.callAsFunctionReturnValue = .disabled
-    self.getBiometricStateUseCase = getBiometricStateUseCase
-    Container.shared.getBiometricStateUseCase.register { @MainActor in getBiometricStateUseCase }
-    viewModel = PinCodeConfirmationViewModel(router: router)
+    #expect(viewModel.pinCode.isEmpty)
+    #expect(viewModel.errorMessage == nil)
+    #expect(viewModel.attempts == 0)
   }
 
-  override func tearDown() async throws {
-    Container.shared.reset()
-    try await super.tearDown()
+  @Test
+  mutating func submit_validPinCode_withDisabledBiometrics_navigatesToBiometrics() {
+    viewModel.pinCode = pinCode
+
+    viewModel.submit()
+
+    #expect(viewModel.pinCode.isEmpty)
+    #expect(viewModel.errorMessage == nil)
+    #expect(viewModel.attempts == 0)
+
+    #expect(viewModel.destination == .biometrics)
+
+    #expect(validatePinCodeRuleUseCase.callAsFunctionCallsCount == 1)
+    #expect(getBiometricStateUseCase.callAsFunctionCallsCount == 1)
   }
 
-  func testEnterValidPinCodeWithDisabledBiometrics() {
-    viewModel.pinCode = pincode
-
-    viewModel.validate()
-
-    XCTAssertTrue(viewModel.pinCode.isEmpty)
-    XCTAssertEqual(viewModel.attempts, 0)
-    XCTAssertTrue(router.biometricsCalled)
-    XCTAssertFalse(router.setupCalled)
-    XCTAssertEqual(router.context.pincode, pincode)
-  }
-
-  func testEnterValidPinCodeWithEnabledBiometrics() {
+  @Test
+  func submit_validPinCode_withEnabledBiometrics_navigatesToBiometrics() {
     getBiometricStateUseCase.callAsFunctionReturnValue = .enabled
-    viewModel.pinCode = pincode
 
-    viewModel.validate()
+    viewModel.submit()
 
-    XCTAssertTrue(router.biometricsCalled)
-    XCTAssertFalse(router.setupCalled)
+    #expect(viewModel.destination == .biometrics)
   }
 
-  func testEnterValidPinCodeWithDeclinedBiometrics() {
+  @Test
+  func submit_validPinCode_withDeclinedBiometrics_navigatesToSetup() {
     getBiometricStateUseCase.callAsFunctionReturnValue = .declined
-    viewModel.pinCode = pincode
 
-    viewModel.validate()
+    viewModel.submit()
 
-    XCTAssertFalse(router.biometricsCalled)
-    XCTAssertTrue(router.setupCalled)
+    #expect(viewModel.destination == .setup)
   }
 
-  func testEnterValidPinCodeWithNotEnrolledBiometrics() {
+  @Test
+  func submit_validPinCode_withNotEnrolledBiometrics_navigatesToSetup() {
     getBiometricStateUseCase.callAsFunctionReturnValue = .notEnrolled
-    viewModel.pinCode = pincode
 
-    viewModel.validate()
+    viewModel.submit()
 
-    XCTAssertFalse(router.biometricsCalled)
-    XCTAssertTrue(router.setupCalled)
+    #expect(viewModel.destination == .setup)
   }
 
-  func testEnterOnceShortPinCode() {
-    viewModel.pinCode = "111111"
-
-    viewModel.validate()
-
-    XCTAssertEqual(viewModel.attempts, 1)
-    XCTAssertNotNil(viewModel.inputFieldMessage)
-    XCTAssertFalse(router.biometricsCalled)
-
-    viewModel.pinCode = "123456789"
-
-    viewModel.validate()
-
-    XCTAssertTrue(viewModel.pinCode.isEmpty)
-    XCTAssertEqual(viewModel.attempts, 0)
-    XCTAssertTrue(router.biometricsCalled)
-    XCTAssertEqual(router.context.pincode, pincode)
-  }
-
-  func testAttemptsInfoPresented() {
-    let maxAttempts = 2
-    Container.shared.attemptsLimit.register { @MainActor in maxAttempts }
-    viewModel = PinCodeConfirmationViewModel(router: router)
+  @Test
+  mutating func submit_pinCodeMismatch_showsError() {
+    validatePinCodeRuleUseCase.callAsFunctionThrowableError = nil
 
     viewModel.pinCode = "111111"
+    viewModel.submit()
 
-    viewModel.validate()
+    #expect(viewModel.pinCode == "111111")
+    #expect(viewModel.attempts == 1)
+    #expect(viewModel.errorMessage != nil)
 
-    XCTAssertEqual(viewModel.attempts, 1)
-    XCTAssertNotNil(viewModel.inputFieldMessage)
-
-    viewModel.validate()
-
-    XCTAssertEqual(viewModel.attempts, 2)
-    XCTAssertNotNil(viewModel.inputFieldMessage)
-
-    XCTAssertFalse(router.biometricsCalled)
-    XCTAssertTrue(router.popCalled)
-    XCTAssertTrue(spyDelegate.didTryTooManyAttemptsCalled)
+    #expect(viewModel.destination == nil)
+    #expect(!viewModel.isAttemptsLimitReached)
   }
 
-  func testMaxAttemptReached() {
-    let maxAttempts = 2
-    Container.shared.attemptsLimit.register { @MainActor in maxAttempts }
-    viewModel = PinCodeConfirmationViewModel(router: router)
+  @Test
+  mutating func submit_invalidPinCode_thenValidPinCode_recovers() {
+    validatePinCodeRuleUseCase.callAsFunctionThrowableError = PinCodeError.tooShort
 
-    let pinCode = "111111"
-    for i in 0..<maxAttempts {
-      viewModel.pinCode = "111111"
-      viewModel.validate()
+    viewModel.pinCode = "111"
 
-      XCTAssertEqual(viewModel.pinCode, pinCode)
-      XCTAssertEqual(viewModel.attempts, i + 1)
-      XCTAssertFalse(router.biometricsCalled)
-    }
+    viewModel.submit()
 
-    XCTAssertNotNil(viewModel.inputFieldMessage)
+    #expect(viewModel.attempts == 1)
+    #expect(viewModel.errorMessage != nil)
 
-    XCTAssertTrue(router.popCalled)
-    XCTAssertTrue(spyDelegate.didTryTooManyAttemptsCalled)
+    validatePinCodeRuleUseCase.callAsFunctionThrowableError = nil
+    viewModel.pinCode = pinCode
+
+    viewModel.submit()
+
+    #expect(viewModel.pinCode.isEmpty)
+    #expect(viewModel.attempts == 0)
+    #expect(viewModel.errorMessage == nil)
+
+    #expect(viewModel.destination == .biometrics)
+  }
+
+  @Test
+  mutating func submit_tooManyAttempts_returnsToPinCodeInformationAndCallsDelegate() {
+    Container.shared.attemptsLimit.register { 2 }
+
+    viewModel = PinCodeConfirmationViewModel()
+
+    validatePinCodeRuleUseCase.callAsFunctionThrowableError = PinCodeError.empty
+
+    viewModel.submit()
+    viewModel.submit()
+
+    #expect(viewModel.attempts == 2)
+
+    #expect(viewModel.isAttemptsLimitReached)
+    #expect(spyDelegate.didTryTooManyAttemptsCalled)
+  }
+
+  @Test(arguments: ["", "12345", " 12345", " 12345 ", "123 4"])
+  func isSubmitEnabled_invalidPin_returnsFalse(pinCode: String) {
+    viewModel.pinCode = pinCode
+
+    #expect(!viewModel.isSubmitEnabled)
+  }
+
+  @Test(arguments: ["123456", " 123456", " 123456 ", "123 45"])
+  func isSubmitEnabled_validPin_returnsTrue(pinCode: String) {
+    viewModel.pinCode = pinCode
+
+    #expect(viewModel.isSubmitEnabled)
   }
 
   // MARK: Private
 
-  // swiftlint:disable implicitly_unwrapped_optional
+  private let pinCode = "123456"
+
   private var viewModel: PinCodeConfirmationViewModel!
-  private var router: MockOnboardingInternalRoutes!
-  // swiftlint:disable:next weak_delegate
+  private var context: OnboardingContext!
   private var spyDelegate: PinCodeDelegateSpy!
-  private var context: PinCodeContext!
+  private var validatePinCodeRuleUseCase: ValidatePinCodeRuleUseCaseProtocolSpy!
   private var getBiometricStateUseCase: GetBiometricStateUseCaseProtocolSpy!
 
-  private let pincode = "123456789"
-  // swiftlint:enable implicitly_unwrapped_optional
+  private mutating func registerMocks() {
+    let context = OnboardingContext()
+    context.pincode = pinCode
 
+    let spyDelegate = PinCodeDelegateSpy()
+    context.pinCodeDelegate = spyDelegate
+
+    Container.shared.onboardingContext.register { context }
+
+    let validatePinCodeRuleUseCase = ValidatePinCodeRuleUseCaseProtocolSpy()
+
+    let getBiometricStateUseCase = GetBiometricStateUseCaseProtocolSpy()
+    getBiometricStateUseCase.callAsFunctionReturnValue = .disabled
+
+    Container.shared.validatePinCodeRuleUseCase.register { validatePinCodeRuleUseCase }
+    Container.shared.pinCodeMinimumSize.register { 6 }
+    Container.shared.getBiometricStateUseCase.register { getBiometricStateUseCase }
+
+    self.context = context
+    self.spyDelegate = spyDelegate
+    self.validatePinCodeRuleUseCase = validatePinCodeRuleUseCase
+    self.getBiometricStateUseCase = getBiometricStateUseCase
+  }
 }

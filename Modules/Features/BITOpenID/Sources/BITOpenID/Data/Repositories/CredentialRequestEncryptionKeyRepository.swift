@@ -1,11 +1,11 @@
 import BITVault
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - CredentialResponseEncryptionKeyRepositoryProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol CredentialResponseEncryptionKeyRepositoryProtocol: Sendable {
   func create(
     using responseEncryption: CredentialIssuerMetadata.CredentialResponseEncryption) throws

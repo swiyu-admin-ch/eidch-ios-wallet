@@ -15,7 +15,7 @@ struct SymmetricKeyUtils {
     and key2: SecKey,
     using secKeyAlgorithm: SecKeyAlgorithm,
     length: Int) throws
-    -> SymmetricKeyProtocol
+    -> SymmetricKey
   {
     var derivationError: Unmanaged<CFError>?
     let parameters: [String: Any] = [
@@ -29,7 +29,8 @@ struct SymmetricKeyUtils {
         parameters as CFDictionary,
         &derivationError) else
     {
-      throw EncrypterError.cannotCopyKeyExchangeResult(errorDerive: derivationError)
+      let errorDescription = (derivationError?.takeRetainedValue() as Error?)?.localizedDescription ?? "Unknown error"
+      throw EncrypterError.cannotCopyKeyExchangeResult(reason: errorDescription)
     }
     let derivedData = sharedSecret as Data
     return SymmetricKey(data: derivedData.prefix(length))

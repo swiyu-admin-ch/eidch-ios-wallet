@@ -3,20 +3,27 @@ import BITCredentialShared
 import BITJWT
 import BITOpenID
 import BITVault
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - FetchDeferredCredentialServiceError
 
-enum FetchDeferredCredentialServiceError: Error {
-  case missingDeferredCredentialURL
-  case missingRefreshToken
+enum FetchDeferredCredentialServiceError: String, AppError {
+  case missingDeferredCredentialURL = "FD300"
+  case missingRefreshToken = "FD400"
+
+  var failureReason: String? {
+    switch self {
+    case .missingDeferredCredentialURL: "Credential issuer metadata is missing 'deferred_credential_endpoint'"
+    case .missingRefreshToken: "Refresh token is missing for fetching deferred credential"
+    }
+  }
 }
 
 // MARK: - FetchDeferredCredentialServiceProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol FetchDeferredCredentialServiceProtocol: Sendable {
   func callAsFunction(for deferredCredential: DeferredCredential) async throws -> (JWS<CredentialIssuerMetadataJWT>, FetchAnyCredentialResult.Credentials)
 }
@@ -28,9 +35,7 @@ struct FetchDeferredCredentialService: FetchDeferredCredentialServiceProtocol {
   // MARK: Internal
 
   func callAsFunction(for deferredCredential: DeferredCredential) async throws -> (JWS<CredentialIssuerMetadataJWT>, FetchAnyCredentialResult.Credentials) {
-    let metadataJws = try await openIDRepository.fetchMetadata(from: deferredCredential.issuerUrl)
-
-    try await actorIdentityValidator.validate(metadataJws)
+    let metadataJws = try await fetchMetadataUseCase(for: deferredCredential.issuerUrl)
 
     let result = try await fetchCredential(for: deferredCredential, metadata: metadataJws.payload.credentialIssuerMetadata)
     return (metadataJws, result)
@@ -40,8 +45,8 @@ struct FetchDeferredCredentialService: FetchDeferredCredentialServiceProtocol {
 
   @Injected(\.credentialEncryptionContextGenerator) private var credentialEncryptionContextGenerator
   @Injected(\.keyManager) private var keyManager
-  @Injected(\.openIDRepository) private var openIDRepository
-  @Injected(\.actorIdentityValidator) private var actorIdentityValidator
+  @Injected(\.openID4VCIRepository) private var openID4VCIRepository
+  @Injected(\.fetchMetadataUseCase) private var fetchMetadataUseCase
 
   private func fetchCredential(for deferredCredential: DeferredCredential, metadata: CredentialIssuerMetadata) async throws -> FetchAnyCredentialResult.Credentials {
     guard let endpoint = metadata.deferredCredentialEndpoint else {
@@ -74,8 +79,8 @@ struct FetchDeferredCredentialService: FetchDeferredCredentialServiceProtocol {
       credentialEncryptionContext: credentialEncryptionContext)
 
     do {
-      return try await openIDRepository.fetchCredential(with: context, deferredCredentialRequest: request)
-    } catch OpenIdRepositoryError.expiredAccessToken {
+      return try await openID4VCIRepository.fetchCredential(with: context, deferredCredentialRequest: request)
+    } catch OpenID4VCIRepositoryError.expiredAccessToken {
       return try await refreshAccessTokenAndFetchCredential(
         deferredCredential,
         metadata: metadata,
@@ -99,11 +104,11 @@ struct FetchDeferredCredentialService: FetchDeferredCredentialServiceProtocol {
       throw FetchDeferredCredentialServiceError.missingRefreshToken
     }
 
-    let configuration = try await openIDRepository.fetchOpenIdConfiguration(from: deferredCredential.issuerUrl)
+    let configuration = try await openID4VCIRepository.fetchOpenIdConfiguration(from: deferredCredential.issuerUrl)
     let dpopNonce = try await fetchDPoPNonceIfNeeded(
       metadata: metadata,
       dpopKeyPair: dpopKeyPair)
-    let refreshedAuthorization = try await openIDRepository.refreshAccessToken(
+    let refreshedAuthorization = try await openID4VCIRepository.refreshAccessToken(
       from: configuration.tokenEndpoint,
       refreshToken: refreshToken,
       dpopKeyPair: dpopKeyPair,
@@ -121,7 +126,7 @@ struct FetchDeferredCredentialService: FetchDeferredCredentialServiceProtocol {
       resourceServerDPoPNonce: credentialDPoPNonce)
     let refreshedContext = context.changing(\.authorization, to: mergedAuthorization)
 
-    return try await openIDRepository.fetchCredential(with: refreshedContext, deferredCredentialRequest: request)
+    return try await openID4VCIRepository.fetchCredential(with: refreshedContext, deferredCredentialRequest: request)
   }
 
   private func resolveDPoPKeyPair(for deferredCredential: DeferredCredential) throws -> VaultKeyPair? {
@@ -132,7 +137,10 @@ struct FetchDeferredCredentialService: FetchDeferredCredentialServiceProtocol {
       return nil
     }
 
-    return try keyManager.getKeyPair(withIdentifier: dpopBinding.id.uuidString, algorithm: algorithm)
+    return try keyManager.getKeyPair(
+      withIdentifier: dpopBinding.id.uuidString,
+      algorithm: algorithm,
+      options: dpopBinding.vaultOptions)
   }
 
   private func fetchResourceServerDPoPNonceIfNeeded(
@@ -147,7 +155,7 @@ struct FetchDeferredCredentialService: FetchDeferredCredentialServiceProtocol {
       return nil
     }
 
-    return try await openIDRepository.fetchNonce(from: metadata.nonceEndpoint).dpopNonce
+    return try await openID4VCIRepository.fetchNonce(from: metadata.nonceEndpoint).dpopNonce
   }
 
   private func fetchDPoPNonceIfNeeded(
@@ -159,6 +167,6 @@ struct FetchDeferredCredentialService: FetchDeferredCredentialServiceProtocol {
       return nil
     }
 
-    return try await openIDRepository.fetchNonce(from: metadata.nonceEndpoint).dpopNonce
+    return try await openID4VCIRepository.fetchNonce(from: metadata.nonceEndpoint).dpopNonce
   }
 }

@@ -3,8 +3,14 @@ import Foundation
 
 // MARK: - DecompressionError
 
-enum DecompressionError: Error {
-  case limitReached
+enum DecompressionError: String, AppError {
+  case limitReached = "DC300"
+
+  var failureReason: String? {
+    switch self {
+    case .limitReached: "Decompression limit was reached, seems like a ZIP bomb attempt"
+    }
+  }
 }
 
 extension Data {

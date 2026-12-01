@@ -2,7 +2,7 @@ import BITAnyCredentialFormat
 import BITCrypto
 import BITJWT
 import BITSdJWT
-import Factory
+import FactoryKit
 import Foundation
 
 // MARK: - TokenStatusListValidator
@@ -34,7 +34,7 @@ struct TokenStatusListValidator: AnyStatusCheckValidatorProtocol {
 
   // MARK: Private
 
-  @Injected(\.openIDRepository) private var repository: OpenIDRepositoryProtocol
+  @Injected(\.openID4VCIRepository) private var repository: OpenID4VCIRepositoryProtocol
   @Injected(\.tokenStatusListDecoder) private var tokenStatusListDecoder: TokenStatusListDecoderProtocol
   @Injected(\.jwsValidator) private var jwsValidator: JWSValidatorProtocol
   @Injected(\.didResolverHelper) private var didResolverHelper: DidResolverHelperProtocol

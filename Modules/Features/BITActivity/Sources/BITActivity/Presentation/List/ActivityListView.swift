@@ -1,6 +1,6 @@
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import NavigatorUI
 import SwiftUI
 
@@ -59,17 +59,24 @@ struct ActivityListView: View {
       ProgressView()
         .controlSize(.large)
     case .error(let error):
-      EmptyStateView(.error(error: error)) {}
+      EmptyStateView(.errorEvent(error)) {}
     }
   }
 
   private func list(_ viewModels: [ActivityCellViewModel]) -> some View {
     List {
+      if viewModels.isEmpty {
+        SectionView {
+          ActivityEmptyCell()
+        }
+        .groupedRowBackground()
+      }
+
       ForEach(viewModels) { viewModel in
         NavigationLink(to: ActivityDestinations.activityDetail(activityId: viewModel.id)) {
           ActivityCell(viewModel)
         }
-        .listRowBackground(ThemingAssets.Background.groupedRow.swiftUIColor)
+        .groupedRowBackground()
         .accessibilityFocused($focusedItemID, equals: viewModel.id)
       }
     }
@@ -81,13 +88,5 @@ struct ActivityListView: View {
     .listStyle(.insetGrouped)
     .scrollIndicators(.hidden)
     .scrollContentBackground(.hidden)
-    .overlay(alignment: .top) {
-      if viewModels.isEmpty {
-        SectionView {
-          ActivityEmptyCell()
-        }
-        .padding(.top, .x4)
-      }
-    }
   }
 }

@@ -36,7 +36,7 @@
       }
     },
     {
-      "type": "spec/overlays/label/1.0",
+      "type": "spec/overlays/label/1.1",
       "capture_base": "IFlDhTMXHu24X5NAIsryr9w078J691eWNi_PG6B9uYt4",
       "language": "de-CH",
       "attribute_labels": {
@@ -47,7 +47,7 @@
       }
     },
     {
-      "type": "spec/overlays/label/1.0",
+      "type": "spec/overlays/label/1.1",
       "capture_base": "IFlDhTMXHu24X5NAIsryr9w078J691eWNi_PG6B9uYt4",
       "language": "en-US",
       "attribute_labels": {

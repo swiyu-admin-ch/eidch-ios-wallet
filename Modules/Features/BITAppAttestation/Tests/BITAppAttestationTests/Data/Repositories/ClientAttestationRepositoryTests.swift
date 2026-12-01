@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import RealmSwift
 import XCTest
 @testable import BITAppAttestation

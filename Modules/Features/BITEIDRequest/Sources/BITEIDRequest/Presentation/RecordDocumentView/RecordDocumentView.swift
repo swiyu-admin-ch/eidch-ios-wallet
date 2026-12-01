@@ -2,7 +2,7 @@ import BITAVWrapper
 import BITL10n
 import BITNavigation
 import BITTheming
-import Factory
+import FactoryKit
 import NavigatorUI
 import SwiftUI
 
@@ -31,9 +31,10 @@ struct RecordDocumentView: View {
         .onDisappear {
           viewModel.stop()
         }
-        .toolbar { toolbarContent() }
+        .defaultEidRequestToolbar()
         .navigationBarBackButtonHidden()
-        .navigationTitle(viewModel.state == .camera ? viewModel.title : "")
+        .navigationTitle(navigationTitle)
+        .focusAccessibilityOnNavigationTitle(viewModel.title, when: viewModel.state == .camera)
         .navigationBarTitleDisplayMode(.inline)
         .navigate(to: $viewModel.destination)
         .transparentToolbarBackground(isActive: true, topInset: geo.safeAreaInsets.top)
@@ -72,8 +73,6 @@ struct RecordDocumentView: View {
   @State private var currentDisplayState = ScanningState.recto
   @State private var scale = 1.0
 
-  @Injected(\.eidRequestFlowCoordinator) private var coordinator: EIDRequestFlowCoordinatorProtocol
-
   @InjectedObservable(\.recordDocumentViewModel) private var viewModel: RecordDocumentViewModel
 
   @Orientation private var orientation
@@ -89,6 +88,12 @@ struct RecordDocumentView: View {
 }
 
 extension RecordDocumentView {
+  private var navigationTitle: Text {
+    guard viewModel.state == .camera else { return Text("") }
+    return Text(viewModel.title)
+      .accessibilityLabel("\(viewModel.title). \(L10n.eidRequestCameraOnAlt)")
+  }
+
   private func cameraView() -> some View {
     ZStack(alignment: .center) {
       GLViewWrapper(viewModel.avBeam.getGLView)
@@ -163,16 +168,6 @@ extension RecordDocumentView {
     RecordingButton(state: $viewModel.recordingState, onTapInitial: viewModel.startRecordDocument, onTapRecord: viewModel.stopRecordDocument)
       .accessibilityLabel(viewModel.buttonStateAccessibilityLabel)
       .accessibilitySortPriority(AccessibilityPriority.x3.rawValue)
-  }
-
-  @ToolbarContentBuilder
-  private func toolbarContent() -> some ToolbarContent {
-    CloseButtonToolbar(action: close)
-  }
-
-  private func close() {
-    coordinator.cleanup()
-    navigator.returnToHomeSafely()
   }
 
 }

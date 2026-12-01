@@ -1,7 +1,7 @@
 import BITAppInfo
 import BITCore
 import BITNavigation
-import Factory
+import FactoryKit
 import Foundation
 import UIKit
 

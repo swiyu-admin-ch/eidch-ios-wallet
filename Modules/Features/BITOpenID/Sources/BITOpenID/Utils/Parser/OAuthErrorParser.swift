@@ -4,7 +4,7 @@ import Spyable
 
 // MARK: - OAuthErrorParserProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol OAuthErrorParserProtocol: Sendable {
   func parse(_ error: Error) -> Error
 }
@@ -33,22 +33,24 @@ struct OAuthErrorParser: OAuthErrorParserProtocol {
 
       switch response.error {
       case .invalidRequest:
-        return OpenIdRepositoryError.invalidRequest(response.error.rawValue)
+        return OpenID4VCIRepositoryError.invalidRequest(response.error.rawValue)
       case .unauthorizedClient:
-        return OpenIdRepositoryError.unauthorizedClient(response.error.rawValue)
+        return OpenID4VCIRepositoryError.unauthorizedClient(response.error.rawValue)
       case .invalidScope:
-        return OpenIdRepositoryError.invalidScope(response.error.rawValue)
+        return OpenID4VCIRepositoryError.invalidScope(response.error.rawValue)
       case .invalidClient:
-        return OpenIdRepositoryError.invalidClient(response.error.rawValue)
+        return OpenID4VCIRepositoryError.invalidClient(response.error.rawValue)
       case .invalidGrant:
-        return OpenIdRepositoryError.invalidGrant(response.error.rawValue)
+        return OpenID4VCIRepositoryError.invalidGrant(response.error.rawValue)
       case .unsupportedGrantType:
-        return OpenIdRepositoryError.unsupportedGrantType(response.error.rawValue)
+        return OpenID4VCIRepositoryError.unsupportedGrantType(response.error.rawValue)
       case .invalidDPoPProof:
-        return OpenIdRepositoryError.invalidDPoPProof(response.error.rawValue)
+        return OpenID4VCIRepositoryError.invalidDPoPProof(response.error.rawValue)
       case .useDPoPNonce:
         let dpopNonce = networkError.response?.response?.value(forHTTPHeaderField: Self.dpopNonceHeaderField)
-        return OpenIdRepositoryError.useDPoPNonce(response.error.rawValue, dpopNonce)
+        return OpenID4VCIRepositoryError.useDPoPNonce(response.error.rawValue, dpopNonce)
+      case .invalidTransactionCode:
+        return OpenID4VCIRepositoryError.invalidTransactionCode(response.error.rawValue)
       }
 
     default:

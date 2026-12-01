@@ -1,10 +1,10 @@
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - GetBuildNumberUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol GetBuildNumberUseCaseProtocol {
   func callAsFunction() throws -> BuildNumber
 }

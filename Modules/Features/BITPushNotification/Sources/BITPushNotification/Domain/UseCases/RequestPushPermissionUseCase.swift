@@ -1,11 +1,11 @@
 import BITCore
-import Factory
+import FactoryKit
 import Spyable
 import UserNotifications
 
 // MARK: - RequestPushPermissionUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol RequestPushPermissionUseCaseProtocol: Sendable {
   func callAsFunction() async throws -> Bool
 }

@@ -1,11 +1,11 @@
 import BITCore
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - OcaBundleValidatorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol OcaBundleValidatorProtocol: Sendable {
   func validate(_ captureBases: [any CaptureBase], _ overlays: [any Overlay]) throws
 }

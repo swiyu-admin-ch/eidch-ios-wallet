@@ -1,90 +1,81 @@
-// swiftlint:disable implicitly_unwrapped_optional force_unwrapping
 import BITL10n
-import Factory
-import XCTest
+import FactoryKit
+import FactoryTesting
+import Testing
 @testable import BITEIDRequest
 @testable import BITEIDRequestShared
 
-@MainActor
-class LegalRepresentantConsentStateViewModelTests: XCTestCase {
+@Suite(.container) @MainActor
+struct LegalRepresentantConsentStateViewModelTests {
+
+  // MARK: Lifecycle
+
+  init() {
+    Container.shared.eidRequestFlowCoordinator.register { EIDRequestFlowCoordinatorProtocolSpy() }
+  }
 
   // MARK: Internal
 
-  override func setUp() {
-    super.setUp()
+  @Test
+  func init_inQueueState_legalRepresentantVerified() throws {
+    let viewModel = try makeViewModel(for: .Mock.sampleInQueue)
 
-    Container.shared.reset()
-    Container.shared.eidRequestFlowCoordinator.register { @MainActor in EIDRequestFlowCoordinatorProtocolSpy() }
+    #expect(viewModel.primaryText == L10n.tkEidRequestConsentOkAvQueuePrimary)
+    #expect(viewModel.secondaryText == L10n.tkEidRequestConsentOkAvQueueSecondary)
+    #expect(viewModel.primaryButtonText == L10n.tkGlobalClose)
   }
 
-  func testInit_inQueueState_legalRepresentantVerified() throws {
-    let requestCase = EIDRequestCase.Mock.sampleInQueue
-    let requestCaseViewState = try RequestCaseViewState(requestCase)
+  @Test
+  func init_inQueueState_legalRepresentantNotVerified() throws {
+    let viewModel = try makeViewModel(for: .Mock.sampleInQueueNotVerified)
 
-    viewModel = LegalRepresentantConsentStateViewModel(state: requestCaseViewState)
-
-    XCTAssertEqual(viewModel.primaryText, L10n.tkEidRequestConsentOkAvQueuePrimary)
-    XCTAssertEqual(viewModel.secondaryText, L10n.tkEidRequestConsentOkAvQueueSecondary)
-    XCTAssertEqual(viewModel.primaryButtonText, L10n.tkGlobalClose)
+    #expect(viewModel.primaryText == L10n.tkEidRequestLegalRepresentantPendingConsentInQueuePrimary)
+    #expect(viewModel.secondaryText == L10n.tkEidRequestLegalRepresentantPendingConsentInQueueSecondary)
+    #expect(viewModel.primaryButtonText == L10n.tkGlobalClose)
   }
 
-  func testInit_inQueueState_legalRepresentantNotVerified() throws {
-    let requestCase = EIDRequestCase.Mock.sampleInQueueNotVerified
-    let requestCaseViewState = try RequestCaseViewState(requestCase)
+  @Test
+  func init_readyForAVState_legalRepresentantVerified() throws {
+    let viewModel = try makeViewModel(for: .Mock.sampleAVReady)
 
-    viewModel = LegalRepresentantConsentStateViewModel(state: requestCaseViewState)
-
-    XCTAssertEqual(viewModel.primaryText, L10n.tkEidRequestLegalRepresentantPendingConsentInQueuePrimary)
-    XCTAssertEqual(viewModel.secondaryText, L10n.tkEidRequestLegalRepresentantPendingConsentInQueueSecondary)
-    XCTAssertEqual(viewModel.primaryButtonText, L10n.tkGlobalClose)
+    #expect(viewModel.primaryText == L10n.tkEidRequestLegalRepresentantGivenConsentReadyForAVPrimary)
+    #expect(viewModel.primaryButtonText == L10n.tkEidRequestLegalRepresentantPendingConsentStartButton)
   }
 
-  func testInit_readyForAVState_legalRepresentantVerified() throws {
+  @Test
+  func init_readyForAVState_legalRepresentantNotVerified() throws {
+    let viewModel = try makeViewModel(for: .Mock.sampleAVReadyNotVerified)
+
+    #expect(viewModel.primaryButtonText == L10n.tkGlobalClose)
+    #expect(viewModel.primaryText == L10n.tkEidRequestLegalRepresentantPendingConsentReadyForAVPrimary)
+  }
+
+  @Test
+  func init_expired() throws {
+    let viewModel = try makeViewModel(for: .Mock.sampleExpired)
+
+    #expect(viewModel.primaryText == L10n.tkEidRequestLegalRepresentantPendingConsentExpiredPrimary)
+    #expect(viewModel.secondaryText == L10n.tkEidRequestLegalRepresentantPendingConsentExpiredSecondary)
+    #expect(viewModel.primaryButtonText == L10n.tkGlobalClose)
+  }
+
+  @Test
+  func primaryAction_readyForOnlineSessionStateVerified_routeToIDCheck() throws {
     let requestCase = EIDRequestCase.Mock.sampleAVReady
-    let requestCaseViewState = try RequestCaseViewState(requestCase)
+    let viewModel = try makeViewModel(for: requestCase)
 
-    viewModel = LegalRepresentantConsentStateViewModel(state: requestCaseViewState)
-
-    XCTAssertEqual(viewModel.primaryText, L10n.tkEidRequestLegalRepresentantGivenConsentReadyForAVPrimary)
-    XCTAssertEqual(viewModel.primaryButtonText, L10n.tkEidRequestLegalRepresentantPendingConsentStartButton)
-  }
-
-  func testInit_readyForAVState_legalRepresentantNotVerified() throws {
-    let requestCase = EIDRequestCase.Mock.sampleAVReadyNotVerified
-    let requestCaseViewState = try RequestCaseViewState(requestCase)
-
-    viewModel = LegalRepresentantConsentStateViewModel(state: requestCaseViewState)
-
-    XCTAssertEqual(viewModel.primaryButtonText, L10n.tkGlobalClose)
-    XCTAssertEqual(viewModel.primaryText, L10n.tkEidRequestLegalRepresentantPendingConsentReadyForAVPrimary)
-  }
-
-  func testInit_expired() throws {
-    let requestCase = EIDRequestCase.Mock.sampleExpired
-    let requestCaseViewState = try RequestCaseViewState(requestCase)
-
-    viewModel = LegalRepresentantConsentStateViewModel(state: requestCaseViewState)
-
-    XCTAssertEqual(viewModel.primaryText, L10n.tkEidRequestLegalRepresentantPendingConsentExpiredPrimary)
-    XCTAssertEqual(viewModel.secondaryText, L10n.tkEidRequestLegalRepresentantPendingConsentExpiredSecondary)
-    XCTAssertEqual(viewModel.primaryButtonText, L10n.tkGlobalClose)
-  }
-
-  func testPrimaryAction_readyForOnlineSessionStateVerified_routeToIDCheck() throws {
-    let requestCase = EIDRequestCase.Mock.sampleAVReady
-    let requestCaseViewState = try RequestCaseViewState(requestCase)
-
-    viewModel = LegalRepresentantConsentStateViewModel(state: requestCaseViewState)
     viewModel.primaryAction()
 
-    if case .avIdentityCheck(let caseId) = viewModel.destination {
-      XCTAssertEqual(caseId, requestCase.id)
+    guard case .avIdentityCheck(let caseId) = viewModel.destination else {
+      Issue.record("Expected avIdentityCheck destination, got \(String(describing: viewModel.destination))")
+      return
     }
+    #expect(caseId == requestCase.id)
   }
 
   // MARK: Private
 
-  private var viewModel: LegalRepresentantConsentStateViewModel!
+  private func makeViewModel(for requestCase: EIDRequestCase) throws -> LegalRepresentantConsentStateViewModel {
+    try LegalRepresentantConsentStateViewModel(state: RequestCaseViewState(requestCase))
+  }
 }
-
-// swiftlint:enable implicitly_unwrapped_optional force_unwrapping

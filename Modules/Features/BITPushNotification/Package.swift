@@ -19,8 +19,8 @@ let package = Package(
     .package(path: "../../Platforms/BITCore"),
     .package(path: "../../Platforms/BITTheming"),
     .package(path: "../../Platforms/BITNetworking"),
-    .package(url: "https://github.com/hmlongco/Factory", exact: "2.5.3"),
-    .package(url: "https://github.com/Matejkob/swift-spyable", exact: "0.8.0"),
+    .package(url: "https://github.com/hmlongco/Factory", exact: "3.4.0"),
+    .package(url: "https://github.com/Matejkob/swift-spyable", exact: "0.9.0"),
   ],
   targets: [
     .target(
@@ -31,7 +31,7 @@ let package = Package(
         .product(name: "BITCore", package: "BITCore"),
         .product(name: "BITTheming", package: "BITTheming"),
         .product(name: "BITNetworking", package: "BITNetworking"),
-        .product(name: "Factory", package: "Factory"),
+        .product(name: "FactoryKit", package: "Factory"),
         .product(name: "Spyable", package: "swift-spyable"),
       ],
       resources: [.process("Resources")]),

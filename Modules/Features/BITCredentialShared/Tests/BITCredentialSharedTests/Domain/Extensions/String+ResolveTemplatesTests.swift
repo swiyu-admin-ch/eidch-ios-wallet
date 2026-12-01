@@ -1,5 +1,7 @@
 // swiftlint: disable force_try
 
+import FactoryKit
+import FactoryTesting
 import Foundation
 import Testing
 @testable import BITClaimsPathPointer
@@ -7,7 +9,14 @@ import Testing
 @testable import BITEntities
 
 @MainActor
+@Suite(.container)
 struct StringResolveTemplatesTests {
+
+  // MARK: Lifecycle
+
+  init() {
+    Container.shared.configureInMemoryDataStore()
+  }
 
   // MARK: Internal
 

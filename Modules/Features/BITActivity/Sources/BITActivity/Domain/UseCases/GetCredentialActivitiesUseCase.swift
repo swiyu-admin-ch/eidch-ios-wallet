@@ -1,10 +1,10 @@
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - GetCredentialActivitiesUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol GetCredentialActivitiesUseCaseProtocol {
   func callAsFunction(for credentialId: UUID, limit: Int) throws -> [ActivityListItem]
 }

@@ -1,6 +1,6 @@
 import BITJsonCanonicalizer
 import CryptoKit
-import Factory
+import FactoryKit
 import Spyable
 import XCTest
 @testable import BITOca

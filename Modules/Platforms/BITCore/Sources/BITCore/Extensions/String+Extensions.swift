@@ -2,8 +2,6 @@ import Foundation
 
 extension String {
 
-  // MARK: Public
-
   public var base64Decoded: String? {
     var finalBase64String = self
     let remainder = finalBase64String.count % 4
@@ -19,8 +17,8 @@ extension String {
     return decodedString
   }
 
-  public var base64Encoded: String? {
-    data(using: .utf8)?.base64EncodedString()
+  public var base64Encoded: String {
+    Data(utf8).base64EncodedString()
   }
 
   public var base64EncodedURLSafe: String {
@@ -29,15 +27,7 @@ extension String {
   }
 
   public func toJsonObject() throws -> Any? {
-    guard let data = data(using: .utf8) else {
-      throw DataConversionError.stringEncodingFailed
-    }
+    let data = Data(utf8)
     return try JSONSerialization.customJsonObject(with: data, options: [.fragmentsAllowed])
-  }
-
-  // MARK: Internal
-
-  enum DataConversionError: Error {
-    case stringEncodingFailed
   }
 }

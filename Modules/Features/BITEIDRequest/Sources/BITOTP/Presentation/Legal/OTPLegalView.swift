@@ -13,10 +13,10 @@ struct OTPLegalView: View {
       contents: [
         .title(L10n.tkEidRequestOtpLegalTitle, identifier: "primaryText"),
         .body(L10n.tkEidRequestOtpLegalBody, identifier: "secondaryText"),
-        .captionButton(L10n.tkEidRequestOtpLegalTermsLinkText, { _ in
+        .captionButton(L10n.tkEidRequestOtpLegalTermsLinkText, {
           openLink(L10n.tkEidRequestOtpLegalTermsLinkValue)
         }),
-        .captionButton(L10n.tkEidRequestOtpLegalPrivacyLinkText, { _ in
+        .captionButton(L10n.tkEidRequestOtpLegalPrivacyLinkText, {
           openLink(L10n.tkEidRequestOtpLegalPrivacyLinkValue)
         }),
       ],

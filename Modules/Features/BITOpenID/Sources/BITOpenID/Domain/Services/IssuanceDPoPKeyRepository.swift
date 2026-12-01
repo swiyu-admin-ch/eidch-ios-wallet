@@ -1,12 +1,12 @@
 import BITAppAuth
 import BITVault
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - IssuanceDPoPKeyRepositoryProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol IssuanceDPoPKeyRepositoryProtocol: Sendable {
   func create(isHardwareBound: Bool) throws -> VaultKeyPair
   func delete(_ keyPair: VaultKeyPair) throws

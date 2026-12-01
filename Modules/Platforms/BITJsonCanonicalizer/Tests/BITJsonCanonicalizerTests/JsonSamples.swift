@@ -1,3 +1,5 @@
+#if DEBUG
+import BITCore
 import Foundation
 
 // MARK: - JsonSample
@@ -33,11 +35,6 @@ enum JsonSample: String {
 
 struct JsonHelper {
 
-  enum JsonHelperError: Error {
-    case notFound
-    case cannotReadFile
-  }
-
   static let bundle: Bundle = {
     #if SWIFT_PACKAGE
     return Bundle.module
@@ -47,7 +44,7 @@ struct JsonHelper {
   }()
 
   static func getJsonString(fromFile filename: String, ext: String = "json", removeSpaces: Bool = false) throws -> String {
-    guard let fileUrl = bundle.url(forResource: filename, withExtension: ext) else { throw JsonHelperError.notFound }
+    guard let fileUrl = bundle.url(forResource: filename, withExtension: ext) else { fatalError("File not found") }
     do {
       var string = try String(contentsOf: fileUrl, encoding: .utf8)
       if removeSpaces {
@@ -55,10 +52,12 @@ struct JsonHelper {
       }
       return string.replacingOccurrences(of: "\n", with: "")
     } catch {
-      throw JsonHelperError.cannotReadFile
+      fatalError("Cannot read file")
     }
   }
 
 }
 
 // swiftlint:enable force_unwrapping
+
+#endif

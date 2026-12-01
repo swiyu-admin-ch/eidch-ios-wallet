@@ -20,17 +20,12 @@ struct BetaIdView: View {
           primaryButtonLabel: L10n.getBetaIdButton,
           primaryButtonAction: openBetaIdLink)
       })
-      .toolbar { toolbar }
+      .closeButtonToolbar { dismiss() }
   }
 
   // MARK: Private
 
   @Environment(\.dismiss) private var dismiss
-
-  @ToolbarContentBuilder
-  private var toolbar: some ToolbarContent {
-    CloseButtonToolbar(action: { dismiss() })
-  }
 
   private func openBetaIdLink() {
     if let url = URL(string: L10n.tkGlobalBetaidUrl) {

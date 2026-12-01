@@ -3,7 +3,6 @@ import BITL10n
 // MARK: - PresentationRequestReviewAlert
 
 enum PresentationRequestReviewAlert: Equatable {
-  case unknownVerifier
   case nonCompliantActor
   case businessExpiredCredential
   case suspendedCredential
@@ -13,8 +12,6 @@ enum PresentationRequestReviewAlert: Equatable {
 
   var title: String {
     switch self {
-    case .unknownVerifier:
-      L10n.tkPresentReviewConfirmPresentationPrimary
     case .nonCompliantActor:
       L10n.tkPresentReviewNonCompliantActorWarningPrimary
     case .businessExpiredCredential:
@@ -28,8 +25,6 @@ enum PresentationRequestReviewAlert: Equatable {
 
   var message: String {
     switch self {
-    case .unknownVerifier:
-      L10n.tkPresentReviewConfirmPresentationSecondary
     case .nonCompliantActor:
       L10n.tkPresentReviewNonCompliantActorWarningSecondary
     case .businessExpiredCredential:

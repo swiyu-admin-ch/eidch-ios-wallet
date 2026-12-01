@@ -1,5 +1,5 @@
 import BITSwiyuSharedKMP
-import Factory
+import FactoryKit
 import Testing
 @testable import BITOpenID
 @testable import BITSdJWT

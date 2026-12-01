@@ -1,5 +1,5 @@
 import BITEIDRequestShared
-import Factory
+import FactoryKit
 import Foundation
 
 #if targetEnvironment (simulator)

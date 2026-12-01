@@ -4,7 +4,7 @@ import Spyable
 
 // MARK: - NonComplianceReasonDisplayFactoryProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol NonComplianceReasonDisplayFactoryProtocol: Sendable {
   func callAsFunction(_ entity: NonComplianceReasonDisplayEntity) -> NonComplianceReasonDisplay
 }

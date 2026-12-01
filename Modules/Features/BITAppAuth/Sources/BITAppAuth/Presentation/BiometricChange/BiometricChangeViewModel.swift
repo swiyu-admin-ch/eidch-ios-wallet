@@ -1,16 +1,20 @@
+import BITAnalytics
 import BITCore
 import BITL10n
-import Factory
+import FactoryKit
 import SwiftUI
+
+// MARK: - BiometricChangeViewModel
 
 @MainActor
 @Observable
-final class BiometricChangeViewModel: Vibrating {
+final class BiometricChangeViewModel: ViewModel, Vibrating {
 
   // MARK: Lifecycle
 
   init(router: BiometricChangeRouterRoutes) {
     self.router = router
+    super.init()
 
     biometricType = getBiometricTypeUseCase()
     evaluateBiometrics()
@@ -24,6 +28,11 @@ final class BiometricChangeViewModel: Vibrating {
     case disabledBiometrics
   }
 
+  enum InputFieldState {
+    case normal
+    case error
+  }
+
   var router: BiometricChangeRouterRoutes
 
   var inputFieldMessage: String?
@@ -33,11 +42,11 @@ final class BiometricChangeViewModel: Vibrating {
   var state = State.password
 
   var title: String {
-    isBiometricEnabled ? L10n.tkSettingsSecurityPrivacyBiometricsDisablePrimary(biometricType.text) : L10n.tkSettingsSecurityPrivacyBiometricsEnablePrimary(biometricType.text)
+    isBiometricEnabled ? L10n.settingsGeneralSecurityPrivacyBiometricsDisableScreenTitle(biometricType.text) : L10n.tkSettingsSecurityPrivacyBiometricsEnablePrimary(biometricType.text)
   }
 
   var isSubmitEnabled: Bool {
-    pinCode.count >= pinCodeMinimumSize
+    trimmedPinCode.count >= pinCodeMinimumSize
   }
 
   var pinCode = "" {
@@ -51,7 +60,7 @@ final class BiometricChangeViewModel: Vibrating {
   func submit() async {
     do {
       userDidRequestValidation = true
-      let uniquePassphrase = try getUniquePassphraseUseCase(from: pinCode)
+      let uniquePassphrase = try getUniquePassphraseUseCase(from: trimmedPinCode)
       try await changeBiometricStatusUseCase(with: uniquePassphrase)
       reset()
 
@@ -82,7 +91,7 @@ final class BiometricChangeViewModel: Vibrating {
 
   @ObservationIgnored @Injected(\.getUniquePassphraseUseCase) private var getUniquePassphraseUseCase: GetUniquePassphraseUseCaseProtocol
   @ObservationIgnored @Injected(\.lockWalletUseCase) private var lockWalletUseCase: LockWalletUseCaseProtocol
-  @ObservationIgnored @Injected(\.registerLoginAttemptCounterUseCase) private var registerLoginAttemptCounterUseCase: RegisterLoginAttemptCounterUseCaseProtocol
+  @ObservationIgnored @Injected(\.registerLoginAttemptUseCase) private var registerLoginAttemptUseCase: RegisterLoginAttemptUseCaseProtocol
   @ObservationIgnored @Injected(\.getLoginAttemptCounterUseCase) private var getLoginAttemptCounterUseCase: GetLoginAttemptCounterUseCaseProtocol
   @ObservationIgnored @Injected(\.resetLoginAttemptCounterUseCase) private var resetLoginAttemptCounterUseCase: ResetLoginAttemptCounterUseCaseProtocol
   @ObservationIgnored @Injected(\.attemptsLimit) private var attemptsLimit: Int
@@ -90,13 +99,24 @@ final class BiometricChangeViewModel: Vibrating {
   @ObservationIgnored @Injected(\.getBiometricStateUseCase) private var getBiometricStateUseCase: GetBiometricStateUseCaseProtocol
   @ObservationIgnored @Injected(\.getBiometricTypeUseCase) private var getBiometricTypeUseCase: GetBiometricTypeUseCaseProtocol
   @ObservationIgnored @Injected(\.pinCodeMinimumSize) private var pinCodeMinimumSize: Int
+  @ObservationIgnored @Injected(\.analytics) private var analytics
 
-  private var attemptLeft: Int {
+  private var attemptsLeft: Int {
     attemptsLimit - attempts
   }
 
+  private var trimmedPinCode: String {
+    pinCode.trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+
   private func reset() {
-    try? resetLoginAttemptCounterUseCase()
+    do {
+      try resetLoginAttemptCounterUseCase()
+    } catch {
+      analytics.log(errorEvent: AnalyticsErrorEvent.couldNotResetLoginAttemptCounter(error: error))
+    }
+    pinCode = ""
+    inputFieldState = .normal
     inputFieldMessage = nil
     attempts = 0
   }
@@ -117,39 +137,83 @@ final class BiometricChangeViewModel: Vibrating {
   }
 
   private func evaluateAttempts() {
-    attempts = (try? getLoginAttemptCounterUseCase(kind: .appPin)) ?? 0
-
-    var message: String? = nil
-    if attemptLeft < attemptsLimit {
-      message = L10n.tkChangepasswordError1Note2(attemptLeft)
-    }
+    attempts = getAttempts()
 
     withAnimation {
-      if message == nil {
+      if attemptsLeft < attemptsLimit {
+        inputFieldMessage = L10n.settingsGeneralSecurityPrivacyChangePasswordCurrentPasswordErrorNote(attemptsLeft)
+      } else {
         inputFieldState = .normal
+        inputFieldMessage = nil
       }
-      inputFieldMessage = message
     }
   }
 
+  private func getAttempts() -> Int {
+    do {
+      return try getLoginAttemptCounterUseCase(kind: .appPin)
+    } catch {
+      analytics.log(errorEvent: AnalyticsErrorEvent.couldNotGetLoginAttemptCounter(error: error))
+    }
+    return 0
+  }
+
   private func handleError(_ error: Error) {
+    vibrate()
+    var displayCode = ""
+    if error as? UniquePassphraseRepositoryError != .missingUniquePassphrase {
+      displayCode = " (\(log(error).displayCode))"
+    }
     inputFieldState = .error
-    attempts = (try? registerLoginAttemptCounterUseCase(kind: .appPin)) ?? attempts + 1
+    attempts = registerAttempt()
 
     if attempts >= attemptsLimit {
       return lockWallet()
     }
 
-    let message = L10n.tkChangepasswordError1Note2(attemptLeft)
+    let message = L10n.tkSettingsSecurityPrivacyBiometricsPasswordInputError(attemptsLeft, displayCode)
     withAnimation {
-      vibrate()
       inputFieldMessage = message
     }
   }
 
+  private func registerAttempt() -> Int {
+    do {
+      return try registerLoginAttemptUseCase(kind: .appPin)
+    } catch {
+      analytics.log(errorEvent: AnalyticsErrorEvent.couldNotRegisterLoginAttempt(error: error))
+    }
+    return attempts + 1
+  }
+
   private func lockWallet() {
-    try? lockWalletUseCase()
+    do {
+      try lockWalletUseCase()
+    } catch {
+      analytics.log(errorEvent: AnalyticsErrorEvent.couldNotLockWallet(error: error))
+    }
     NotificationCenter.default.post(name: .logout, object: nil)
   }
 
+}
+
+// MARK: BiometricChangeViewModel.AnalyticsErrorEvent
+
+extension BiometricChangeViewModel {
+  enum AnalyticsErrorEvent: AnalyticsErrorEventProtocol {
+    func error() -> any Error {
+      switch self {
+      case .couldNotGetLoginAttemptCounter(let error),
+           .couldNotLockWallet(let error),
+           .couldNotRegisterLoginAttempt(let error),
+           .couldNotResetLoginAttemptCounter(let error):
+        error
+      }
+    }
+
+    case couldNotGetLoginAttemptCounter(error: Error)
+    case couldNotResetLoginAttemptCounter(error: Error)
+    case couldNotRegisterLoginAttempt(error: Error)
+    case couldNotLockWallet(error: Error)
+  }
 }

@@ -11,7 +11,7 @@
   ],
   "overlays": [
     {
-      "type": "spec/overlays/label/1.0",
+      "type": "spec/overlays/label/1.1",
     }
   ]
 }

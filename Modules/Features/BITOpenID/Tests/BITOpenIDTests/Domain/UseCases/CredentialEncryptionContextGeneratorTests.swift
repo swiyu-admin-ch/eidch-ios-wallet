@@ -1,7 +1,7 @@
 // swiftlint: disable implicitly_unwrapped_optional force_unwrapping
 
 import BITCrypto
-import Factory
+import FactoryKit
 import Foundation
 import Testing
 @testable import BITOpenID
@@ -157,6 +157,7 @@ struct CredentialEncryptionContextGeneratorTests {
   {
     CredentialIssuerMetadata(
       credentialIssuer: metadataMock.credentialIssuer,
+      identityTrustStatement: IdentityTrustStatementJWT.Mock.validSample,
       credentialEndpoint: metadataMock.credentialEndpoint,
       credentialConfigurationsSupported: metadataMock.credentialConfigurationsSupported,
       display: metadataMock.display,

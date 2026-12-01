@@ -1,6 +1,8 @@
 import BITCore
-import Factory
+import BITL10n
+import FactoryKit
 import Foundation
+import UIKit
 
 extension Container {
 
@@ -22,8 +24,12 @@ extension Container {
     self { FetchVersionEnforcementUseCase() }
   }
 
-  public var versionEnforcementRouter: Factory<VersionEnforcementRouter> {
-    self { @MainActor in VersionEnforcementRouter() }
+  public var getNoticesUseCase: Factory<GetNoticesUseCaseProtocol> {
+    self { GetNoticesUseCase() }
+  }
+
+  public var hideNoticeUseCase: Factory<HideNoticeUseCaseProtocol> {
+    self { HideNoticeUseCase() }
   }
 
   public var versionEnforcementLoginTimeout: Factory<UInt64> {
@@ -42,7 +48,6 @@ extension Container {
   public var versionEnforcementTrustedDids: Factory<[String]> {
     self {
       [
-        "did:tdw:Qmet5dXTKHmvArLVJTxrg1e9rfgQmMFxgBtf2zp4B7YTGq:identifier-reg.trust-infra.swiyu.admin.ch:api:v1:did:da06c198-8544-44eb-a558-1ac87fd89f21",
         "did:webvh:QmdQUxfqpECnuHK5b3wNmHiF6zUH41nRx9RVCzEpcKZwCE:identifier-reg.trust-infra.swiyu.admin.ch:api:v1:did:c6e1fa56-248d-45c8-bfc7-42f681539f10",
       ]
     }
@@ -62,6 +67,10 @@ extension Container {
     self { self.enforcementRepository() }
   }
 
+  var noticeRepository: Factory<NoticeRepositoryProtocol> {
+    self { NoticeRepository() }
+  }
+
   var versionEnforcementSignatureValidator: Factory<VersionEnforcementSignatureValidatorProtocol> {
     self { VersionEnforcementSignatureValidator() }
   }
@@ -74,6 +83,21 @@ extension Container {
     self { DeviceInfoProvider() }
   }
 
+  var notices: Factory<[Notice]> {
+    self { [
+      Notice(
+        id: "CB33E48F-48B5-47FD-9028-29573F31CB5B",
+        sinceVersion: Version("2.0.0"),
+        icon: Assets.testAccounts.lightPngData ?? Data(),
+        iconDark: Assets.testAccounts.darkPngData ?? Data(),
+        title: L10n.tkHomeAnnouncementTestCredentialsRemovedTitle,
+        body: L10n.tkHomeAnnouncementTestCredentialsRemovedBody,
+        detailTitle: L10n.tkHomeAnnouncementTestCredentialsRemovedDetailTitle,
+        detailBody: L10n.tkHomeAnnouncementTestCredentialsRemovedDetailBody,
+        showIfNoEntry: false),
+    ] }
+  }
+
   // MARK: Private
 
   private var enforcementRepository: Factory<VersionEnforcementRepository> {
@@ -84,13 +108,19 @@ extension Container {
 @MainActor
 extension Container {
 
-  @MainActor
-  var versionEnforcementModule: ParameterFactory<(VersionEnforcement, VersionEnforcementDelegate), VersionEnforcementModule> {
-    self { @MainActor in VersionEnforcementModule(versionEnforcement: $0, delegate: $1) }
+  // MARK: Public
+
+  public var versionEnforcementRouter: Factory<VersionEnforcementRouter> {
+    self { VersionEnforcementRouter() }
   }
 
-  @MainActor
+  // MARK: Internal
+
+  var versionEnforcementModule: ParameterFactory<(VersionEnforcement, VersionEnforcementDelegate), VersionEnforcementModule> {
+    self { VersionEnforcementModule(versionEnforcement: $0, delegate: $1) }
+  }
+
   var versionEnforcementViewModel: ParameterFactory<(VersionEnforcementRouterRoutes, VersionEnforcement, VersionEnforcementDelegate), VersionEnforcementViewModel> {
-    self { @MainActor in VersionEnforcementViewModel(router: $0, versionEnforcement: $1, delegate: $2) }
+    self { VersionEnforcementViewModel(router: $0, versionEnforcement: $1, delegate: $2) }
   }
 }

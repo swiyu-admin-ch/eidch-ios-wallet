@@ -1,11 +1,11 @@
 import BITCredentialShared
 import BITOpenID
-import BITSwiyuSharedKMP
+import BITSwiyuShared
 import Spyable
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol DcqlCredentialMatcherProtocol: Sendable {
 
-  func match(credentials: [VerifiableCredential], with dcqlQuery: Heidi_dcqlDcqlQuery) async throws -> [CompatibleCredential]
+  func match(credentials: [VerifiableCredential], with dcqlQuery: KMP.DcqlQuery) async throws -> [CompatibleCredential]
 
 }

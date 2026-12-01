@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Foundation
 import RealmSwift
 
@@ -15,6 +15,7 @@ struct RealmMigrationService: MigrationServiceProtocol {
   // MARK: Internal
 
   @Injected(\.contentHasher) var contentHasher
+  @Injected(\.trustEnvironmentDidRegex) var trustEnvironmentDidRegex
 
   func migrate(from oldVersion: UInt64, to newVersion: UInt64, migration: Migration) {
     migrateSteps(from: oldVersion, to: newVersion, migration: migration)
@@ -80,6 +81,10 @@ struct RealmMigrationService: MigrationServiceProtocol {
     if oldVersion < 32 && newVersion >= 32 {
       return migrateFromSchema31(migration)
     }
+
+    if oldVersion < 37 && newVersion >= 37 {
+      return migrateFromSchema36(migration)
+    }
   }
 
   private func deleteOrphanedObjects(_ migration: Migration) {
@@ -127,6 +132,7 @@ struct RealmMigrationService: MigrationServiceProtocol {
     replaceKeyWithClaimsPathPointer(migration)
     migrateCredentialDisplaySummaryTemplates(migration)
     migrateToSchema32(migration)
+    deleteNonTrustedDIDCredentials(migration)
   }
 
   /**
@@ -147,6 +153,7 @@ struct RealmMigrationService: MigrationServiceProtocol {
     replaceKeyWithClaimsPathPointer(migration)
     migrateCredentialDisplaySummaryTemplates(migration)
     migrateToSchema32(migration)
+    deleteNonTrustedDIDCredentials(migration)
   }
 
   /**
@@ -167,6 +174,7 @@ struct RealmMigrationService: MigrationServiceProtocol {
     replaceKeyWithClaimsPathPointer(migration)
     migrateCredentialDisplaySummaryTemplates(migration)
     migrateToSchema32(migration)
+    deleteNonTrustedDIDCredentials(migration)
   }
 
   /**
@@ -185,6 +193,7 @@ struct RealmMigrationService: MigrationServiceProtocol {
     replaceKeyWithClaimsPathPointer(migration)
     migrateCredentialDisplaySummaryTemplates(migration)
     migrateToSchema32(migration)
+    deleteNonTrustedDIDCredentials(migration)
   }
 
   /**
@@ -200,6 +209,7 @@ struct RealmMigrationService: MigrationServiceProtocol {
     replaceKeyWithClaimsPathPointer(migration)
     migrateCredentialDisplaySummaryTemplates(migration)
     migrateToSchema32(migration)
+    deleteNonTrustedDIDCredentials(migration)
   }
 
   /**
@@ -213,6 +223,7 @@ struct RealmMigrationService: MigrationServiceProtocol {
     replaceKeyWithClaimsPathPointer(migration)
     migrateCredentialDisplaySummaryTemplates(migration)
     migrateToSchema32(migration)
+    deleteNonTrustedDIDCredentials(migration)
   }
 
   /**
@@ -227,6 +238,7 @@ struct RealmMigrationService: MigrationServiceProtocol {
     replaceKeyWithClaimsPathPointer(migration)
     migrateCredentialDisplaySummaryTemplates(migration)
     migrateToSchema32(migration)
+    deleteNonTrustedDIDCredentials(migration)
   }
 
   /**
@@ -239,6 +251,7 @@ struct RealmMigrationService: MigrationServiceProtocol {
     migrateCredentialAuthentication(migration)
     migrateCredentialDisplaySummaryTemplates(migration)
     migrateToSchema32(migration)
+    deleteNonTrustedDIDCredentials(migration)
   }
 
   private func replaceKeyWithClaimsPathPointer(_ migration: Migration) {
@@ -262,6 +275,7 @@ struct RealmMigrationService: MigrationServiceProtocol {
     migrateCredentialAuthentication(migration)
     migrateCredentialDisplaySummaryTemplates(migration)
     migrateToSchema32(migration)
+    deleteNonTrustedDIDCredentials(migration)
   }
 
   /**
@@ -271,6 +285,7 @@ struct RealmMigrationService: MigrationServiceProtocol {
   private func migrateFromSchema28(_ migration: Migration) {
     migrateCredentialDisplaySummaryTemplates(migration)
     migrateToSchema32(migration)
+    deleteNonTrustedDIDCredentials(migration)
   }
 
   /**
@@ -280,6 +295,39 @@ struct RealmMigrationService: MigrationServiceProtocol {
    */
   private func migrateFromSchema31(_ migration: Migration) {
     migrateToSchema32(migration)
+    deleteNonTrustedDIDCredentials(migration)
+  }
+
+  /**
+   * announcement (schema37)
+   * - Remove credentials not issued by the trust environment DID and their related data
+   */
+  private func migrateFromSchema36(_ migration: Migration) {
+    deleteNonTrustedDIDCredentials(migration)
+  }
+
+  private func deleteNonTrustedDIDCredentials(_ migration: Migration) {
+    var hasDeletedCredential = false
+    migration.enumerateObjects(ofType: "CredentialEntity") { _, credential in
+      guard
+        let credential,
+        let verifiableCredential = credential.getObject(forProperty: "verifiableCredential"),
+        let issuer: String = verifiableCredential.getValue(forProperty: "issuer"),
+        issuer.matches(of: trustEnvironmentDidRegex).isEmpty
+      else {
+        return
+      }
+      migration.delete(credential)
+      hasDeletedCredential = true
+    }
+    if hasDeletedCredential {
+      showAnnouncement(migration)
+    }
+  }
+
+  private func showAnnouncement(_ migration: Migration) {
+    // ID must match the announcement id defined in BITAppInfo.Container
+    migration.create("NoticeStateEntity", value: ["id": "CB33E48F-48B5-47FD-9028-29573F31CB5B", "show": true])
   }
 
   private func migrateCredentialDisplaySummaryTemplates(_ migration: Migration) {

@@ -2,13 +2,13 @@ import BITAnyCredentialFormat
 import BITCredentialShared
 import BITOpenID
 import BITSdJWT
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - CredentialStatusValidatorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol CredentialStatusValidatorProtocol: Sendable {
   func callAsFunction(_ credential: VerifiableCredential) async throws -> CredentialStatus
 }

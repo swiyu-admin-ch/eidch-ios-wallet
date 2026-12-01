@@ -8,6 +8,45 @@ extension JSONDecoder {
   }
 }
 
+// MARK: - DecodingError + @retroactive Equatable
+
+extension DecodingError: @retroactive Equatable {}
+
+// MARK: - DecodingError + AppError
+
+extension DecodingError: AppError {
+
+  public var code: String {
+    switch self {
+    case .typeMismatch: "DE000"
+    case .valueNotFound: "DE001"
+    case .keyNotFound: "DE002"
+    case .dataCorrupted: "DE003"
+    @unknown default: "DE004"
+    }
+  }
+
+  public var failureReason: String? {
+    switch self {
+    case .typeMismatch(let typ, let context): "Type mismatch in JSON decoding: \(typ), context: \(context)"
+    case .valueNotFound(let typ, let context): "Value not found during JSON decoding: \(typ), context: \(context)"
+    case .keyNotFound(let key, let context): "Key not found during JSON decoding: \(key), context: \(context)"
+    case .dataCorrupted(let context): "Data corrupted found during JSON decoding: \(context)"
+    @unknown default: "Unknown error during JSON decoding"
+    }
+  }
+
+  public static func == (lhs: DecodingError, rhs: DecodingError) -> Bool {
+    switch (lhs, rhs) {
+    case (.dataCorrupted, .dataCorrupted),
+         (.keyNotFound, .keyNotFound),
+         (.typeMismatch, .typeMismatch),
+         (.valueNotFound, .valueNotFound): true
+    default: false
+    }
+  }
+}
+
 #if DEBUG
 extension JSONDecoder {
 
@@ -17,8 +56,8 @@ extension JSONDecoder {
     return try decoder.decode(D.self, from: data)
   }
 
-  static func decode<T: Decodable>(from string: String, onDecodingError error: Error) throws -> T {
-    guard let data = string.data(using: .utf8) else { throw error }
+  static func decode<T: Decodable>(from string: String) throws -> T {
+    let data = Data(string.utf8)
     return try JSONDecoder().decode(T.self, from: data)
   }
 }

@@ -1,17 +1,12 @@
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
+import NavigatorUI
 import SwiftUI
 
 // MARK: - SetupView
 
 struct SetupView: View {
-
-  // MARK: Lifecycle
-
-  init(router: OnboardingInternalRoutes) {
-    _viewModel = State(initialValue: Container.shared.setupViewModel(router))
-  }
 
   // MARK: Internal
 
@@ -24,13 +19,20 @@ struct SetupView: View {
           await viewModel.run()
         }
       }
+      .navigationBarBackButtonHidden()
+      .navigate(to: $viewModel.destination)
+      .navigationCheckpoint(OnboardingCheckpoints.setup) {
+        Task {
+          await viewModel.restartSetup()
+        }
+      }
   }
 
   // MARK: Private
 
-  @State private var viewModel: SetupViewModel
+  @InjectedObservable(\.setupViewModel) private var viewModel: SetupViewModel
 }
 
 #Preview {
-  SetupView(router: OnboardingRouter())
+  SetupView()
 }

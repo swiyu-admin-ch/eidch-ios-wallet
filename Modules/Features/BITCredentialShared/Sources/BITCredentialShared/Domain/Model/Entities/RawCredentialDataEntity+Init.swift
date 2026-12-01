@@ -6,15 +6,19 @@ extension RawCredentialDataEntity {
 
   // MARK: Lifecycle
 
-  convenience init(rawOIDMetadata: Data?, rawOcaBundle: Data?) {
+  convenience init(rawOIDMetadata: Data?, rawOcaBundle: Data?, rawVcSchema: Data?) {
     self.init()
     self.rawOIDMetadata = Self.stored(rawOIDMetadata)
     self.rawOcaBundle = Self.stored(rawOcaBundle)
+    self.rawVcSchema = Self.stored(rawVcSchema)
     updateContentHash()
   }
 
   convenience init(_ rawCredentialData: RawCredentialData) {
-    self.init(rawOIDMetadata: rawCredentialData.rawOIDMetadata, rawOcaBundle: rawCredentialData.rawOcaBundle)
+    self.init(
+      rawOIDMetadata: rawCredentialData.rawOIDMetadata,
+      rawOcaBundle: rawCredentialData.rawOcaBundle,
+      rawVcSchema: rawCredentialData.rawVcSchema)
   }
 
   // MARK: Private

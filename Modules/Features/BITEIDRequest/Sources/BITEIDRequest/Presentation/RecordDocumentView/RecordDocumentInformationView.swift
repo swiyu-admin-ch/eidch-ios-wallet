@@ -1,6 +1,6 @@
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import SwiftUI
 
 struct RecordDocumentInformationView: View {
@@ -12,7 +12,7 @@ struct RecordDocumentInformationView: View {
       lottie: lottieView,
       contents: [
         .title(L10n.tkEidRequestRecordDocumentInformationPrimary, identifier: "primaryText"),
-        .body(L10n.tkEidRequestRecordDocumentInformationSecondary, identifier: "secondaryText"),
+        .anyView { ScanInstructionsView(instructions) },
       ],
       actions: [
         .primary(L10n.tkEidRequestRecordDocumentInformationButtonPrimary, identifier: "primaryButton", { navigator in
@@ -29,6 +29,15 @@ struct RecordDocumentInformationView: View {
   // MARK: Private
 
   @ObservationIgnored @Injected(\.eidRequestContext) private var context
+
+  private let instructions = [
+    L10n.tkEidRequestRecordDocumentInformationDocumentReadyBody,
+    L10n.tkEidRequestRecordDocumentInformationDirectLightBody,
+    L10n.tkEidRequestRecordDocumentInformationAlignFrameBody,
+    L10n.tkEidRequestRecordDocumentInformationMoveTiltBody,
+    L10n.tkEidRequestRecordDocumentInformationSecondPageBody,
+    L10n.tkEidRequestRecordDocumentInformationRedButtonBody,
+  ]
 
   private var lottieView: LottieView {
     guard case .passport = context.identityType else {

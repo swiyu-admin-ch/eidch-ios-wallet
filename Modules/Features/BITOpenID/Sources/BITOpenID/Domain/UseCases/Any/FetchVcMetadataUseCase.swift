@@ -1,15 +1,15 @@
 import BITAnyCredentialFormat
 import BITOca
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - FetchVcMetadataUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol FetchVcMetadataUseCaseProtocol: Sendable {
-  func execute(anyCredential: AnyCredential) async throws -> RawOcaBundle?
-  func execute(metadata: any CredentialIssuerMetadata.AnyCredentialConfigurationSupported) async throws -> RawOcaBundle?
+  func execute(anyCredential: AnyCredential) async throws -> (VcSchema?, RawOcaBundle?)
+  func execute(metadata: any CredentialIssuerMetadata.AnyCredentialConfigurationSupported) async throws -> (VcSchema?, RawOcaBundle?)
 }
 
 // MARK: - FetchVcMetadataUseCase
@@ -18,7 +18,7 @@ struct FetchVcMetadataUseCase: FetchVcMetadataUseCaseProtocol {
 
   // MARK: Internal
 
-  func execute(anyCredential: AnyCredential) async throws -> RawOcaBundle? {
+  func execute(anyCredential: AnyCredential) async throws -> (VcSchema?, RawOcaBundle?) {
     guard let dispatcherFormat = dispatcher[anyCredential.format] else {
       throw CredentialFormatError.formatNotSupported
     }
@@ -31,17 +31,15 @@ struct FetchVcMetadataUseCase: FetchVcMetadataUseCaseProtocol {
         throw FetchAnyVerifiableCredentialError.invalidVcSchema
       }
     }
-    return rawOcaBundle
+    return (vcSchema, rawOcaBundle)
   }
 
-  func execute(metadata: any CredentialIssuerMetadata.AnyCredentialConfigurationSupported) async throws -> RawOcaBundle? {
+  func execute(metadata: any CredentialIssuerMetadata.AnyCredentialConfigurationSupported) async throws -> (VcSchema?, RawOcaBundle?) {
     guard let dispatcherFormat = dispatcher[metadata.format] else {
       throw CredentialFormatError.formatNotSupported
     }
 
-    let (_, rawOcaBundle) = try await dispatcherFormat.execute(metadata: metadata)
-
-    return rawOcaBundle
+    return try await dispatcherFormat.execute(metadata: metadata)
   }
 
   // MARK: Private

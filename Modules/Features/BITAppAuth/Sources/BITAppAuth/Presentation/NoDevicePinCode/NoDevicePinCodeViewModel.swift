@@ -1,5 +1,5 @@
 import BITCore
-import Factory
+import FactoryKit
 import Foundation
 
 // MARK: - NoDevicePinCodeDelegate
@@ -12,12 +12,13 @@ public protocol NoDevicePinCodeDelegate: AnyObject {
 // MARK: - NoDevicePinCodeViewModel
 
 @MainActor
-public class NoDevicePinCodeViewModel {
+public class NoDevicePinCodeViewModel: ViewModel {
 
   // MARK: Lifecycle
 
   public init(router: NoDevicePinCodeRouterRoutes) {
     self.router = router
+    super.init()
 
     configureObservers()
   }

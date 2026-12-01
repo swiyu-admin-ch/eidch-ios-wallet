@@ -20,7 +20,7 @@ public enum OverlayType {
     case .characterEncoding:
       [.characterEncoding1_0]
     case .dataSource:
-      [.dataSource2_0, .dataSource1_0]
+      [.dataSource2_0]
     case .entry:
       [.entry1_0]
     case .entryCode:
@@ -28,7 +28,7 @@ public enum OverlayType {
     case .format:
       [.format1_0]
     case .label:
-      [.label1_0, .label1_1]
+      [.label1_1]
     case .meta:
       [.meta1_0]
     case .order:

@@ -3,13 +3,13 @@ import BITClaimsPathPointer
 import BITCore
 import BITCredentialShared
 import BITOpenID
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - MetadataCredentialGeneratorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol MetadataCredentialGeneratorProtocol: Sendable {
   func generate(for credentialsWithKeyBinding: [CredentialWithKeyBinding], selectedCredential: any CredentialIssuerMetadata.AnyCredentialConfigurationSupported, context: CredentialGeneratorContext) throws -> VerifiableCredential
   func generateDeferred(
@@ -28,7 +28,7 @@ struct MetadataCredentialGenerator: MetadataCredentialGeneratorProtocol {
 
   func generate(for credentialsWithKeyBinding: [CredentialWithKeyBinding], selectedCredential: any CredentialIssuerMetadata.AnyCredentialConfigurationSupported, context: CredentialGeneratorContext) throws -> VerifiableCredential {
     guard let primaryCredentialWithKeyBinding = credentialsWithKeyBinding.first else {
-      throw CredentialError.invalidPayload
+      throw MetadataCredentialGeneratorError.missingCredentialWithBinding
     }
 
     // For now we assume all credentials in the batch are equivalent and use the first.
@@ -37,10 +37,10 @@ struct MetadataCredentialGenerator: MetadataCredentialGeneratorProtocol {
     let cluster = try createCluster(from: primaryCredential.getClaimsJSON(.nonTechnical), metadataClaims: selectedCredential.credentialMetadata?.claims ?? [])
     let credentialDisplays = createCredentialDisplays(from: selectedCredential.credentialMetadata?.display)
 
-    let bundleItems = try createBundleItems(from: credentialsWithKeyBinding)
+    let bundleItems = createBundleItems(from: credentialsWithKeyBinding)
 
     guard let firstBundleItem = bundleItems.first else {
-      throw CredentialError.invalidPayload
+      throw MetadataCredentialGeneratorError.noBundleItemGenerated
     }
 
     return VerifiableCredential(
@@ -89,11 +89,9 @@ struct MetadataCredentialGenerator: MetadataCredentialGeneratorProtocol {
   @Injected(\.imageValidator) private var imageValidator: ImageValidatorProtocol
   @Injected(\.valueTypeResolver) private var valueTypeResolver: ValueTypeResolverProtocol
 
-  private func createBundleItems(from credentialsWithKeyBinding: [CredentialWithKeyBinding]) throws -> [BundleItem] {
-    try credentialsWithKeyBinding.map { credentialWithKeyBinding in
-      guard let payload = credentialWithKeyBinding.credential.raw.data(using: .utf8) else {
-        throw CredentialError.invalidPayload
-      }
+  private func createBundleItems(from credentialsWithKeyBinding: [CredentialWithKeyBinding]) -> [BundleItem] {
+    credentialsWithKeyBinding.map { credentialWithKeyBinding in
+      let payload = Data(credentialWithKeyBinding.credential.raw.utf8)
       return BundleItem(payload: payload, status: .unknown, keyBinding: credentialWithKeyBinding.keyBinding)
     }
   }
@@ -255,5 +253,19 @@ struct MetadataCredentialGenerator: MetadataCredentialGeneratorProtocol {
       }
       return ClusterDisplay(locale: display.locale ?? UserLocale.defaultLocaleIdentifier, name: name)
     } ?? []
+  }
+}
+
+// MARK: - MetadataCredentialGeneratorError
+
+enum MetadataCredentialGeneratorError: String, AppError {
+  case missingCredentialWithBinding = "CG000"
+  case noBundleItemGenerated = "CG001"
+
+  var failureReason: String? {
+    switch self {
+    case .missingCredentialWithBinding: "There is no bound credential available for generating credential"
+    case .noBundleItemGenerated: "No bundle item got generated"
+    }
   }
 }

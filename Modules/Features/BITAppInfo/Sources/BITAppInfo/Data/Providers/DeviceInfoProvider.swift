@@ -3,7 +3,7 @@ import Spyable
 
 // MARK: - DeviceInfoProviderProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol DeviceInfoProviderProtocol: Sendable {
   var systemVersion: Version? { get }
   var modelDescription: String { get }

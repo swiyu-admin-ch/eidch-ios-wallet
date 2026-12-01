@@ -29,6 +29,9 @@ struct InvitationErrorView: View {
           primaryButtonLabel: L10n.tkGlobalClose,
           primaryButtonAction: close)
       }
+      .onDisappear {
+        onClose()
+      }
   }
 
   // MARK: Private
@@ -41,13 +44,11 @@ struct InvitationErrorView: View {
 
   private func close() {
     guard let redirectUri = presentationResponse?.redirectUri else {
-      onClose()
       navigator.dismiss()
       return
     }
 
     UIApplication.shared.open(redirectUri) { _ in
-      onClose()
       navigator.dismiss()
     }
   }

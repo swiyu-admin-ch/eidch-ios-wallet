@@ -19,7 +19,7 @@ final class OpenID4VCIErrorParserTests: XCTestCase {
 
     let parsed = parser.parse(error)
 
-    XCTAssertEqual(parsed as? OpenIdRepositoryError, .expiredAccessToken)
+    XCTAssertEqual(parsed as? OpenID4VCIRepositoryError, .expiredAccessToken)
   }
 
   func testParse_unauthorizedUseDPoPNonce_returnsUseDPoPNonceWithHeaderNonce() throws {
@@ -36,7 +36,7 @@ final class OpenID4VCIErrorParserTests: XCTestCase {
 
     let parsed = parser.parse(error)
 
-    XCTAssertEqual(parsed as? OpenIdRepositoryError, .useDPoPNonce("use_dpop_nonce", "resource-server-nonce"))
+    XCTAssertEqual(parsed as? OpenID4VCIRepositoryError, .useDPoPNonce("use_dpop_nonce", "resource-server-nonce"))
   }
 
   func testParse_requestDenied_returnsInvalidCredential() throws {
@@ -45,7 +45,7 @@ final class OpenID4VCIErrorParserTests: XCTestCase {
 
       let parsed = parser.parse(error)
 
-      XCTAssertEqual(parsed as? OpenIdRepositoryError, expectedError)
+      XCTAssertEqual(parsed as? OpenID4VCIRepositoryError, expectedError)
     }
   }
 
@@ -59,7 +59,7 @@ final class OpenID4VCIErrorParserTests: XCTestCase {
 
   private let parser = OpenID4VCIErrorParser()
 
-  private let oID4VCIErrorCodesToError: [String: OpenIdRepositoryError] = [
+  private let oID4VCIErrorCodesToError: [String: OpenID4VCIRepositoryError] = [
     "credential_request_denied": .invalidCredential,
     "invalid_credential_request": .invalidCredentialRequest("invalid_credential_request"),
     "invalid_encryption_parameters": .invalidEncryptionParameters("invalid_encryption_parameters"),

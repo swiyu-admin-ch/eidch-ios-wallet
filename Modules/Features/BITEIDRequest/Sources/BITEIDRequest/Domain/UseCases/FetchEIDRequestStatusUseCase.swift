@@ -1,10 +1,10 @@
 import BITEIDRequestShared
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol FetchEIDRequestStatusUseCaseProtocol: Sendable {
   func execute(for caseId: String) async throws -> EIDRequestStatus
 }

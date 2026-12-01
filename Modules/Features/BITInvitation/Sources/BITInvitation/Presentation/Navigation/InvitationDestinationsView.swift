@@ -1,6 +1,6 @@
 import BITCredential
 import BITTheming
-import Factory
+import FactoryKit
 import SwiftUI
 
 struct InvitationDestinationsView: View {
@@ -15,14 +15,14 @@ struct InvitationDestinationsView: View {
 
   var body: some View {
     switch destination {
-    case .deeplink(let url):
-      DeeplinkLoadingView(url: url)
-    case .deeplinkError(let dataset, let onClose, let presentationResponse):
+    case .loading(let url, let origin):
+      InvitationProcessingView(url: url, origin: origin)
+    case .loadingError(let dataset, let onClose, let presentationResponse):
       InvitationErrorView(
         dataset: dataset,
         presentationResponse: presentationResponse,
         onClose: { onClose(Void()) })
-    case .error(let dataset, let onClose, let presentationResponse):
+    case .offerError(let dataset, let onClose, let presentationResponse):
       InvitationErrorView(
         dataset: dataset,
         presentationResponse: presentationResponse,
@@ -31,6 +31,8 @@ struct InvitationDestinationsView: View {
       invitationExternalViewProvider?.view(for: externalDestination)
     case .offer(let credential):
       CredentialOfferView(credential: credential)
+    case .transactionCode(let context, let transactionCode, let onCompletion):
+      TransactionCodeView(context: context, transactionCode: transactionCode, onCompletion: onCompletion)
     case .actorInformation(let actorInformation):
       ActorInformationView(actorInformation: actorInformation)
     case .scan(let tab):

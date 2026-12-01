@@ -1,20 +1,23 @@
-import AVFoundation
 import BITEIDRequestShared
-import BITNavigation
-import Factory
+import FactoryKit
 import SwiftUI
 
 @MainActor
 @Observable
-class DocumentSelectionViewModel {
+final class DocumentSelectionViewModel {
 
   // MARK: Internal
 
   var destination: EIDRequestDestinations?
 
-  func didSelect(_ type: IdentityType) {
-    context.identityType = type
-    destination = .scanDocumentInformation(isBackEnabled: true)
+  func didSelect(_ documentSelection: DocumentSelection) {
+    context.identityType = documentSelection.identityType
+
+    destination = switch documentSelection.nfcCapability {
+    case .always: .dataPrivacyView
+    case .maybe: .chipSymbolConfirmation(documentSelection)
+    case .never: .onSiteProcess(documentSelection)
+    }
   }
 
   func mrzMockData() {

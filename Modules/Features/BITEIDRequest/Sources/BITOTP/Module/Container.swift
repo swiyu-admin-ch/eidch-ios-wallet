@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Foundation
 import NavigatorUI
 
@@ -33,14 +33,6 @@ extension Container {
 
   // MARK: Internal
 
-  var otpEmailViewModel: Factory<OTPEmailViewModel> {
-    self { @MainActor in OTPEmailViewModel() }
-  }
-
-  var otpCodeViewModel: ParameterFactory<(String, Callback<String>), OTPCodeViewModel> {
-    self { @MainActor in OTPCodeViewModel(email: $0, onToastMessage: $1.handler) }
-  }
-
   var otpRequestRepository: Factory<OTPRequestRepositoryProtocol> {
     self { OTPRequestRepository() }
   }
@@ -55,5 +47,17 @@ extension Container {
 
   var verifyOTPUseCase: Factory<VerifyOTPUseCaseProtocol> {
     self { VerifyOTPUseCase() }
+  }
+}
+
+@MainActor
+extension Container {
+
+  var otpEmailViewModel: Factory<OTPEmailViewModel> {
+    self { OTPEmailViewModel() }
+  }
+
+  var otpCodeViewModel: ParameterFactory<(String, Callback<String>), OTPCodeViewModel> {
+    self { OTPCodeViewModel(email: $0, onToastMessage: $1.handler) }
   }
 }

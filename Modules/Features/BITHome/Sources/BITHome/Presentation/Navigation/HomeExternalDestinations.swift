@@ -1,3 +1,4 @@
+import BITAppInfo
 import BITCredential
 import BITCredentialShared
 import BITInvitation
@@ -9,6 +10,7 @@ public enum HomeExternalDestinations: NavigationViews {
   case deeplink(URL)
   case offer(VerifiableCredential)
   case credentialDetail(CredentialDetailInput)
+  case notice(Notice)
   case settings
   case betaId
   case eIDRequest

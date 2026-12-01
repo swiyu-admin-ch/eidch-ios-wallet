@@ -32,7 +32,6 @@ extension EIDRequestStatus {
     case agentReview = "WAITING_FOR_VERIFICATION_APPROVAL"
     case cancelled = "CANCELLED"
     case expired = "TIMEOUT"
-    case unknown = "UNKNOWN"
     case refused = "REFUSED"
     case autoVerification = "IN_AUTO_VERIFICATION"
     case closed = "CLOSED"

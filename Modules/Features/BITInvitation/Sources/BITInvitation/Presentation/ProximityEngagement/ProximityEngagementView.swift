@@ -2,7 +2,7 @@ import BITL10n
 import BITNavigation
 import BITQRCode
 import BITTheming
-import Factory
+import FactoryKit
 import SwiftUI
 
 // MARK: - ProximityEngagementView
@@ -19,9 +19,7 @@ struct ProximityEngagementView: View {
 
   var body: some View {
     Content(
-      qrCodePayload: viewModel.qrCodePayload,
-      isErrorPopupPresented: $viewModel.isErrorPopupPresented,
-      error: $viewModel.error,
+      state: viewModel.state,
       closeAction: { navigator.returnToHomeSafely() },
       closeErrorViewAction: viewModel.closeErrorView)
       .navigate(to: $viewModel.destination)
@@ -47,17 +45,13 @@ extension ProximityEngagementView {
     // MARK: Lifecycle
 
     init(
-      qrCodePayload: String?,
-      isErrorPopupPresented: Binding<Bool>,
-      error: Binding<Error?>,
+      state: ProximityEngagementViewModel.State,
       closeAction: @escaping () -> Void = {},
       closeErrorViewAction: @escaping () -> Void = {})
     {
-      self.qrCodePayload = qrCodePayload
+      self.state = state
       self.closeAction = closeAction
       self.closeErrorViewAction = closeErrorViewAction
-      self.isErrorPopupPresented = isErrorPopupPresented
-      self.error = error
     }
 
     // MARK: Internal
@@ -76,20 +70,19 @@ extension ProximityEngagementView {
             .ignoresSafeArea()
         }
         .popup(isPresented: isErrorPopupPresented) {
-          if let error = error.wrappedValue {
+          if case .error(let error, let errorCode) = state {
             if orientation.isPortrait {
-              errorView(error)
+              errorView(error, errorCode: errorCode)
             } else {
               HStack {
                 Spacer()
-                errorView(error)
+                errorView(error, errorCode: errorCode)
               }
             }
           }
         } customize: {
           $0.type(.floater())
             .appearFrom(.bottomSlide)
-            .autohideIn(voiceOverEnabled ? nil : 7)
         }
         .toolbarBackground(.hidden, for: .navigationBar)
         .navigationTitle(L10n.tkProximityEngagementTitle)
@@ -99,14 +92,24 @@ extension ProximityEngagementView {
     // MARK: Private
 
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @Environment(\.invitationTabBarInset) private var bottomInset
 
     @Orientation private var orientation
 
-    private let qrCodePayload: String?
+    private let state: ProximityEngagementViewModel.State
     private let closeAction: () -> Void
     private let closeErrorViewAction: () -> Void
-    private let isErrorPopupPresented: Binding<Bool>
-    private let error: Binding<Error?>
+
+    private var isErrorPopupPresented: Binding<Bool> {
+      Binding(
+        get: {
+          if case .error = state {
+            return true
+          }
+          return false
+        },
+        set: { _ in })
+    }
 
     private func qrText() -> some View {
       Text(L10n.tkProximityEngagementPrimary)
@@ -119,14 +122,15 @@ extension ProximityEngagementView {
     private func qrCodeCard() -> some View {
       Card(background: .color(ThemingAssets.Brand.Core.white.swiftUIColor)) {
         ZStack {
-          EdrQRCodeView(content: qrCodePayload ?? "", correctionLevel: .medium)
-            .aspectRatio(1, contentMode: .fit)
-            .opacity(qrCodePayload == nil ? 0 : 1)
-            .accessibilityLabel(L10n.tkProximityEngagementQrCodeAltText)
-            .accessibilityHidden(qrCodePayload == nil)
-          progressView()
-            .opacity(qrCodePayload == nil ? 1 : 0)
-            .accessibilityHidden(qrCodePayload != nil)
+          switch state {
+          case .qrCode(let qrCode):
+            EdrQRCodeView(content: qrCode, correctionLevel: .medium)
+              .aspectRatio(1, contentMode: .fit)
+              .accessibilityLabel(L10n.tkProximityEngagementQrCodeAltText)
+          case .error,
+               .loading:
+            progressView()
+          }
         }
       }
       .padding(.horizontal, .x4)
@@ -142,20 +146,21 @@ extension ProximityEngagementView {
     }
 
     @ViewBuilder
-    private func errorView(_ error: Error) -> some View {
+    private func errorView(_ error: Error, errorCode: String) -> some View {
       let invitationError = error as? InvitationError ?? .invalidQRCode()
       Notification(
         image: invitationError.icon,
         imageColor: ThemingAssets.Label.primary.swiftUIColor,
         title: invitationError.primaryText,
         titleColor: ThemingAssets.Label.primary.swiftUIColor,
-        content: invitationError.secondaryText ?? String(),
+        content: (invitationError.secondaryText ?? "") + " (\(errorCode))",
         contentColor: ThemingAssets.Label.secondary.swiftUIColor,
         closeAction: closeErrorViewAction,
         background: ThemingAssets.Background.tertiary.swiftUIColor,
         closeButtonStyle: .secondary)
         .frame(maxWidth: orientation.isPortrait ? .infinity : tipViewMaxWidth)
         .padding(.horizontal, orientation.isPortrait ? .x3 : .x1)
+        .padding(.bottom, bottomInset)
     }
   }
 }
@@ -163,7 +168,7 @@ extension ProximityEngagementView {
 #if DEBUG
 #Preview {
   NavigationStack {
-    ProximityEngagementView.Content(qrCodePayload: "https://swiyu", isErrorPopupPresented: .constant(false), error: .constant(nil))
+    ProximityEngagementView.Content(state: .qrCode("https://swiyu"))
   }
 }
 #endif

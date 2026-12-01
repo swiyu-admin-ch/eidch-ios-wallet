@@ -1,6 +1,7 @@
+import BITCore
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import Foundation
 import NavigatorUI
 import Observation
@@ -9,11 +10,7 @@ import Observation
 
 @MainActor
 @Observable
-class OTPEmailViewModel {
-
-  // MARK: Lifecycle
-
-  init() { }
+final class OTPEmailViewModel: ViewModel {
 
   // MARK: Internal
 
@@ -99,22 +96,24 @@ class OTPEmailViewModel {
   }
 
   private func showToast(_ message: String) {
-    toast = Toast(message, type: .error)
+    toast = Toast(message)
   }
 
   private func handle(_ error: OTPError) {
+    let errorEvent = log(error)
+
     switch error {
     case .serviceDeactivated:
-      destination = .error(.OTP.unavailable)
+      destination = .error(.unavailable(errorEvent))
     case .forbiddenEmail,
          .invalidFormat:
       errorMessage = error.inlineMessage
     case .invalidClientAttestation:
-      destination = .error(.Setup.clientAttestation)
+      destination = .error(.clientAttestation(errorEvent))
     case .otpExpired,
          .tooManyRequests,
          .unknown:
-      destination = .error(.retry(error, retryAction))
+      destination = .error(.retry(errorEvent, retryAction))
     }
   }
 

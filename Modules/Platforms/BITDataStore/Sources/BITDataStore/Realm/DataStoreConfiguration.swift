@@ -1,11 +1,11 @@
-import Factory
+import FactoryKit
 import Foundation
 import RealmSwift
 import Spyable
 
 // MARK: - DataStoreConfigurationManagerProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol DataStoreConfigurationManagerProtocol: Sendable {
 
   var configuration: Realm.Configuration { get }

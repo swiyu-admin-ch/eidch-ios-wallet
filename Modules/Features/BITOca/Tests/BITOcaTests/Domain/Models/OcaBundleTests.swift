@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITClaimsPathPointer
 @testable import BITOca
@@ -23,21 +23,21 @@ final class OcaBundleTests: XCTestCase {
     let ocaBundle = OcaBundle.Mock.elfa
 
     XCTAssertEqual(ocaBundle.captureBases.count, 2)
-    XCTAssertEqual(ocaBundle.captureBases[0].digest, "IBiT1Hjy50PCdVDp-EQLDePluS93MmJrWg5hKePPVzdq")
-    XCTAssertEqual(ocaBundle.captureBases[1].digest, "ILFKGCCSyscqnYnMYl6QR-zD0UoNHuNqPpm9-5yiGMLz")
+    XCTAssertEqual(ocaBundle.captureBases[0].digest, "II4JjRWvOcy-O9TG6gW0TQYWTmchebUHmzc78B5rfIIs")
+    XCTAssertEqual(ocaBundle.captureBases[1].digest, "IOTBXEcL29QfbWzlASQ6edo99GXEaM2plPbghjweJiiE")
     XCTAssertEqual(ocaBundle.captureBases[0].attributes.count, 1)
     XCTAssertEqual(ocaBundle.captureBases[1].attributes.count, 17)
 
     let encodingOverlays = ocaBundle.overlays.compactMap { $0 as? CharacterEncodingOverlay1x0 }
     XCTAssertEqual(encodingOverlays.count, 1)
 
-    let dataSourceOverlays = ocaBundle.overlays.compactMap { $0 as? DataSourceOverlay1x0 }
+    let dataSourceOverlays = ocaBundle.overlays.compactMap { $0 as? DataSourceOverlay2x0 }
     XCTAssertEqual(dataSourceOverlays.count, 1)
 
     let formatOverlays = ocaBundle.overlays.compactMap { $0 as? FormatOverlay1x0 }
     XCTAssertEqual(formatOverlays.count, 1)
 
-    let labelOverlays = ocaBundle.overlays.compactMap { $0 as? LabelOverlay1x0 }
+    let labelOverlays = ocaBundle.overlays.compactMap { $0 as? LabelOverlay1x1 }
     XCTAssertEqual(labelOverlays.count, 10)
 
     let metaOverlays = ocaBundle.overlays.compactMap { $0 as? MetaOverlay1x0 }
@@ -81,18 +81,6 @@ final class OcaBundleTests: XCTestCase {
     XCTAssertEqual(ocaBundle.overlays.count, 13)
   }
 
-  func testDecode_dataSource1x0SimpleSample() throws {
-    let ocaBundle = OcaBundle.Mock.dataSource1x0SimpleSample
-
-    XCTAssertEqual(ocaBundle.captureBases.count, 1)
-    XCTAssertEqual(ocaBundle.overlays.count, 1)
-
-    let dataSourceOverlay = try XCTUnwrap(ocaBundle.overlays.first as? DataSourceOverlay1x0)
-    XCTAssertEqual(dataSourceOverlay.captureBaseDigest, "IL00eAbH9tHLBN0s6qIZyVVmm6vYA3wsakyqnFMU1nL4")
-    XCTAssertEqual(dataSourceOverlay.format, "vc+sd-jwt")
-    XCTAssertEqual(dataSourceOverlay.attributeSources["key"], [.string("firstnames"), .index(1)])
-  }
-
   func testDecode_nested() {
     let ocaBundle = OcaBundle.Mock.nested
 
@@ -127,13 +115,13 @@ final class OcaBundleTests: XCTestCase {
 
   func testInit_argumentsPassed() throws {
     let bases = [CaptureBase1x0(digest: "digest", attributes: ["attribute": .text], classification: nil, flaggedAttributes: nil)]
-    let overlays = [DataSourceOverlay1x0(captureBaseDigest: "digest", format: "format", attributeSources: ["attribute": [.string(".jsonPath")]])]
+    let overlays = [DataSourceOverlay2x0(captureBaseDigest: "digest", format: "format", attributeSources: ["attribute": [.string(".jsonPath")]])]
     _ = try OcaBundle(captureBases: bases, overlays: overlays)
 
     XCTAssertEqual(attributesGeneratorSpy.generateFromReceivedOcaBundle?.captureBases.count, 1)
     XCTAssertEqual(attributesGeneratorSpy.generateFromReceivedOcaBundle?.captureBases[0] as? CaptureBase1x0, bases[0])
     XCTAssertEqual(attributesGeneratorSpy.generateFromReceivedOcaBundle?.overlays.count, 1)
-    XCTAssertEqual(attributesGeneratorSpy.generateFromReceivedOcaBundle?.overlays[0] as? DataSourceOverlay1x0, overlays[0])
+    XCTAssertEqual(attributesGeneratorSpy.generateFromReceivedOcaBundle?.overlays[0] as? DataSourceOverlay2x0, overlays[0])
   }
 
   func testGetAttributes_noDigestGiven_returnsAll() throws {
@@ -194,29 +182,6 @@ final class OcaBundleTests: XCTestCase {
     XCTAssertEqual(metaOverlays.count, 2)
     let orderOverlays = ocaBundle.getLatestOverlaysOfType(overlayType: .order, digest: Self.nestedCaptureBase1Digest)
     XCTAssertEqual(orderOverlays.count, 1)
-  }
-
-  func testGetLatestOverlaysOfType_oldVersionOnly_returnsOldOverlay() throws {
-    let captureBase = CaptureBase1x0(digest: "digest", attributes: ["attribute": .text], classification: nil, flaggedAttributes: nil)
-    let overlay = DataSourceOverlay1x0(captureBaseDigest: "digest", format: "vc+sd-jwt", attributeSources: ["attribute": [.string("claim")]])
-    let ocaBundle = try OcaBundle(captureBases: [captureBase], overlays: [overlay])
-
-    let dataSourceOverlays = ocaBundle.getLatestOverlaysOfType(overlayType: .dataSource, digest: "digest")
-
-    XCTAssertEqual(dataSourceOverlays.count, 1)
-    XCTAssertEqual(dataSourceOverlays[0] as? DataSourceOverlay1x0, overlay)
-  }
-
-  func testGetLatestOverlaysOfType_twoVersions_returnsLatestOverlay() throws {
-    let captureBase = CaptureBase1x0(digest: "digest", attributes: ["attribute": .text], classification: nil, flaggedAttributes: nil)
-    let oldOverlay = DataSourceOverlay1x0(captureBaseDigest: "digest", format: "vc+sd-jwt", attributeSources: ["attribute": [.string("claim")]])
-    let overlay = DataSourceOverlay2x0(captureBaseDigest: "digest", format: "dc+sd-jwt", attributeSources: ["attribute": [.string("claim")]])
-    let ocaBundle = try OcaBundle(captureBases: [captureBase], overlays: [oldOverlay, overlay])
-
-    let dataSourceOverlays = ocaBundle.getLatestOverlaysOfType(overlayType: .dataSource, digest: "digest")
-
-    XCTAssertEqual(dataSourceOverlays.count, 1)
-    XCTAssertEqual(dataSourceOverlays[0] as? DataSourceOverlay2x0, overlay)
   }
 
   func testRootCaptureBase_resolvesRoot() throws {

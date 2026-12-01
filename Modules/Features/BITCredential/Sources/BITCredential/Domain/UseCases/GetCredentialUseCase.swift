@@ -1,11 +1,11 @@
 import BITCredentialShared
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - GetCredentialUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol GetCredentialUseCaseProtocol: Sendable {
   func callAsFunction(id: UUID) async throws -> CredentialProtocol
 }

@@ -1,6 +1,6 @@
 import BITAVWrapper
 import BITEIDRequestShared
-import Factory
+import FactoryKit
 import Foundation
 import NavigatorUI
 import Spyable
@@ -17,71 +17,87 @@ extension Container {
   // MARK: Internal
 
   var scanDocumentViewModel: Factory<ScanDocumentViewModel> {
-    self { @MainActor in ScanDocumentViewModel() }
+    self { ScanDocumentViewModel() }
   }
 
   var scanDocumentSubmitViewModel: ParameterFactory<ScanDocumentOutput, ScanDocumentSubmitViewModel> {
-    self { @MainActor in ScanDocumentSubmitViewModel(scanDocumentOutput: $0) }
+    self { ScanDocumentSubmitViewModel(scanDocumentOutput: $0) }
   }
 
   var scanDocumentImageOverviewViewModel: ParameterFactory<ScanResultEntryImage, ScanDocumentImageOverviewViewModel> {
-    self { @MainActor in ScanDocumentImageOverviewViewModel(image: $0) }
+    self { ScanDocumentImageOverviewViewModel(image: $0) }
+  }
+
+  var cameraAccessibilityFeedback: Factory<CameraAccessibilityFeedbackProtocol> {
+    self { CameraAccessibilityFeedback() }
+  }
+
+  var cameraOffDebounceDuration: Factory<Duration> {
+    self { .seconds(2) }
   }
 
   var recordDocumentViewModel: Factory<RecordDocumentViewModel> {
-    self { @MainActor in RecordDocumentViewModel() }
+    self { RecordDocumentViewModel() }
   }
 
   var recordSelfieViewModel: Factory<RecordSelfieViewModel> {
-    self { @MainActor in RecordSelfieViewModel() }
+    self { RecordSelfieViewModel() }
   }
 
   var queueInformationViewModel: ParameterFactory<Date, QueueInformationViewModel> {
-    self { @MainActor in QueueInformationViewModel(onlineSessionStartDate: $0) }
+    self { QueueInformationViewModel(onlineSessionStartDate: $0) }
   }
 
-  var walletPairingViewModel: Factory<WalletPairingViewModel> {
-    self { @MainActor in WalletPairingViewModel() }
+  var walletPairingViewModel: ParameterFactory<String, WalletPairingViewModel> {
+    self { WalletPairingViewModel(caseId: $0) }
   }
 
   var walletPairingListViewModel: ParameterFactory<String, WalletPairingListViewModel> {
-    self { @MainActor in WalletPairingListViewModel(caseId: $0) }
+    self { WalletPairingListViewModel(caseId: $0) }
   }
 
   var avIdentityCheckViewModel: ParameterFactory<String, AVIdentityCheckViewModel> {
-    self { @MainActor in AVIdentityCheckViewModel(caseId: $0) }
+    self { AVIdentityCheckViewModel(caseId: $0) }
   }
 
   var legalRepresentantViewModel: Factory<LegalRepresentantViewModel> {
-    self { @MainActor in LegalRepresentantViewModel() }
+    self { LegalRepresentantViewModel() }
   }
 
   var legalRepresentantConsentViewModel: ParameterFactory<String, LegalRepresentantConsentViewModel> {
-    self { @MainActor in LegalRepresentantConsentViewModel(caseId: $0) }
+    self { LegalRepresentantConsentViewModel(caseId: $0) }
   }
 
   var legalRepresentantVerificationViewModel: ParameterFactory<String, LegalRepresentantVerificationViewModel> {
-    self { @MainActor in LegalRepresentantVerificationViewModel(caseId: $0) }
+    self { LegalRepresentantVerificationViewModel(caseId: $0) }
   }
 
   var legalRepresentantQRCodeViewModel: ParameterFactory<String, LegalRepresentantQRCodeViewModel> {
-    self { @MainActor in LegalRepresentantQRCodeViewModel(caseId: $0) }
+    self { LegalRepresentantQRCodeViewModel(caseId: $0) }
   }
 
   var walletPairingOfferViewModel: ParameterFactory<(Void) -> Void, WalletPairingOfferViewModel> {
-    self { @MainActor in WalletPairingOfferViewModel($0) }
+    self { WalletPairingOfferViewModel($0) }
   }
 
   var legalRepresentantConsentStateViewModel: ParameterFactory<RequestCaseViewState, LegalRepresentantConsentStateViewModel> {
-    self { @MainActor in LegalRepresentantConsentStateViewModel(state: $0) }
+    self { LegalRepresentantConsentStateViewModel(state: $0) }
   }
 
   var documentSelectionViewModel: Factory<DocumentSelectionViewModel> {
-    self { @MainActor in DocumentSelectionViewModel() }
+    self { DocumentSelectionViewModel() }
+  }
+
+  var chipSymbolConfirmationViewModel: ParameterFactory<DocumentSelection, ChipSymbolConfirmationViewModel> {
+    self { ChipSymbolConfirmationViewModel(documentSelection: $0) }
+  }
+
+  var onSiteProcessViewModel: ParameterFactory<DocumentSelection, OnSiteProcessViewModel> {
+    self { OnSiteProcessViewModel(documentSelection: $0) }
   }
 
   var setupViewModel: Factory<SetupViewModel> {
-    self { @MainActor in
+    self {
       #if targetEnvironment(simulator)
       MockSetupViewModel()
       #else
@@ -90,28 +106,24 @@ extension Container {
     }
   }
 
-  var setupSDKErrorViewModel: ParameterFactory<(ErrorWrapper, (Void) -> Void), SetupSDKErrorViewModel> {
-    self { @MainActor in SetupSDKErrorViewModel(error: $0, callback: $1) }
-  }
-
   var nfcScanViewModel: Factory<NFCScanViewModel> {
-    self { @MainActor in NFCScanViewModel() }
+    self { NFCScanViewModel() }
   }
 
   var submitEIDRequestFilesViewModel: Factory<SubmitEIDRequestFilesViewModel> {
-    self { @MainActor in SubmitEIDRequestFilesViewModel() }
+    self { SubmitEIDRequestFilesViewModel() }
   }
 
   var nfcScanResultViewModel: ParameterFactory<AVBeamPackageResult, NFCScanResultViewModel> {
-    self { @MainActor in NFCScanResultViewModel(package: $0) }
+    self { NFCScanResultViewModel(package: $0) }
   }
 
   var eidRequestFlowCoordinator: Factory<EIDRequestFlowCoordinatorProtocol> {
-    self { @MainActor in EIDRequestFlowCoordinator() }.singleton
+    self { EIDRequestFlowCoordinator() }.singleton
   }
 
   var pushPermissionViewModel: ParameterFactory<EIDRequestCase, PushPermissionViewModel> {
-    self { @MainActor in PushPermissionViewModel($0) }
+    self { PushPermissionViewModel($0) }
   }
 }
 
@@ -161,7 +173,7 @@ extension Container {
 
   public var avSocketUrl: Factory<URL> {
     self {
-      guard let url = URL(string: "wss://av.admin.ch/nfc/ws1/validate") else {
+      guard let url = URL(string: "wss://av.admin.ch/nfc/ws2/validate") else {
         fatalError("No valid socket URL for AV")
       }
       return url
@@ -291,7 +303,6 @@ extension Container {
       .readyForFinalEntitlementCheck,
       .inQueue,
       .refused,
-      .unknown,
       .expired,
       .cancelled,
       .agentReview,
@@ -302,8 +313,8 @@ extension Container {
     self { GetLegalRepresentantVerificationQRCodeUseCase() }
   }
 
-  var getLegalRepresentantPresentationRequestContextUseCase: Factory<GetLegalRepresentantPresentationRequestContextUseCaseProtocol> {
-    self { GetLegalRepresentantPresentationRequestContextUseCase() }
+  var getLegalRepresentantAuthorizationRequestContextUseCase: Factory<GetLegalRepresentantAuthorizationRequestContextUseCaseProtocol> {
+    self { GetLegalRepresentantAuthorizationRequestContextUseCase() }
   }
 
   var validateAttestationsUseCase: Factory<ValidateAttestationsUseCaseProtocol> {
@@ -366,16 +377,8 @@ extension Container {
     self { CompareScanDocumentOutputUseCase() }
   }
 
-  var updateInputFileUseCase: Factory<UpdateInputFileUseCaseProtocol> {
-    self { UpdateInputFileUseCase() }
-  }
-
   var registerPushTokenUseCase: Factory<RegisterPushTokenUseCaseProtocol> {
     self { RegisterPushTokenUseCase() }
-  }
-
-  var enablePushNotificationsUseCase: Factory<EnablePushNotificationsUseCaseProtocol> {
-    self { @MainActor in EnablePushNotificationsUseCase() }
   }
 
   var saveWalletPairingIdUseCase: Factory<SaveWalletPairingIdUseCaseProtocol> {
@@ -393,6 +396,25 @@ extension Container {
   var resetRequestCasePairingUseCase: Factory<ResetRequestCasePairingUseCaseProtocol> {
     self { ResetRequestCasePairingUseCase() }
   }
+
+  var isNFCChipAvailableUseCase: Factory<IsNFCChipAvailableUseCaseProtocol> {
+    self { IsNFCChipAvailableUseCase() }
+  }
+}
+
+// MARK: - UseCases (main actor)
+
+@MainActor
+extension Container {
+
+  var updateInputFileUseCase: Factory<UpdateInputFileUseCaseProtocol> {
+    self { UpdateInputFileUseCase() }
+  }
+
+  var enablePushNotificationsUseCase: Factory<EnablePushNotificationsUseCaseProtocol> {
+    self { EnablePushNotificationsUseCase() }
+  }
+
 }
 
 @MainActor
@@ -401,17 +423,17 @@ extension Container {
   // MARK: Public
 
   public var requestCasePollingManager: Factory<RequestCasePollingProtocol> {
-    self { @MainActor in RequestCasePollingManager() }
+    self { RequestCasePollingManager() }
   }
 
   // MARK: Internal
 
   var walletPairingPollingManager: Factory<WalletPairingPollingProtocol> {
-    self { @MainActor in WalletPairingPollingManager() }
+    self { WalletPairingPollingManager() }
   }
 
   var recordingStateManager: Factory<RecordingStateProtocol> {
-    self { @MainActor in RecordingStateManager() }
+    self { RecordingStateManager() }
   }
 
 }

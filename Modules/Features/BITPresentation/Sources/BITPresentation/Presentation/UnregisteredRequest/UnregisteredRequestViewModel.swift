@@ -1,3 +1,4 @@
+import BITCore
 import BITNavigation
 import Foundation
 import NavigatorUI
@@ -6,11 +7,11 @@ import NavigatorUI
 
 @MainActor
 @Observable
-class UnregisteredRequestViewModel {
+class UnregisteredRequestViewModel: ViewModel {
 
   // MARK: Lifecycle
 
-  init(context: PresentationRequestContext) {
+  init(context: AuthorizationRequestContext) {
     self.context = context
   }
 
@@ -19,13 +20,7 @@ class UnregisteredRequestViewModel {
   var destination: PresentationDestinations?
 
   func proceed() {
-    if context.compatibleCredentials.isEmpty {
-      destination = .noCompatibleCredential(context)
-    } else if context.compatibleCredentials.count > 1 {
-      destination = .compatibleCredentials(context)
-    } else {
-      destination = .requestReview(context)
-    }
+    destination = .requestReview(context)
   }
 
   func cancel(_ navigator: Navigator) {
@@ -34,5 +29,5 @@ class UnregisteredRequestViewModel {
 
   // MARK: Private
 
-  private let context: PresentationRequestContext
+  private let context: AuthorizationRequestContext
 }

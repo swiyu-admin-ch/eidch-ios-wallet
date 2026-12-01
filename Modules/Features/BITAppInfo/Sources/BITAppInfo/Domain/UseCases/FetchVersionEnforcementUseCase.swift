@@ -1,10 +1,10 @@
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - FetchVersionEnforcementUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol FetchVersionEnforcementUseCaseProtocol: Sendable {
   func callAsFunction() async throws -> VersionEnforcement?
 }

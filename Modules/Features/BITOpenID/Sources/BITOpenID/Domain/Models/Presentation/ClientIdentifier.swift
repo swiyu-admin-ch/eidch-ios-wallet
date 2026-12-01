@@ -1,3 +1,4 @@
+import BITCore
 import Foundation
 
 // MARK: - ClientIdentifier
@@ -64,6 +65,12 @@ extension ClientIdentifier {
 
 // MARK: - ClientIdentifierError
 
-enum ClientIdentifierError: Error, Equatable {
-  case invalidClientId
+enum ClientIdentifierError: String, AppError {
+  case invalidClientId = "CI300"
+
+  var failureReason: String? {
+    switch self {
+    case .invalidClientId: "Client identifier in authorization request has invalid format"
+    }
+  }
 }

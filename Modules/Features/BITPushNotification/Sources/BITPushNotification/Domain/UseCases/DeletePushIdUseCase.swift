@@ -1,9 +1,9 @@
-import Factory
+import FactoryKit
 import Spyable
 
 // MARK: - DeletePushIdUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol DeletePushIdUseCaseProtocol: Sendable {
   func callAsFunction(_ pushId: String) async throws
 }

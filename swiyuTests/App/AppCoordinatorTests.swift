@@ -1,7 +1,7 @@
 import BITAppAuth
 import BITCore
 import BITHome
-import Factory
+import FactoryKit
 import Foundation
 import NavigatorUI
 import Testing

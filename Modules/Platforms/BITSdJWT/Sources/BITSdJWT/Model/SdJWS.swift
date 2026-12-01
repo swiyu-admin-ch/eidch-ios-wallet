@@ -2,7 +2,7 @@ import BITClaimsPathPointer
 import BITCore
 import BITCrypto
 import BITJWT
-import Factory
+import FactoryKit
 import Foundation
 
 // MARK: - SdJWS

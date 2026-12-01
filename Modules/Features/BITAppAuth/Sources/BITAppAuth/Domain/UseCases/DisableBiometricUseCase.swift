@@ -1,9 +1,9 @@
-import Factory
+import FactoryKit
 import Spyable
 
 // MARK: - DisableBiometricUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol DisableBiometricUseCaseProtocol: Sendable {
   func callAsFunction() throws
 }

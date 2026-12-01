@@ -1,7 +1,7 @@
 import BITAppAuth
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import NavigatorUI
 import SwiftUI
 
@@ -12,25 +12,25 @@ struct SecuritySettingsView: View {
   // MARK: Internal
 
   var body: some View {
-    SettingsPage(title: L10n.tkSettingsSecurityPrivacyTitle) {
-      SettingsSection(title: L10n.tkSettingsSecurityPrivacySecuritySectionTitle) {
+    SettingsPage(title: L10n.settingsGeneralSecurityPrivacyScreenTitle) {
+      SettingsSection(title: L10n.settingsGeneralSecurityPrivacySecuritySectionTitle) {
         SettingsItem(
           image: Assets.lock.swiftUIImage,
-          title: L10n.tkSettingsSecurityPrivacySecurityChangePassword,
+          title: L10n.settingsGeneralSecurityPrivacySecurityChangePasswordBody,
           type: .navigation { navigator.navigate(to: SettingsDestinations.changePassword(viewModel)) })
         SettingsItem(
           image: viewModel.biometricType.image,
-          title: L10n.tkSettingsSecurityPrivacySecurityUnlock(viewModel.biometricType.text),
+          title: L10n.settingsGeneralSecurityPrivacySecurityUnlockBiometricBody(viewModel.biometricType.text),
           detail: viewModel.biometricItemDetail,
           type: viewModel.biometricItemType,
           hasDivider: false)
       }
 
-      SettingsSection(title: L10n.tkSettingsSecurityPrivacyDataProtectionSectionTitle) {
+      SettingsSection(title: L10n.settingsGeneralSecurityPrivacyDataProtectionSectionTitle) {
         SettingsItem(
           image: Assets.diagnostic.swiftUIImage,
-          title: L10n.tkSettingsSecurityPrivacyDataProtectionShareDataPrimary,
-          detail: L10n.tkSettingsSecurityPrivacyDataProtectionShareDataSecondary,
+          title: L10n.settingsGeneralSecurityPrivacyDataProtectionShareDataBody,
+          detail: L10n.settingsGeneralSecurityPrivacyDataProtectionShareDataNote,
           type: .toggle(isOn: $viewModel.isAnalyticsEnabled, isLoading: $viewModel.isAnalyticsLoading) {
             Task {
               await viewModel.updateAnalyticsStatus()
@@ -38,16 +38,16 @@ struct SecuritySettingsView: View {
           })
         SettingsItem(
           icon: .empty,
-          title: L10n.tkSettingsSecurityPrivacyDataProtectionDiagnosticData,
+          title: L10n.settingsGeneralSecurityPrivacyDataProtectionDiagnosticDataBody,
           type: .navigation { navigator.navigate(to: SettingsDestinations.diagnosticData) })
         SettingsItem(
           image: Assets.activityHistory.swiftUIImage,
-          title: L10n.tkSettingsSecurityPrivacyDataProtectionActivityHistory,
+          title: L10n.settingsGeneralSecurityPrivacyDataProtectionActivityHistoryBody,
           type: .navigation { navigator.navigate(to: SettingsDestinations.activityHistory) })
         SettingsItem(
           image: Assets.privacy.swiftUIImage,
-          title: L10n.tkSettingsSecurityPrivacyDataProtectionPrivacyPolicyLinkText,
-          type: .link(L10n.tkSettingsSecurityPrivacyDataProtectionPrivacyPolicyLinkValue),
+          title: L10n.settingsGeneralSecurityPrivacyDataProtectionPrivacyPolicyLinkText,
+          type: .link(L10n.settingsGeneralSecurityPrivacyDataProtectionPrivacyPolicyLinkValue),
           hasDivider: false)
       }
     }

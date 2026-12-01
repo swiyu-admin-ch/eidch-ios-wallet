@@ -1,33 +1,30 @@
+import BITCore
 import BITL10n
 import BITSettings
-import Factory
+import FactoryKit
 import Foundation
 import SwiftUI
 
 @MainActor
 @Observable
-class PrivacyPermissionViewModel {
-
-  // MARK: Lifecycle
-
-  init(router: OnboardingInternalRoutes) {
-    self.router = router
-  }
+class PrivacyPermissionViewModel: ViewModel {
 
   // MARK: Internal
 
+  var destination: OnboardingDestinations?
+
   func updatePrivacyPolicy(to value: Bool) async {
-    router.context.analyticsOptIn = value
-    router.pinCodeInformation()
+    context.analyticsOptIn = value
+    destination = .pinCodeInformation
   }
 
-  func openPrivacyPolicy() {
+  func openPrivacyPolicy(_ openURL: OpenURLAction) {
     guard let url = URL(string: L10n.tkOnboardingAnalyticsTertiaryLinkValue) else { return }
-    router.openExternalLink(url: url)
+    openURL(url)
   }
 
   // MARK: Private
 
-  private let router: OnboardingInternalRoutes
+  @ObservationIgnored @Injected(\.onboardingContext) private var context
 
 }

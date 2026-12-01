@@ -1,6 +1,7 @@
 // swiftlint:disable implicitly_unwrapped_optional force_unwrapping
 
-import Factory
+import FactoryKit
+import FactoryTesting
 import Foundation
 import Testing
 @testable import BITAnyCredentialFormat
@@ -13,13 +14,12 @@ import Testing
 
 // MARK: - CredentialStatusValidatorTests
 
-@Suite
+@Suite(.container)
 struct CredentialStatusValidatorTests {
 
   // MARK: Lifecycle
 
   init() {
-    Container.shared.reset()
     registerMocks()
     createSuccessState()
     validator = CredentialStatusValidator()
@@ -259,8 +259,7 @@ struct CredentialStatusValidatorTests {
 
   private func createSuccessState() {
     selectCredentialBundleItemUseCase.callAsFunctionClosure = {
-      guard let item = $0.bundleItems.first else { throw CredentialError.noBundleItem }
-      return item
+      $0.bundleItems.first!
     }
     createAnyCredentialUseCase.executeFromFormatReturnValue = anyCredentialMock
     statusValidator.validateIssuerReturnValue = .valid

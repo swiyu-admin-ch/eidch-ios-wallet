@@ -3,7 +3,7 @@ import BITL10n
 import BITOpenID
 import BITPresentation
 import BITQRCode
-import Factory
+import FactoryKit
 import Foundation
 import NavigatorUI
 
@@ -11,7 +11,7 @@ import NavigatorUI
 
 @MainActor
 @Observable
-final class ProximityEngagementViewModel: Vibrating {
+final class ProximityEngagementViewModel: ViewModel, Vibrating {
 
   // MARK: Lifecycle
 
@@ -21,22 +21,26 @@ final class ProximityEngagementViewModel: Vibrating {
 
   // MARK: Internal
 
-  var qrCodePayload: String?
+  enum State {
+    case loading
+    case qrCode(String)
+    case error(_ error: Error, errorCode: String)
+  }
 
-  var error: Error?
-  var isErrorPopupPresented = false
+  var state = State.loading
   var destination: InvitationDestinations?
 
   func start() {
     guard proximityTask == nil else { return }
-    qrCodePayload = nil
+    state = .loading
     startObservingState()
   }
 
   func closeErrorView() {
-    error = nil
-    isErrorPopupPresented = false
     destination = nil
+    proximityTask?.cancel()
+    proximityTask = nil
+    start()
   }
 
   // MARK: Private
@@ -45,12 +49,6 @@ final class ProximityEngagementViewModel: Vibrating {
   @ObservationIgnored @Injected(\.invitationErrorMapper) private var invitationErrorMapper: InvitationErrorMapping
 
   @ObservationIgnored private var proximityTask: Task<Void, Never>?
-
-  private func reset() {
-    proximityTask?.cancel()
-    proximityTask = nil
-    qrCodePayload = nil
-  }
 
   private func startObservingState() {
     proximityTask?.cancel()
@@ -72,16 +70,15 @@ final class ProximityEngagementViewModel: Vibrating {
 
   private func handleError(_ error: Error) {
     vibrate(.error)
-
+    let errorEvent = log(error)
     let mappedError = invitationErrorMapper(error)
-    self.error = mappedError
-    isErrorPopupPresented = true
+    state = .error(mappedError, errorCode: errorEvent.displayCode)
   }
 
   private func handleProximityEvent(_ event: ProximityEngagementEvent) throws {
     switch event {
     case .qrCode(let qrCode):
-      qrCodePayload = qrCode
+      state = .qrCode(qrCode)
     case .request(let context):
       destination = .external(.presentation(context))
     }

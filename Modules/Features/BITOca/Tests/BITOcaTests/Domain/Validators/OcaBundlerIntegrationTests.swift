@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Spyable
 import XCTest
 @testable import BITCore
@@ -17,7 +17,7 @@ final class OcaBundlerIntegrationTests: XCTestCase {
   func testCreateOcaBundle_validElfa_createsValid() throws {
     let ocaBundle = try OcaBundler().createOcaBundle(OcaBundle.Mock.elfaData)
     XCTAssertEqual(ocaBundle.captureBases.count, 2)
-    XCTAssertEqual(ocaBundle.overlays.count, 26)
+    XCTAssertEqual(ocaBundle.overlays.count, 25)
   }
 
   func testCreateOcaBundle_nested_createsValid() throws {

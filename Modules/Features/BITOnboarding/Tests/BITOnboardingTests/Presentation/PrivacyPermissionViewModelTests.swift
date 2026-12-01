@@ -1,3 +1,4 @@
+import FactoryKit
 import Foundation
 import Spyable
 import XCTest
@@ -12,29 +13,38 @@ final class PrivacyPermissionViewModelTests: XCTestCase {
   override func setUp() {
     super.setUp()
 
-    router = OnboardingRouter()
-    viewModel = PrivacyPermissionViewModel(router: router)
+    let context = OnboardingContext()
+    Container.shared.onboardingContext.register { context }
+    self.context = context
+    viewModel = PrivacyPermissionViewModel()
 
-    XCTAssertFalse(router.context.analyticsOptIn) // Test default false on the analyticsOptIn
+    XCTAssertFalse(context.analyticsOptIn) // Test default false on the analyticsOptIn
+  }
+
+  override func tearDown() {
+    Container.shared.reset()
+    super.tearDown()
   }
 
   func testAcceptPrivacyPolicy() async {
     await viewModel.updatePrivacyPolicy(to: true)
 
-    XCTAssertTrue(router.context.analyticsOptIn)
+    XCTAssertTrue(context.analyticsOptIn)
+    XCTAssertEqual(viewModel.destination, .pinCodeInformation)
   }
 
   func testDeclinePrivacyPolicy() async {
     await viewModel.updatePrivacyPolicy(to: false)
 
-    XCTAssertFalse(router.context.analyticsOptIn)
+    XCTAssertFalse(context.analyticsOptIn)
+    XCTAssertEqual(viewModel.destination, .pinCodeInformation)
   }
 
   // MARK: Private
 
   // swiftlint:disable all
   private var viewModel: PrivacyPermissionViewModel!
-  private var router: OnboardingRouter!
+  private var context: OnboardingContext!
   // swiftlint:enable all
 
 }

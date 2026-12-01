@@ -14,6 +14,8 @@ extension InvitationError {
     case .credentialRequest(let openIDError):
       let rawErrorCode = getRawErrorCode(from: openIDError)
       return makeIssuanceErrorDataSet(rawErrorCode: rawErrorCode, errorDescription: openIDError.invitationErrorDescription)
+    case .invalidTransactionCode(let rawErrorCode):
+      return makeIssuanceErrorDataSet(rawErrorCode: rawErrorCode, errorDescription: L10n.credentialOfferErrorInvalidTransactionCodeBody)
     case .transactionDataNotSupported(let rawErrorCode):
       return makePresentationErrorDataset(rawErrorCode: rawErrorCode, errorDescription: L10n.tkPresentErrorInvalidTransactionDataSecondary)
     case .invalidRedirectUri:
@@ -36,7 +38,7 @@ extension InvitationError {
 
   // MARK: Private
 
-  private func getRawErrorCode(from openIDError: OpenIdRepositoryError) -> String? {
+  private func getRawErrorCode(from openIDError: OpenID4VCIRepositoryError) -> String? {
     switch openIDError {
     case .invalidRequest(let code): code
     case .unauthorizedClient(let code): code
@@ -108,7 +110,7 @@ extension InvitationError {
   }
 }
 
-extension OpenIdRepositoryError {
+extension OpenID4VCIRepositoryError {
 
   fileprivate var invitationErrorDescription: String? {
     switch self {

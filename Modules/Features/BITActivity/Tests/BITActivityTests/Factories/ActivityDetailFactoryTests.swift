@@ -1,4 +1,5 @@
-import Factory
+import BITCore
+import FactoryKit
 import FactoryTesting
 import Foundation
 import Testing
@@ -57,7 +58,6 @@ struct ActivityDetailFactoryTests {
     #expect(result.createdAt == createdAtMock)
     #expect(result.actorDisplay == Self.actorDisplayMock)
     #expect(result.actorTrust == .trusted)
-    #expect(result.vcSchemaTrust == .trusted)
     #expect(result.actorCompliance == .compliant)
     #expect(result.nonComplianceReasonDisplay == Self.reasonDisplayMock)
     #expect(result.credential == Self.credentialMock)
@@ -87,8 +87,71 @@ struct ActivityDetailFactoryTests {
 
     #expect(result.type == .issuance)
     #expect(result.actorTrust == .unknown)
-    #expect(result.vcSchemaTrust == .notProtected)
     #expect(result.actorCompliance == .unknown)
+  }
+
+  @Test
+  func callAsFunction_issuanceActivity_returnsIssuanceEvidence() throws {
+    let rawCredentialData = RawCredentialDataEntity()
+    rawCredentialData.rawOIDMetadata = try Data(signedMetadataJwtMock.utf8).compressed()
+    rawCredentialData.rawOcaBundle = try Data(ocaBundleMock.utf8).compressed()
+    rawCredentialData.updateContentHash()
+    let bundleItem = ActivityBundleItemEntity()
+    bundleItem.payload = Data(issuedCredentialMock.utf8)
+    let activity = try CredentialActivityEntity.Mock.create(
+      type: ActivityType.issuance.rawValue,
+      createdAt: createdAtMock,
+      issuer: issuerDidMock,
+      rawCredentialData: rawCredentialData,
+      bundleItem: bundleItem,
+      createParent: false)
+    _ = try CredentialEntity.Mock.create(issuerUrl: issuerUrlMock, activities: [activity])
+
+    let result = try factory(activity)
+
+    #expect(result.reportEvidence == .issuance(IssuanceActivityEvidence(
+      issuerDid: issuerDidMock,
+      issuerUrl: issuerUrlMock,
+      createdAt: createdAtMock,
+      signedMetadataJwt: signedMetadataJwtMock,
+      ocaBundle: ocaBundleMock,
+      issuedCredential: issuedCredentialMock)))
+  }
+
+  @Test
+  func callAsFunction_issuanceActivityWithoutRetainedData_returnsIssuanceEvidenceWithoutIt() throws {
+    let activity = try CredentialActivityEntity.Mock.create(
+      type: ActivityType.issuance.rawValue,
+      createdAt: createdAtMock,
+      issuer: issuerDidMock,
+      createParent: false)
+
+    let result = try factory(activity)
+
+    #expect(result.reportEvidence == .issuance(IssuanceActivityEvidence(
+      issuerDid: issuerDidMock,
+      issuerUrl: nil,
+      createdAt: createdAtMock,
+      signedMetadataJwt: nil,
+      ocaBundle: nil,
+      issuedCredential: nil)))
+  }
+
+  @Test(arguments: [ActivityType.presentationAccepted, ActivityType.presentationDeclined])
+  func callAsFunction_presentationActivity_returnsPresentationEvidence(type: ActivityType) throws {
+    let activity = try CredentialActivityEntity.Mock.create(
+      type: type.rawValue,
+      nonComplianceData: authorizationRequestJwtMock,
+      createdAt: createdAtMock,
+      issuer: issuerDidMock,
+      createParent: false)
+
+    let result = try factory(activity)
+
+    #expect(result.reportEvidence == .presentation(PresentationActivityEvidence(
+      authorizationRequestJwt: authorizationRequestJwtMock,
+      createdAt: createdAtMock,
+      presentedCredentialIssuerDid: issuerDidMock)))
   }
 
   // MARK: Private
@@ -102,6 +165,12 @@ struct ActivityDetailFactoryTests {
   private let createdAtMock = Date()
   private let pathMock1 = "[\"firstName\"]"
   private let pathMock2 = "[\"lastName\"]"
+  private let issuerDidMock = "did:example:issuer"
+  private let issuerUrlMock = "https://issuer.example.ch"
+  private let signedMetadataJwtMock = "header.metadata.signature"
+  private let ocaBundleMock = "{\"capture_bases\":[]}"
+  private let issuedCredentialMock = "header.credential.signature"
+  private let authorizationRequestJwtMock = "header.request.signature"
 
   private let actorDisplayFactorySpy: ActivityActorDisplayFactoryProtocolSpy
   private let reasonDisplayFactorySpy: NonComplianceReasonDisplayFactoryProtocolSpy

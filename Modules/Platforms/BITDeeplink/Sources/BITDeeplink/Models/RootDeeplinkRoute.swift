@@ -1,3 +1,5 @@
+import BITCore
+import FactoryKit
 import Foundation
 
 public enum RootDeeplinkRoute: DeeplinkRoute, CaseIterable {
@@ -7,9 +9,9 @@ public enum RootDeeplinkRoute: DeeplinkRoute, CaseIterable {
   public var schemes: [String] {
     switch self {
     case .credentialOffer:
-      ["openid-credential-offer", "swiyu"]
+      Container.shared.credentialOfferSchemes()
     case .presentation:
-      ["openid4vp", "swiyu-verify"]
+      Container.shared.presentationSchemes()
     }
   }
 

@@ -1,9 +1,9 @@
-import Factory
+import FactoryKit
 import Spyable
 
 // MARK: - StartOnlineSessionUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol StartOnlineSessionUseCaseProtocol: Sendable {
   func execute(for caseId: String) async throws
 }

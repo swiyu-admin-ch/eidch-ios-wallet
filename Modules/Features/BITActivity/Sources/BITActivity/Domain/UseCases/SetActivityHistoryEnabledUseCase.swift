@@ -1,10 +1,10 @@
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - SetActivityHistoryEnabledUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol SetActivityHistoryEnabledUseCaseProtocol {
   func callAsFunction(_ isEnabled: Bool) throws
 }

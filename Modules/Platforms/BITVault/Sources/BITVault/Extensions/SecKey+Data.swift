@@ -6,7 +6,7 @@ extension SecKey {
     var error: Unmanaged<CFError>?
     guard let data = SecKeyCopyExternalRepresentation(self, &error) as? Data else {
       let errorDescription = (error?.takeRetainedValue() as Error?)?.localizedDescription ?? "Unknown error"
-      throw VaultError.toDataFailed(errorDescription)
+      throw VaultError.keyToDataFailed(reason: errorDescription)
     }
     return data
   }

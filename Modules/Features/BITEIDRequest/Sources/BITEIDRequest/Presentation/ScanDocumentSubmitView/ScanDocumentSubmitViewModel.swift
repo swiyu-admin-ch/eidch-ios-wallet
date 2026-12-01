@@ -1,9 +1,10 @@
 import BITAnalytics
+import BITCore
 import BITEIDRequestShared
 import BITL10n
 import BITPushNotification
 import BITTheming
-import Factory
+import FactoryKit
 import Foundation
 import NavigatorUI
 import SwiftUI
@@ -12,25 +13,28 @@ import SwiftUI
 
 @MainActor
 @Observable
-final class ScanDocumentSubmitViewModel {
+final class ScanDocumentSubmitViewModel: ViewModel {
 
   // MARK: Lifecycle
 
   init(scanDocumentOutput: ScanDocumentOutput) {
     self.scanDocumentOutput = scanDocumentOutput
     scanImages = []
+    super.init()
+
+    let secondScanImage = scanDocumentOutput.files.first(where: { $0.fileName == Self.secondScanImageName })
 
     if let firstScanImage = scanDocumentOutput.files.first(where: { $0.fileName == Self.firstScanImageName }) {
       scanImages.append(.image(
         ScanResultEntryImage(
-          key: Self.firstScanKey,
+          key: secondScanImage == nil ? Self.singleScanKey : Self.firstScanKey,
           value: firstScanImage.data,
           side: .recto,
           uiOrientation: scanDocumentOutput.scanningOrientiations[.recto],
           accessibilityLabel: L10n.tkEidRequestScanDocumentSubmitFirstScanImageAlt)))
     }
 
-    if let secondScanImage = scanDocumentOutput.files.first(where: { $0.fileName == Self.secondScanImageName }) {
+    if let secondScanImage {
       scanImages.append(.image(
         ScanResultEntryImage(
           key: Self.secondScanKey,
@@ -78,6 +82,7 @@ final class ScanDocumentSubmitViewModel {
   private static let firstFullFrameScanImageName = "fullFrameFirstPage.png"
   private static let secondFullFrameScanImageName = "fullFrameSecondPage.png"
 
+  private static let singleScanKey = L10n.tkEidRequestScanDocumentSubmitTitle
   private static let firstScanKey = L10n.tkEidRequestScanDocumentSubmitFirstScanImageTitle
   private static let secondScanKey = L10n.tkEidRequestScanDocumentSubmitSecondScanImageTitle
 
@@ -118,20 +123,10 @@ final class ScanDocumentSubmitViewModel {
       }
 
       self.destination = destination
+    } catch ApplyEIDRequestUseCaseError.documentHasNoChip {
+      destination = .noChipDocument(scanDocumentOutput.identityType)
     } catch {
-      destination = .error(ErrorDataset(
-        [
-          .title(L10n.tkEidRequestSubmitErrorPrimary),
-          .body(L10n.tkEidRequestSubmitErrorSecondary),
-          .captionButton(L10n.tkEidRequestSubmitErrorTertiary, { _ in
-            self.openHelp()
-          }),
-        ],
-        actions: [
-          .primary(L10n.tkEidRequestSubmitErrorPrimaryButton) { navigator in
-            navigator.pop()
-          },
-        ]))
+      destination = .error(.submitFailed(log(error)))
     }
   }
 
@@ -144,7 +139,7 @@ final class ScanDocumentSubmitViewModel {
     }
 
     guard await compareScanDocumentOutputUseCase(for: caseId, with: scanDocumentOutput) else {
-      return destination = .error(.ScanDocument.wrongDocument)
+      return destination = .error(.wrongDocument(log(ScanDocumentSubmitViewModelError.scanDocumentNotSimilar)))
     }
 
     do {
@@ -156,17 +151,11 @@ final class ScanDocumentSubmitViewModel {
   }
 
   private func handleAutoVerificationError(_ error: Error) {
-    analytics.log(error)
-    destination = .error(ErrorDataset.retry(error, retryAutoVerification))
+    destination = .error(.retry(log(error), retryAutoVerification))
   }
 
   private func retryAutoVerification(_ navigator: Navigator) {
     navigator.returnToCheckpoint(EIDRequestCheckpoints.scanDocumentInformation)
-  }
-
-  private func openHelp() {
-    guard let url = URL(string: L10n.tkEidRequestSubmitErrorTertiaryLink) else { return }
-    UIApplication.shared.open(url)
   }
 
   // MARK: - Delay Management
@@ -194,12 +183,14 @@ final class ScanDocumentSubmitViewModel {
   }
 }
 
-extension IdentityType {
-  var document: String {
+// MARK: - ScanDocumentSubmitViewModelError
+
+enum ScanDocumentSubmitViewModelError: String, AppError {
+  case scanDocumentNotSimilar = "SDM000"
+
+  var failureReason: String? {
     switch self {
-    case .passport: L10n.tkEidRequestDocumentSelectionPassport
-    case .foreignerPermit: L10n.tkEidRequestDocumentSelectionResidentPermit
-    case .identityCard: L10n.tkEidRequestDocumentSelectionIdCard
+    case .scanDocumentNotSimilar: "The document used for scanned is not the same as the previous one"
     }
   }
 }

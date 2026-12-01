@@ -4,7 +4,7 @@ import Spyable
 
 // MARK: - RecordingStateProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 @MainActor
 protocol RecordingStateProtocol {
   var recordingTimeout: TimeInterval { get }
@@ -18,7 +18,7 @@ protocol RecordingStateProtocol {
 
 // MARK: - RecordingStateDelegate
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 @MainActor
 protocol RecordingStateDelegate: AnyObject, Vibrating {
   var recordingState: RecordingState { get set }

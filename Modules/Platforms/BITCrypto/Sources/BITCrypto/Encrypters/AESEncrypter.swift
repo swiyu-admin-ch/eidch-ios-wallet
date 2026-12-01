@@ -1,3 +1,4 @@
+import BITCore
 import CryptoKit
 import Foundation
 import Spyable
@@ -5,7 +6,7 @@ import Spyable
 // MARK: - Encryptable
 
 /// A protocol for secure encryption and decryption of data, designed to provide confidentiality through symmetric encryption algorithms.
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol Encryptable {
 
   /// Produce a cipher of the data given in parameter.
@@ -32,7 +33,7 @@ public protocol Encryptable {
   ///   - Returns: The cipher of the input data
   func encrypt(
     _ data: Data,
-    withSymmetricKey key: SymmetricKeyProtocol,
+    withSymmetricKey key: SymmetricKey,
     initialVector: Data?) throws
     -> Data
 
@@ -40,12 +41,28 @@ public protocol Encryptable {
 
 // MARK: - EncrypterError
 
-enum EncrypterError: Error {
+enum EncrypterError: AppError {
   case cannotRetrievePublicKey
-  case cannotCopyKeyExchangeResult(errorDerive: Unmanaged<CFError>?)
-  case cannotDeriveKey
-  case unexpectedSymmetricKey
+  case cannotCopyKeyExchangeResult(reason: String)
   case cannotSeal
+
+  // MARK: Internal
+
+  var code: String {
+    switch self {
+    case .cannotRetrievePublicKey: "EC000"
+    case .cannotCopyKeyExchangeResult: "EC001"
+    case .cannotSeal: "EC002"
+    }
+  }
+
+  var failureReason: String? {
+    switch self {
+    case .cannotRetrievePublicKey: "Public key could not be derived from private key"
+    case .cannotCopyKeyExchangeResult(reason: let reason): "Derivation of symmetric key failed, reason: \(reason)"
+    case .cannotSeal: "Cannot seal data"
+    }
+  }
 }
 
 // MARK: - AESEncrypter
@@ -63,31 +80,24 @@ struct AESEncrypter: Encryptable {
     guard let publicKey = SecKeyCopyPublicKey(privateKey) else {
       throw EncrypterError.cannotRetrievePublicKey
     }
-    guard
-      let derivedKey = try SymmetricKeyUtils.deriveKeyPair(
-        from: privateKey,
-        and: publicKey,
-        using: derivationAlgorithm,
-        length: length) as? SymmetricKey else
-    {
-      throw EncrypterError.cannotDeriveKey
-    }
+    let derivedKey = try SymmetricKeyUtils.deriveKeyPair(
+      from: privateKey,
+      and: publicKey,
+      using: derivationAlgorithm,
+      length: length)
 
     return try encrypt(data, withSymmetricKey: derivedKey, initialVector: initialVector)
   }
 
   func encrypt(
     _ data: Data,
-    withSymmetricKey key: SymmetricKeyProtocol,
+    withSymmetricKey key: SymmetricKey,
     initialVector: Data?) throws
     -> Data
   {
     let nonce = Self.createNonce(considering: initialVector)
-    guard let symmetricKey = key as? SymmetricKey else {
-      throw EncrypterError.unexpectedSymmetricKey
-    }
 
-    guard let encryptedData = try AES.GCM.seal(data, using: symmetricKey, nonce: nonce).combined else {
+    guard let encryptedData = try AES.GCM.seal(data, using: key, nonce: nonce).combined else {
       throw EncrypterError.cannotSeal
     }
 

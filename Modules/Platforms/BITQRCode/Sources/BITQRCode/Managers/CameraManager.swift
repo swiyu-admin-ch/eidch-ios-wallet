@@ -1,4 +1,5 @@
 import AVFoundation
+import BITCore
 import Foundation
 
 // MARK: - CameraManager
@@ -6,40 +7,44 @@ import Foundation
 @Observable
 public class CameraManager: NSObject, @unchecked Sendable {
 
+  // MARK: Lifecycle
+
+  public init(session: AVCaptureSession = AVCaptureSession()) {
+    self.session = session
+    super.init()
+  }
+
   // MARK: Public
 
-  public let session = AVCaptureSession()
+  public let session: AVCaptureSession
 
   public var flashlight = TorchManager()
   public var capturedObject: AVMetadataMachineReadableCodeObject?
 
   public func start() {
-    guard
-      AVCaptureDevice.authorizationStatus(for: .video) == .authorized,
-      !session.isRunning
-    else { return }
-
-    qrOutput.isEnabled = true
-
     metadataQueue.async { [weak self] in
-      self?.session.startRunning()
+      guard let self, AVCaptureDevice.authorizationStatus(for: .video) == .authorized else { return }
+      qrOutput.isEnabled = true
+      guard !session.isRunning else { return }
+      session.startRunning()
     }
   }
 
   public func stop() {
-    guard session.isRunning else { return }
-
     metadataQueue.async { [weak self] in
-      self?.session.stopRunning()
+      guard let self else { return }
+      qrOutput.isEnabled = false
+      guard session.isRunning else { return }
+      session.stopRunning()
     }
-
-    qrOutput.isEnabled = false
   }
 
   public func restart() {
-    guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else { return }
-    isMetadataOutputEnabled = true
-    qrOutput.isEnabled = true
+    metadataQueue.async { [weak self] in
+      guard let self, AVCaptureDevice.authorizationStatus(for: .video) == .authorized else { return }
+      isMetadataOutputEnabled = true
+      qrOutput.isEnabled = true
+    }
   }
 
   public func configure() throws {
@@ -131,10 +136,16 @@ class CameraQRCodeOutput: NSObject, AVCaptureMetadataOutputObjectsDelegate, @unc
 
 // MARK: - CameraManagerError
 
-fileprivate enum CameraManagerError: Error {
-  case captureDeviceNotAvailable
+fileprivate enum CameraManagerError: String, AppError {
+  case captureDeviceNotAvailable = "CM000"
+  case cannotAddVideoInput = "CM001"
+  case cannotAddMetadataOutput = "CM002"
 
-  case cannotAddVideoInput
-  case cannotAddVideoOutput
-  case cannotAddMetadataOutput
+  var failureReason: String? {
+    switch self {
+    case .captureDeviceNotAvailable: "AVCaptureDevice is not available"
+    case .cannotAddVideoInput: "Cannot add video input to AVCaptureSession"
+    case .cannotAddMetadataOutput: "Cannot add metadata output to AVCaptureSession"
+    }
+  }
 }

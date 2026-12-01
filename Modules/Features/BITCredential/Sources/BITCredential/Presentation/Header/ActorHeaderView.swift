@@ -128,7 +128,7 @@ public struct ActorHeaderView: View {
 extension ActorHeaderView {
   public init(
     name: String,
-    trustInformation: TrustInformation,
+    identityTrust: IdentityTrust,
     actorCompliance: ActorCompliance = .compliant,
     imageData: Data? = nil,
     topInset: CGFloat = 0,
@@ -137,7 +137,7 @@ extension ActorHeaderView {
     self.init(
       viewModel: ActorHeaderViewModel(
         name: name,
-        trustInformation: trustInformation,
+        identityTrust: identityTrust,
         actorCompliance: actorCompliance,
         imageData: imageData),
       topInset: topInset,
@@ -148,9 +148,9 @@ extension ActorHeaderView {
 #if DEBUG
 #Preview {
   VStack(spacing: .x10) {
-    ActorHeaderView(name: "Trusted actor", trustInformation: .Mock.fullyTrusted)
-    ActorHeaderView(name: "Untrusted actor", trustInformation: .Mock.fullyUntrusted)
-    ActorHeaderView(name: "Unknown actor", trustInformation: .Mock.unknownIdentity)
+    ActorHeaderView(name: "Trusted actor", identityTrust: .trusted)
+    ActorHeaderView(name: "Untrusted actor", identityTrust: .untrusted)
+    ActorHeaderView(name: "Unknown actor", identityTrust: .unknown)
   }
   .background(.gray)
 }

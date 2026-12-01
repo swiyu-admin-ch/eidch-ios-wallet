@@ -3,13 +3,13 @@ import BITCore
 import BITCredentialShared
 import BITOca
 import BITOpenID
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - OcaCredentialGeneratorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol OcaCredentialGeneratorProtocol: Sendable {
   func generate(for credentialsWithKeyBinding: [CredentialWithKeyBinding], ocaBundle: OcaBundle, context: CredentialGeneratorContext) throws -> VerifiableCredential
   func generateDeferred(
@@ -28,7 +28,7 @@ struct OcaCredentialGenerator: OcaCredentialGeneratorProtocol {
 
   func generate(for credentialsWithKeyBinding: [CredentialWithKeyBinding], ocaBundle: OcaBundle, context: CredentialGeneratorContext) throws -> VerifiableCredential {
     guard let primaryCredentialWithKeyBinding = credentialsWithKeyBinding.first else {
-      throw CredentialError.invalidPayload
+      throw OcaCredentialGeneratorError.missingCredentialWithBinding
     }
 
     // For now we assume all credentials in the batch are equivalent and use the first.
@@ -45,7 +45,7 @@ struct OcaCredentialGenerator: OcaCredentialGeneratorProtocol {
     let bundleItems = try createBundleItems(from: credentialsWithKeyBinding)
 
     guard let firstBundleItem = bundleItems.first else {
-      throw CredentialError.invalidPayload
+      throw OcaCredentialGeneratorError.noBundleItemGenerated
     }
 
     return VerifiableCredential(
@@ -97,10 +97,8 @@ struct OcaCredentialGenerator: OcaCredentialGeneratorProtocol {
   @Injected(\.ocaClusterGenerator) private var ocaClusterGenerator: OcaClusterGeneratorProtocol
 
   private func createBundleItems(from credentialsWithKeyBinding: [CredentialWithKeyBinding]) throws -> [BundleItem] {
-    try credentialsWithKeyBinding.map { credentialWithKeyBinding in
-      guard let payload = credentialWithKeyBinding.credential.raw.data(using: .utf8) else {
-        throw CredentialError.invalidPayload
-      }
+    credentialsWithKeyBinding.map { credentialWithKeyBinding in
+      let payload = Data(credentialWithKeyBinding.credential.raw.utf8)
       return BundleItem(payload: payload, status: .unknown, keyBinding: credentialWithKeyBinding.keyBinding)
     }
   }
@@ -117,4 +115,18 @@ struct OcaCredentialGenerator: OcaCredentialGeneratorProtocol {
     }
   }
 
+}
+
+// MARK: - OcaCredentialGeneratorError
+
+enum OcaCredentialGeneratorError: String, AppError {
+  case missingCredentialWithBinding = "OC000"
+  case noBundleItemGenerated = "OC001"
+
+  var failureReason: String? {
+    switch self {
+    case .missingCredentialWithBinding: "There is no bound credential available for generating credential"
+    case .noBundleItemGenerated: "No bundle item got generated"
+    }
+  }
 }

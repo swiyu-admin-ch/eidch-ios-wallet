@@ -1,6 +1,7 @@
 // swiftlint:disable implicitly_unwrapped_optional force_unwrapping init_with_name
+import BITCore
 import BITL10n
-import Factory
+import FactoryKit
 import NavigatorUI
 import Spyable
 import SwiftUI
@@ -34,16 +35,19 @@ class RecordDocumentViewModelTests: XCTestCase {
     self.fetchEIDRequestCaseUseCase = fetchEIDRequestCaseUseCase
     let context = EIDRequestContext()
     self.context = context
+    let cameraAccessibilityFeedback = CameraAccessibilityFeedbackProtocolSpy()
+    self.cameraAccessibilityFeedback = cameraAccessibilityFeedback
     let appId = appId
 
-    Container.shared.avBeam.register { @MainActor in avBeam }
-    Container.shared.saveEIDRequestFilesUseCase.register { @MainActor in saveEIDRequestFilesUseCase }
-    Container.shared.fetchEIDRequestCaseUseCase.register { @MainActor in fetchEIDRequestCaseUseCase }
-    Container.shared.eidRequestContext.register { @MainActor in context }
+    Container.shared.cameraAccessibilityFeedback.register { cameraAccessibilityFeedback }
+    Container.shared.avBeam.register { avBeam }
+    Container.shared.saveEIDRequestFilesUseCase.register { saveEIDRequestFilesUseCase }
+    Container.shared.fetchEIDRequestCaseUseCase.register { fetchEIDRequestCaseUseCase }
+    Container.shared.eidRequestContext.register { context }
     Container.shared.recordDocumentTimeout.register { 10.0 }
-    Container.shared.avBeamAppID.register { @MainActor in appId }
-    Container.shared.updateInputFileUseCase.register { @MainActor in updateInputFileUseCase }
-    Container.shared.eidRequestFlowCoordinator.register { @MainActor in EIDRequestFlowCoordinatorProtocolSpy() }
+    Container.shared.avBeamAppID.register { appId }
+    Container.shared.updateInputFileUseCase.register { updateInputFileUseCase }
+    Container.shared.eidRequestFlowCoordinator.register { EIDRequestFlowCoordinatorProtocolSpy() }
 
     success()
   }
@@ -121,11 +125,7 @@ class RecordDocumentViewModelTests: XCTestCase {
     viewModel.checkInitializationState()
 
     XCTAssertNotNil(viewModel.destination)
-    if case .error(let dataset) = viewModel.destination {
-      XCTAssertEqual(dataset, ErrorDataset(TestingError.error))
-    } else {
-      XCTFail("Expected error destination")
-    }
+    XCTAssertEqual(viewModel.destination, .error(.retry(AppErrorEvent(from: TestingError.error), { _ in })))
   }
 
   // MARK: - Camera Tests
@@ -168,23 +168,6 @@ class RecordDocumentViewModelTests: XCTestCase {
     XCTAssertNil(viewModel.notification)
     XCTAssertTrue(avBeam.stopRecordDocumentCalled)
   }
-
-//  FLACKY...
-//  func testStartRecordDocument_failure_handlesError() async {
-//    avBeam.startRecordDocumentConfigThrowableError = TestingError.error
-//
-//    viewModel.startRecordDocument()
-//
-//    // Wait for async task to complete
-//    try? await Task.sleep(nanoseconds: 1_000_000_000)
-//
-//    XCTAssertNotNil(viewModel.destination)
-//    if case .error(let errorWrapper, _) = viewModel.destination {
-//      XCTAssertEqual(errorWrapper.error as? TestingError, TestingError.error)
-//    } else {
-//      XCTFail("Expected error destination")
-//    }
-//  }
 
   // MARK: - Stop and Close Tests
 
@@ -233,6 +216,8 @@ class RecordDocumentViewModelTests: XCTestCase {
 
     XCTAssertEqual(viewModel.recordingState, .success)
     XCTAssertEqual(viewModel.destination, .avIntroSelfieVideo)
+    XCTAssertEqual(cameraAccessibilityFeedback.announceCameraDidStopRunningAfterProcessingFinishedCallsCount, 1)
+    XCTAssertEqual(cameraAccessibilityFeedback.announceCameraDidStopRunningAfterProcessingFinishedReceivedAfterProcessingFinished, false)
   }
 
   // MARK: Private
@@ -240,6 +225,7 @@ class RecordDocumentViewModelTests: XCTestCase {
   private var requestCase: EIDRequestCase = .Mock.sampleAVReady
   private var viewModel: RecordDocumentViewModel!
   private var avBeam: AVBeamProtocolSpy!
+  private var cameraAccessibilityFeedback: CameraAccessibilityFeedbackProtocolSpy!
   private var saveEIDRequestFilesUseCase: SaveEIDRequestFilesUseCaseProtocolSpy!
   private var fetchEIDRequestCaseUseCase: FetchEIDRequestCaseUseCaseProtocolSpy!
   private var context: EIDRequestContext!

@@ -3,13 +3,13 @@ import BITCore
 import BITCredentialShared
 import BITOpenID
 import BITSdJWT
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - CheckAndUpdateCredentialStatusUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol CheckAndUpdateCredentialStatusUseCaseProtocol: Sendable {
   @discardableResult
   func callAsFunction(_ credentials: [VerifiableCredential]) async throws -> [VerifiableCredential]
@@ -46,11 +46,10 @@ struct CheckAndUpdateCredentialStatusUseCase: CheckAndUpdateCredentialStatusUseC
 
   // MARK: Private
 
-  private let maxConcurrentStatusChecks = 10
-
   @Injected(\.credentialStatusValidator) private var credentialStatusValidator
   @Injected(\.credentialRepository) private var credentialRepository
-  @Injected(\.selectCredentialBundleItemUseCase) private var selectCredentialBundleItemUseCase: SelectCredentialBundleItemUseCaseProtocol
+  @Injected(\.selectCredentialBundleItemUseCase) private var selectCredentialBundleItemUseCase
+  @Injected(\.maxConcurrentStatusChecks) private var maxConcurrentStatusChecks
 
   private func updateCredentialStatus(_ credential: VerifiableCredential, to status: CredentialStatus) async throws -> VerifiableCredential {
     var credentialCopy = credential

@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Foundation
 import OSLog
 import RealmSwift
@@ -15,14 +15,18 @@ extension Container {
     self { DataStoreConfiguration() }
   }
 
+  public var warmDatabaseUseCase: Factory<WarmDatabaseUseCaseProtocol> {
+    self { WarmDatabaseUseCase() }
+  }
+
   public var contentHasher: Factory<ContentHasherProtocol> {
     self { ContentHasher() }
   }
 
   public var realmDataStoreConfiguration: Factory<Realm.Configuration> {
     self {
-      // Batch Activities + lastRefreshAttemptAt
-      let schemaVersion: UInt64 = 33
+      // notice
+      let schemaVersion: UInt64 = 37
 
       let config = Realm.Configuration(
         schemaVersion: schemaVersion,

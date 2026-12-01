@@ -3,7 +3,7 @@ import UserNotifications
 
 // MARK: - PushNotificationCenterRepositoryProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol PushNotificationCenterRepositoryProtocol: Sendable {
   func notificationSettings() async -> UNNotificationSettings
   func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool

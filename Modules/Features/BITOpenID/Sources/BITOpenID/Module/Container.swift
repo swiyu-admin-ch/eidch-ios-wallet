@@ -3,19 +3,19 @@ import BITCore
 import BITCrypto
 import BITJWT
 import BITSwiyuSharedKMP
-import Factory
+import FactoryKit
 import Foundation
 
 extension Container {
 
   // MARK: Public
 
-  public var openIDRepository: Factory<OpenIDRepositoryProtocol> {
-    self { OpenIDRepository() }
+  public var openID4VCIRepository: Factory<OpenID4VCIRepositoryProtocol> {
+    self { OpenID4VCIRepository() }
   }
 
-  public var presentationRequestRepository: Factory<PresentationRequestRepositoryProtocol> {
-    self { PresentationRequestRepository() }
+  public var openID4VPRepository: Factory<OpenID4VPRepositoryProtocol> {
+    self { OpenID4VPRepository() }
   }
 
   public var fetchAnyVerifiableCredentialUseCase: Factory<FetchAnyVerifiableCredentialUseCaseProtocol> {
@@ -30,16 +30,12 @@ extension Container {
     self { IssuanceDPoPKeyRepository() }
   }
 
-  public var dateBuffer: Factory<TimeInterval> {
-    self { 15 }
+  public var authorizationRequestService: Factory<AuthorizationRequestServiceProtocol> {
+    self { AuthorizationRequestService() }
   }
 
-  public var presentationRequestService: Factory<PresentationRequestServiceProtocol> {
-    self { PresentationRequestService() }
-  }
-
-  public var requestObjectValidator: Factory<RequestObjectValidatorProtocol> {
-    self { RequestObjectValidator() }
+  public var authorizationRequestValidator: Factory<AuthorizationRequestValidatorProtocol> {
+    self { AuthorizationRequestValidator() }
   }
 
   public var preferredKeyBindingAlgorithmsOrdered: Factory<[JWTAlgorithm]> {
@@ -50,20 +46,12 @@ extension Container {
     self { [.ES256] }
   }
 
-  public var validateCredentialOfferInvitationUrlUseCase: Factory<ValidateCredentialOfferInvitationUrlUseCaseProtocol> {
-    self { ValidateCredentialOfferInvitationUrlUseCase() }
+  public var credentialOfferInvitationUrlValidator: Factory<CredentialOfferInvitationUrlValidatorProtocol> {
+    self { CredentialOfferInvitationUrlValidator() }
   }
 
-  public var checkInvitationTypeUseCase: Factory<CheckInvitationTypeUseCaseProtocol> {
-    self { CheckInvitationTypeUseCase() }
-  }
-
-  public var additionalPresentationSchemes: Factory<[String]> {
-    self { [] }
-  }
-
-  public var additionalCredentialOfferSchemes: Factory<[String]> {
-    self { [] }
+  public var createCredentialOfferUseCase: Factory<CreateCredentialOfferUseCaseProtocol> {
+    self { CreateCredentialOfferUseCase() }
   }
 
   public var encryptionSupportedCurves: Factory<[String]> {
@@ -71,10 +59,6 @@ extension Container {
   }
 
   public var isBatchIssuanceEnabled: Factory<Bool> {
-    self { false }
-  }
-
-  public var isActorIdentityValidationEnabled: Factory<Bool> {
     self { false }
   }
 
@@ -116,8 +100,8 @@ extension Container {
     self { VcSchemaService() }
   }
 
-  var presentationRequestUrlParser: Factory<PresentationRequestUrlParserProtocol> {
-    self { PresentationRequestUrlParser() }
+  var authorizationRequestUrlParser: Factory<AuthorizationRequestUrlParserProtocol> {
+    self { AuthorizationRequestUrlParser() }
   }
 
   var jsonSchemaValidator: Factory<JsonSchemaValidatorProtocol> {
@@ -225,10 +209,6 @@ extension Container {
 
   // MARK: Public
 
-  public var trustStatementService: Factory<TrustStatementServiceProtocol> {
-    self { TrustStatementService() }
-  }
-
   public var trustStatementRepository: Factory<TrustStatementRepositoryProtocol> {
     self { TrustStatementRepository() }
   }
@@ -251,15 +231,6 @@ extension Container {
     }
   }
 
-  public var trustRegistryTrustedDidsV1: Factory<TrustRegistryTrustedDidsV1> {
-    self {
-      [
-        self.trustRegistry(): [self.trustRegistryDidProd()],
-        self.trustRegistryInt(): [self.trustRegistryDidIntProd()],
-      ]
-    }
-  }
-
   public var trustRegistryTrustedDids: Factory<TrustRegistryTrustedDids> {
     self {
       [
@@ -271,14 +242,6 @@ extension Container {
           publicTransparencyStatementIssuer: self.publicTransparencyStatementIssuerIntProd()),
       ]
     }
-  }
-
-  public var trustEnvironmentDidRegex: Factory<Regex<Substring>> {
-    self { #/^did:(?:tdw|webvh):[^:]+:identifier-reg\.trust-infra\.swiyu\.admin\.ch:.*/# }
-  }
-
-  public var demoTrustEnvironmentDidRegex: Factory<Regex<Substring>> {
-    self { #/^did:(?:tdw|webvh):[^:]+:identifier-reg\.trust-infra\.swiyu-int\.admin\.ch:.*/# }
   }
 
   public var trustRegistryUrlMapper: Factory<TrustRegistryUrlMapperProtocol> {
@@ -294,10 +257,6 @@ extension Container {
   }
 
   // MARK: Internal
-
-  var trustStatementV1Validator: Factory<TrustStatementV1ValidatorProtocol> {
-    self { TrustStatementV1Validator() }
-  }
 
   var protectedVerificationClaims: Factory<[String]> {
     self { ["personal_administrative_number"] }
@@ -327,14 +286,6 @@ extension Container {
 
   private var statusRegistry: Factory<String> {
     self { "status-reg.trust-infra.swiyu.admin.ch" }
-  }
-
-  private var trustRegistryDidIntProd: Factory<String> {
-    self { "did:tdw:QmWrXWFEDenvoYWFXxSQGFCa6Pi22Cdsg2r6weGhY2ChiQ:identifier-reg.trust-infra.swiyu-int.admin.ch:api:v1:did:2e246676-209a-4c21-aceb-721f8a90b212" }
-  }
-
-  private var trustRegistryDidProd: Factory<String> {
-    self { "did:tdw:QmerEFUx69M5AB7oyoPQG6P17MbZQUHoe2Jxz9tXk7cSdf:identifier-reg.trust-infra.swiyu.admin.ch:api:v1:did:02ee8aca-041f-4683-b878-8c6efa977292" }
   }
 
   private var trustStatementIssuerProd: Factory<String> {

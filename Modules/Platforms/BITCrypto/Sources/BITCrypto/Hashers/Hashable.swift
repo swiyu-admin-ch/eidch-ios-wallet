@@ -4,7 +4,7 @@ import Spyable
 // MARK: - Hashable
 
 /// A protocol for general-purpose hashing functions, designed to generate secure, one-way hashes for data integrity, digital signatures, and other cryptographic needs.
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol Hashable: Sendable {
 
   /// Produce a hash of the data given in parameter

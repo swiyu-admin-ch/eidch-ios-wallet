@@ -70,6 +70,7 @@ public struct ImprintView: View {
         .padding(.vertical, .x4)
       }
     }
+    .task { viewModel.onAppear() }
   }
 
   // MARK: Private

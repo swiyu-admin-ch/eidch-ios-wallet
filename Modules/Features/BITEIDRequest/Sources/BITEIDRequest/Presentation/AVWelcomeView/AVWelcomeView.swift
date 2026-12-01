@@ -1,6 +1,6 @@
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import NavigatorUI
 import SwiftUI
 
@@ -9,7 +9,7 @@ struct AVWelcomeView: View {
   // MARK: Lifecycle
 
   init(caseId: String) {
-    context.caseId = caseId
+    self.caseId = caseId
   }
 
   // MARK: Internal
@@ -26,7 +26,7 @@ struct AVWelcomeView: View {
       ],
       actions: [
         .primary(L10n.tkEidRequestAutoVerificationWelcomeButton, identifier: "primaryButton") { navigator in
-          navigator.push(EIDRequestDestinations.walletPairing)
+          navigator.push(EIDRequestDestinations.walletPairing(caseId: caseId))
         },
       ])
       .defaultEidRequestToolbar()
@@ -35,7 +35,7 @@ struct AVWelcomeView: View {
 
   // MARK: Private
 
-  @Injected(\.eidRequestContext) private var context
+  private let caseId: String
 }
 
 #Preview {

@@ -1,16 +1,16 @@
 import BITClaimsPathPointer
 import BITCore
 import BITJWT
-import Factory
+import FactoryKit
 import Foundation
 import RegexBuilder
 
 // MARK: - SdJWSDecoderError
 
-enum SdJWSDecoderError: Error, Equatable {
+enum SdJWSDecoderError: AppError {
+  case unsupportedDigestAlgorithm
   case invalidRawSdJwt
   case invalidJWTPayload
-  case unsupportedDigestAlgorithm
   case invalidDigests
   case digestNotFound
   case invalidDisclosure
@@ -18,6 +18,54 @@ enum SdJWSDecoderError: Error, Equatable {
   case invalidSdClaim(String)
   case reservedKeyUsage
   case duplicatedDigest
+
+  // MARK: Internal
+
+  var code: String {
+    switch self {
+    case .unsupportedDigestAlgorithm: "SJ000"
+    case .invalidRawSdJwt: "SJ400"
+    case .invalidJWTPayload: "SJ401"
+    case .invalidDigests: "SJ402"
+    case .digestNotFound: "SJ403"
+    case .invalidDisclosure: "SJ404"
+    case .claimAlreadyExists: "SJ405"
+    case .invalidSdClaim: "SJ406"
+    case .reservedKeyUsage: "SJ407"
+    case .duplicatedDigest: "SJ408"
+    }
+  }
+
+  var failureReason: String? {
+    switch self {
+    case .unsupportedDigestAlgorithm: "SD-JWT has an unsupported digest algorithm"
+    case .invalidRawSdJwt: "SD-JWT has invalid format"
+    case .invalidJWTPayload: "SD-JWT has not valid JSON as JWT payload"
+    case .invalidDigests: "SD-JWT has invalid digests"
+    case .digestNotFound: "SD-JWT has a disclosure without a referenced digest"
+    case .invalidDisclosure: "SD-JWT has a disclosure with invalid format"
+    case .claimAlreadyExists: "SD-JWT has a duplicate claim in different disclosures"
+    case .invalidSdClaim(let claim): "SD-JWT has a forbidden claim in disclosures: \(claim)"
+    case .reservedKeyUsage: "SD-JWT claim uses a reserved claim name ('...' or '_sd_alg')"
+    case .duplicatedDigest: "SD-JWT has a duplicated digest"
+    }
+  }
+
+  static func == (lhs: SdJWSDecoderError, rhs: SdJWSDecoderError) -> Bool {
+    switch (lhs, rhs) {
+    case (.unsupportedDigestAlgorithm, .unsupportedDigestAlgorithm): true
+    case (.invalidRawSdJwt, .invalidRawSdJwt): true
+    case (.invalidJWTPayload, .invalidJWTPayload): true
+    case (.invalidDigests, .invalidDigests): true
+    case (.digestNotFound, .digestNotFound): true
+    case (.invalidDisclosure, .invalidDisclosure): true
+    case (.claimAlreadyExists, .claimAlreadyExists): true
+    case (.invalidSdClaim(_), .invalidSdClaim(_)): true
+    case (.reservedKeyUsage, .reservedKeyUsage): true
+    case (.duplicatedDigest, .duplicatedDigest): true
+    default: false
+    }
+  }
 }
 
 // MARK: - SdJWSDecoderProtocol
@@ -43,12 +91,12 @@ public struct SdJWSDecoder: SdJWSDecoderProtocol {
   public var nonSelectivelyDisclosableClaims: [String]
 
   public func decode<T: JWT>(_ type: T.Type, from data: Data) throws -> SdJWS<T> {
+    let rawSdJWT = String(decoding: data, as: UTF8.self)
     guard
-      let rawSdJWT = String(data: data, encoding: .utf8),
       let match = try Self.sdJWTPattern.wholeMatch(in: rawSdJWT)
     else { throw SdJWSDecoderError.invalidRawSdJwt }
     let (_, jwt, rawDisclosures, keyBinding) = match.output
-    guard let jwtData = jwt.data(using: .utf8) else { throw SdJWSDecoderError.invalidRawSdJwt }
+    let jwtData = Data(jwt.utf8)
     let jws = try jwsDecoder.decode(type, from: jwtData)
     return try decodeSdJwt(jws: jws, disclosures: rawDisclosures.flatMap(String.init), rawSdJWT: rawSdJWT, rawKeyBinding: keyBinding.flatMap(String.init))
   }

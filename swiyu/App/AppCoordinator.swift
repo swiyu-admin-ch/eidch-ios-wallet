@@ -1,6 +1,6 @@
 import BITCore
 import BITDeeplink
-import Factory
+import FactoryKit
 import Foundation
 import Observation
 import UIKit

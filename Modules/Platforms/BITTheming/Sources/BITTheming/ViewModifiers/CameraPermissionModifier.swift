@@ -78,7 +78,7 @@ struct CameraPermissionModifier: ViewModifier {
             openSettings()
           },
         ])
-        .toolbar { CloseButtonToolbar(action: { dismiss() }) }
+        .closeButtonToolbar { dismiss() }
     }
   }
 

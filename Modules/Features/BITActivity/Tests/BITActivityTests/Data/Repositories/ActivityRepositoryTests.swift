@@ -1,7 +1,7 @@
 import BITCredentialShared
 import BITDataStore
 import BITEntities
-import Factory
+import FactoryKit
 import FactoryTesting
 import Foundation
 import RealmSwift
@@ -34,12 +34,6 @@ struct ActivityRepositoryTests {
   }
 
   // MARK: Internal
-
-  enum MissingIdOperation: CaseIterable {
-    case getDetail
-    case getAll
-    case delete
-  }
 
   @Test(arguments: [true, false])
   func activityHistoryEnabledSubject_reflectsTheStoredPreference(isEnabled: Bool) {
@@ -83,7 +77,7 @@ struct ActivityRepositoryTests {
   func create_bundleItemSnapshot_isPersisted() throws {
     _ = try CredentialEntity.Mock.create(id: Self.credentialIdMock)
     let bundleItem = ActivityBundleItem(payload: Self.payloadMock, statusListState: .revoked)
-    let activity = Activity(type: .issuance, actorTrust: .trusted, vcSchemaTrust: .trusted, bundleItem: bundleItem)
+    let activity = Activity(type: .issuance, isCheckApp: false, bundleItem: bundleItem)
 
     let id = try repository.create(activity, credentialId: Self.credentialIdMock)
 
@@ -112,14 +106,10 @@ struct ActivityRepositoryTests {
     #expect(detailFactorySpy.callAsFunctionReceivedEntity == activity)
   }
 
-  @Test(arguments: MissingIdOperation.allCases)
-  func operationOnAMissingId_throwsNotFound(operation: MissingIdOperation) throws {
-    #expect(throws: ActivityRepositoryError.notFound) {
-      switch operation {
-      case .getDetail: _ = try repository.getDetail(UUID())
-      case .getAll: _ = try repository.getAll(for: UUID())
-      case .delete: try repository.delete(UUID())
-      }
+  @Test
+  func getDetail_withoutActivity_throwsNotFound() throws {
+    #expect(throws: ActivityRepositoryError.activityNotFound) {
+      _ = try repository.getDetail(UUID())
     }
   }
 
@@ -137,12 +127,26 @@ struct ActivityRepositoryTests {
   }
 
   @Test
+  func getAll_withoutCredential_throwsNotFound() throws {
+    #expect(throws: ActivityRepositoryError.credentialNotFound) {
+      _ = try repository.getAll(for: UUID())
+    }
+  }
+
+  @Test
   func delete_success() throws {
     let created = try createActivity()
 
     try repository.delete(created.id)
 
     #expect(realm.objects(CredentialActivityEntity.self).isEmpty)
+  }
+
+  @Test
+  func delete_withoutActivity_throwsNotFound() throws {
+    #expect(throws: ActivityRepositoryError.activityNotFound) {
+      _ = try repository.delete(UUID())
+    }
   }
 
   @Test(arguments: [true, false])

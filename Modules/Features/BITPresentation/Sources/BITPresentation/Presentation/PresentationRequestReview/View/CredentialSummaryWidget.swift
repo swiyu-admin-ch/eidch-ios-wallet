@@ -2,7 +2,7 @@ import BITCredential
 import BITCredentialShared
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import SwiftUI
 
 // MARK: - CredentialSummaryWidget
@@ -44,6 +44,7 @@ struct CredentialSummaryWidget: View {
         } label: {
           SensitiveDataBadge(isSensitive: badge.isSensitive, claimName: badge.name)
         }
+        .buttonStyle(.plain)
       }
     }
     .accessibilityElement(children: .contain)
@@ -52,8 +53,7 @@ struct CredentialSummaryWidget: View {
 
 #if DEBUG
 #Preview {
-  ZStack {
-    ThemingAssets.Background.secondary.swiftUIColor.ignoresSafeArea()
+  List {
     SectionView {
       CredentialSummaryWidget(
         credential: VerifiableCredentialViewModel(credential: .Mock.sample),
@@ -62,7 +62,11 @@ struct CredentialSummaryWidget: View {
           ClaimBadgeViewModel(name: "Another", isSensitive: false),
           ClaimBadgeViewModel(name: "Longer name that is a bit annoying", isSensitive: false),
         ]) { _, _ in }
+        .listRowInsets(EdgeInsets())
     }
+    .groupedRowBackground()
   }
+  .scrollContentBackground(.hidden)
+  .background(ThemingAssets.Background.secondary.swiftUIColor)
 }
 #endif

@@ -1,17 +1,19 @@
 import BITActivityDetail
 import BITAnalytics
 import BITAppAuth
+import BITAppInfo
 import BITCore
 import BITCredential
 import BITEIDRequest
 import BITInvitation
 import BITNetworking
+import BITNonCompliance
 import BITOTP
 import BITPresentation
 import BITPushNotification
 import BITSettings
 import BITTheming
-import Factory
+import FactoryKit
 import NavigatorUI
 import UIKit
 
@@ -32,7 +34,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     configureKeychain()
     configureSslPinning()
     configureAnalyticsIfAllowed()
-    configureOpenIDSchemes()
 
     setupAdditionalConfigurationsIfNeeded()
     registerDefaultEnvironmentValues()
@@ -131,11 +132,6 @@ extension AppDelegate {
     }
   }
 
-  private func configureOpenIDSchemes() {
-    Container.shared.additionalPresentationSchemes.register { ["swiyu-verify"] }
-    Container.shared.additionalCredentialOfferSchemes.register { ["swiyu"] }
-  }
-
   private func syncAppLanguageCodes() {
     try? appLanguageService.syncAppLanguageCodes()
   }
@@ -148,6 +144,15 @@ extension AppDelegate {
           ActivityDetailDestinations.activityDetail(activityId: activityId)
         case .settings:
           ActivityHistorySettingsView(showNavigationBar: true)
+        }
+      }
+    }
+
+    Container.shared.credentialExternalViewProvider.register {
+      NavigationViewProvider {
+        switch $0 {
+        case .nonCompliantIssuerReport(let evidence, let actor):
+          NonComplianceDestinations.issuedCredentialReport(evidence: evidence, actor: actor)
         }
       }
     }
@@ -175,6 +180,34 @@ extension AppDelegate {
         switch $0 {
         case .presentation(let context):
           PresentationDestinations.start(context)
+        case .declinedOfferReport(let evidence, let actor):
+          NonComplianceDestinations.declinedOfferReport(evidence: evidence, actor: actor)
+        }
+      }
+    }
+
+    Container.shared.activityDetailExternalViewProvider.register {
+      NavigationViewProvider {
+        switch $0 {
+        case .presentationReport(let input):
+          NonComplianceDestinations.presentationActivityReport(
+            evidence: input.evidence,
+            actor: NonComplianceActorDisplay(name: input.actorName, image: input.actorImage))
+        case .issuanceReport(let input):
+          NonComplianceDestinations.issuanceActivityReport(
+            evidence: input.evidence,
+            actor: NonComplianceActorDisplay(name: input.actorName, image: input.actorImage))
+        }
+      }
+    }
+
+    Container.shared.presentationExternalViewProvider.register {
+      NavigationViewProvider {
+        switch $0 {
+        case .declinedPresentationReport(let evidence, let actor):
+          NonComplianceDestinations.declinedPresentationReport(evidence: evidence, actor: actor)
+        case .unregisteredPresentationReport(let evidence, let actor):
+          NonComplianceDestinations.unregisteredPresentationReport(evidence: evidence, actor: actor)
         }
       }
     }
@@ -185,13 +218,15 @@ extension AppDelegate {
         case .invitation(let tab):
           InvitationDestinations.scan(tab)
         case .deeplink(let url):
-          InvitationDestinations.deeplink(url)
+          InvitationDestinations.loading(url, origin: .deeplink)
         case .offer(let credential):
           InvitationDestinations.offer(credential)
         case .credentialDetail(let input):
           CredentialDestinations.detail(input)
         case .settings:
           SettingsDestinations.settings
+        case .notice(let notice):
+          AppInfoDestinations.notice(notice)
         case .betaId:
           InvitationDestinations.betaId
         case .eIDRequest:

@@ -4,7 +4,7 @@ import Spyable
 
 // MARK: - JWKGeneratorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol JWKGeneratorProtocol: Sendable {
   func callAsFunction(from keyPair: VaultKeyPair) throws -> BITCrypto.JWK
 }

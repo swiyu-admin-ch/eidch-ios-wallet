@@ -1,5 +1,5 @@
 import BITJWT
-import Factory
+import FactoryKit
 import FactoryTesting
 import Foundation
 import Testing

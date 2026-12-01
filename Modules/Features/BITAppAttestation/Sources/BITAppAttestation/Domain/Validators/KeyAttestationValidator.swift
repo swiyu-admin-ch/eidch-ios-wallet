@@ -1,13 +1,14 @@
+import BITCore
 import BITCrypto
 import BITJWT
 import BITVault
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - KeyAttestationValidatorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol KeyAttestationValidatorProtocol: Sendable {
   func callAsFunction(keyPair: VaultKeyPair, with keyAttestation: KeyAttestation) async -> Bool
 }
@@ -67,8 +68,16 @@ struct KeyAttestationValidator: KeyAttestationValidatorProtocol {
 
 // MARK: - KeyAttestationValidatorError
 
-enum KeyAttestationValidatorError: Error {
-  case invalidHeader
-  case invalidPayload
-  case invalidPublicKey
+enum KeyAttestationValidatorError: String, AppError {
+  case invalidHeader = "KV400"
+  case invalidPayload = "KV401"
+  case invalidPublicKey = "KV402"
+
+  var failureReason: String? {
+    switch self {
+    case .invalidHeader: "Key attestation header has missing or invalid fields"
+    case .invalidPayload: "Key attestation payload has missing or invalid fields"
+    case .invalidPublicKey: "Key attestation has invalid public key"
+    }
+  }
 }

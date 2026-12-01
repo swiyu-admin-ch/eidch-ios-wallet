@@ -1,12 +1,12 @@
 import BITCore
 import BITEIDRequestShared
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - RequestCasePollingProtocol
 
-@MainActor @Spyable
+@MainActor @Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol RequestCasePollingProtocol: AnyObject {
   var delegate: RequestCasePollingDelegate? { get set }
 
@@ -16,7 +16,7 @@ public protocol RequestCasePollingProtocol: AnyObject {
 
 // MARK: - RequestCasePollingDelegate
 
-@MainActor @Spyable
+@MainActor @Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol RequestCasePollingDelegate: AnyObject {
   func didCompletePolling(with state: EIDRequestStatus.State)
 }

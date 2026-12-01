@@ -1,5 +1,5 @@
-#!/usr/bin/env bash
-set -euo pipefail
-
-repo_root="$(git rev-parse --show-toplevel)"
-"${repo_root}/.resources/scripts/run_swift_quality_gate.sh" "pre-commit"
+#!/bin/sh
+STAGED="$(git diff-index --cached --name-only -z HEAD | xargs -0)"
+export STAGED
+export MISE_PRE_COMMIT=1
+exec mise run pre-commit "$@"

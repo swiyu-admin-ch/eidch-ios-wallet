@@ -1,5 +1,6 @@
 import BITActivity
 import BITAnyCredentialFormat
+import BITCore
 import BITCredential
 import BITCredentialShared
 import BITCrypto
@@ -7,15 +8,21 @@ import BITLocalAuthentication
 import BITNetworking
 import BITOpenID
 import BITVault
-import Factory
+import FactoryKit
 import Foundation
 
 // MARK: - SubmitPresentationUseCaseError
 
-enum SubmitPresentationUseCaseError: Error {
-  case missingSelectedCredential
-  case missingResponseUri
-  case invalidAuthorizationRequest
+enum SubmitPresentationUseCaseError: String, AppError {
+  case missingSelectedCredential = "SP000"
+  case missingResponseUri = "SP300"
+
+  var failureReason: String? {
+    switch self {
+    case .missingSelectedCredential: "No selected credential found during presentation submission"
+    case .missingResponseUri: "Presentation authorization request has no response URI"
+    }
+  }
 }
 
 // MARK: - SubmitPresentationUseCase
@@ -27,7 +34,7 @@ public struct SubmitPresentationUseCase: SubmitPresentationUseCaseProtocol {
   /// `important`: The implementation supports and takes only the first input descriptor give by the context
   ///
   /// The supports of multiple input descriptor has to be defined.
-  public func execute(context: PresentationRequestContext) -> AsyncThrowingStream<SubmitPresentationEvent, Error> {
+  public func execute(context: AuthorizationRequestContext) -> AsyncThrowingStream<SubmitPresentationEvent, Error> {
     AsyncThrowingStream(SubmitPresentationEvent.self) { continuation in
       let task = Task {
         do {
@@ -37,13 +44,7 @@ public struct SubmitPresentationUseCase: SubmitPresentationUseCaseProtocol {
             throw SubmitPresentationUseCaseError.missingSelectedCredential
           }
 
-          let authorizationResponse: AuthorizationResponse
-
-          do {
-            authorizationResponse = try await authorizationResponseBodyGenerator(for: selectedCredential, requestObject: context.requestObject, withOrigin: context.origin)
-          } catch RequestObjectError.invalidPayload, RequestObjectError.invalidQuery {
-            throw SubmitPresentationUseCaseError.invalidAuthorizationRequest
-          }
+          let authorizationResponse = try await authorizationResponseBodyGenerator(for: selectedCredential, authorizationRequest: context.authorizationRequest, withOrigin: context.origin)
 
           try await rotateNextPresentableBundleItemUseCase(selectedCredential.credential)
 
@@ -63,14 +64,14 @@ public struct SubmitPresentationUseCase: SubmitPresentationUseCaseProtocol {
   // MARK: Private
 
   @Injected(\.proximityPresentationRepository) private var proximityRepository: ProximityPresentationRepositoryProtocol
-  @Injected(\.presentationRequestRepository) private var repository
+  @Injected(\.openID4VPRepository) private var repository
   @Injected(\.authorizationResponseBodyGenerator) private var authorizationResponseBodyGenerator
   @Injected(\.authorizationResponseEncryptionGenerator) private var authorizationResponseEncryptionGenerator
   @Injected(\.activityService) private var activityService
   @Injected(\.rotateNextPresentableBundleItemUseCase) private var rotateNextPresentableBundleItemUseCase: RotateNextPresentableBundleItemUseCaseProtocol
 
   private func submit(
-    for context: PresentationRequestContext,
+    for context: AuthorizationRequestContext,
     authorizationResponse: AuthorizationResponse,
     continuation: AsyncThrowingStream<SubmitPresentationEvent, Error>.Continuation) async throws
   {
@@ -91,7 +92,7 @@ public struct SubmitPresentationUseCase: SubmitPresentationUseCaseProtocol {
 
   private func submitOverProximity(
     authorizationResponse: AuthorizationResponse,
-    context: PresentationRequestContext,
+    context: AuthorizationRequestContext,
     continuation: AsyncThrowingStream<SubmitPresentationEvent, Error>.Continuation) async throws
   {
     for try await proximityEvent in proximityRepository.submit(authorizationResponse: authorizationResponse) {
@@ -108,16 +109,16 @@ public struct SubmitPresentationUseCase: SubmitPresentationUseCaseProtocol {
   }
 
   private func submitOverNetwork(
-    context: PresentationRequestContext,
+    context: AuthorizationRequestContext,
     authorizationResponse: AuthorizationResponse) async throws
     -> PresentationResponse?
   {
-    guard let responseUri = context.requestObject.responseUri else {
+    guard let responseUri = context.authorizationRequest.responseUri else {
       throw SubmitPresentationUseCaseError.missingResponseUri
     }
 
     do {
-      let encryption = try authorizationResponseEncryptionGenerator(for: context.requestObject.clientMetadata)
+      let encryption = try authorizationResponseEncryptionGenerator(for: context.authorizationRequest.clientMetadata)
       let presentationResponse = try await repository.submit(authorizationResponse: authorizationResponse, to: responseUri, encryption: encryption)
       recordActivity(context: context)
       return presentationResponse
@@ -150,7 +151,7 @@ public struct SubmitPresentationUseCase: SubmitPresentationUseCaseProtocol {
     }
   }
 
-  private func recordActivity(context: PresentationRequestContext) {
+  private func recordActivity(context: AuthorizationRequestContext) {
     guard let selectedCredential = context.selectedCredential else { return }
 
     let activity = Activity(context: context, credential: selectedCredential, type: .presentationAccepted)

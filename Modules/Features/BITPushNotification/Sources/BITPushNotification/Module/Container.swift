@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import UserNotifications
 
 extension Container {
@@ -51,8 +51,12 @@ extension Container {
   var pushNotificationCenterRepository: Factory<PushNotificationCenterRepositoryProtocol> {
     self { UNUserNotificationCenter.current() }
   }
+}
 
-  var pushPermissionViewModel: ParameterFactory<(() -> Void, () -> Void), PushPermissionViewModel> {
-    self { @MainActor in PushPermissionViewModel(onGrantedAction: $0, onErrorAction: $1) }
+@MainActor
+extension Container {
+
+  var pushPermissionViewModel: ParameterFactory<(() -> Void, (Error) -> Void), PushPermissionViewModel> {
+    self { PushPermissionViewModel(onGrantedAction: $0, onErrorAction: $1) }
   }
 }

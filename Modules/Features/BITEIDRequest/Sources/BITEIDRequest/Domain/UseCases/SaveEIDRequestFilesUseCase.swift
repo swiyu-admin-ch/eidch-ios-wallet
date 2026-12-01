@@ -1,11 +1,11 @@
 import BITAVWrapper
 import BITEIDRequestShared
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol SaveEIDRequestFilesUseCaseProtocol: Sendable {
   func execute(_ files: [EIDRequestCaseFile], forRequestCaseId caseId: String) async throws
 }

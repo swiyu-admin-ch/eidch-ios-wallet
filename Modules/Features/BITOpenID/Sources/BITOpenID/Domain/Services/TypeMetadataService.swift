@@ -1,19 +1,27 @@
+import BITCore
 import BITCrypto
 import BITSdJWT
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - TypeMetadataServiceError
 
-enum TypeMetadataServiceError: Error {
-  case vctMismatch
-  case typeMetadataInvalidIntegrity
+enum TypeMetadataServiceError: String, AppError {
+  case vctMismatch = "TM400"
+  case typeMetadataInvalidIntegrity = "TM401"
+
+  var failureReason: String? {
+    switch self {
+    case .vctMismatch: "Vct of credential does not match vct on type metadata"
+    case .typeMetadataInvalidIntegrity: "Type metadata integrity did not pass validation"
+    }
+  }
 }
 
 // MARK: - TypeMetadataServiceProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol TypeMetadataServiceProtocol: Sendable {
   ///
   /// Fetches the type metadata based on the `vct_metadata_uri` or `vct` property of a `vc`.
@@ -61,5 +69,5 @@ struct TypeMetadataService: TypeMetadataServiceProtocol {
   // MARK: Private
 
   @Injected(\.sriValidator) private var sriValidator: SRIValidatorProtocol
-  @Injected(\.openIDRepository) private var repository: OpenIDRepositoryProtocol
+  @Injected(\.openID4VCIRepository) private var repository: OpenID4VCIRepositoryProtocol
 }

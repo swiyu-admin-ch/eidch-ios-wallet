@@ -4,12 +4,14 @@ import SwiftUI
 
 struct AVIntroSelfieVideoView: View {
 
+  // MARK: Internal
+
   var body: some View {
     InformationView2(
       lottie: Lotties.confirmIdentity,
       contents: [
         .title(L10n.tkEidRequestAutoVerificationIntroSelfieVideoPrimary),
-        .body(L10n.tkEidRequestAutoVerificationIntroSelfieVideoSecondary),
+        .anyView { ScanInstructionsView(instructions) },
       ],
       actions: [
         .primary(L10n.tkGlobalContinue, { navigator in
@@ -22,6 +24,13 @@ struct AVIntroSelfieVideoView: View {
   }
 
   // MARK: Private
+
+  private let instructions = [
+    L10n.tkEidRequestAutoVerificationIntroSelfieVideoBackgroundBody,
+    L10n.tkEidRequestAutoVerificationIntroSelfieVideoRecordBody,
+    L10n.tkEidRequestAutoVerificationIntroSelfieVideoMoveHeadBody,
+    L10n.tkEidRequestAutoVerificationIntroSelfieVideoLightingBody,
+  ]
 
 }
 

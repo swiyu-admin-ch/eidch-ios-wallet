@@ -2,7 +2,7 @@ import BITCredential
 import BITL10n
 import BITNavigation
 import BITTheming
-import Factory
+import FactoryKit
 import NavigatorUI
 import SwiftUI
 
@@ -12,7 +12,7 @@ struct CompatibleCredentialView: View {
 
   // MARK: Lifecycle
 
-  init(context: PresentationRequestContext) {
+  init(context: AuthorizationRequestContext) {
     _viewModel = State(wrappedValue: Container.shared.compatibleCredentialViewModel(context))
   }
 
@@ -21,37 +21,31 @@ struct CompatibleCredentialView: View {
   @State var viewModel: CompatibleCredentialViewModel
 
   var body: some View {
-    GeometryReader { reader in
+    VStack(spacing: 0) {
+      ActorHeaderView(verifier: viewModel.verifierDisplay, topInset: topInset) { actorInformation in
+        navigator.navigate(to: PresentationDestinations.actorInformation(actorInformation))
+      }
+
       List {
-        Section {} header: {
-          ActorHeaderView(verifier: viewModel.verifierDisplay, topInset: topInset) { actorInformation in
-            navigator.navigate(to: PresentationDestinations.actorInformation(actorInformation))
-          }
-          .frame(width: reader.size.width)
-        }
-        .textCase(nil)
-        .listRowInsets(EdgeInsets(top: .x1, leading: 0, bottom: 0, trailing: 0))
         credentialListSection
-          .textCase(nil)
       }
-      .onAppear(perform: {
-        UICollectionView.appearance().contentInset.top = -10 // needed that the ActorHeaderView goes right to the top
-      })
-      .background(ThemingAssets.Background.secondary.swiftUIColor)
-      .navigationBarHidden(true)
-      .listStyle(.insetGrouped)
-      .ignoresSafeArea(edges: .top)
-      .safeAreaInset(edge: .bottom) {
-        footer
-      }
-      .navigate(to: $viewModel.destination)
-      .onColorSchemeChange { scheme in
-        viewModel.updateCredentialViewModels(with: scheme.rawValue)
-      }
-      .readSafeAreaInsets(onChange: { insets in
-        topInset = insets.top
-      })
+      .listSectionSpacing(.x4)
+      .contentMargins(.top, .x3, for: .scrollContent)
+      .scrollContentBackground(.hidden)
     }
+    .background(ThemingAssets.Background.secondary.swiftUIColor)
+    .navigationBarHidden(true)
+    .ignoresSafeArea(edges: .top)
+    .safeAreaInset(edge: .bottom) {
+      footer
+    }
+    .navigate(to: $viewModel.destination)
+    .onColorSchemeChange { scheme in
+      viewModel.updateCredentialViewModels(with: scheme.rawValue)
+    }
+    .readSafeAreaInsets(onChange: { insets in
+      topInset = insets.top
+    })
   }
 
   // MARK: Private
@@ -59,19 +53,15 @@ struct CompatibleCredentialView: View {
   @Environment(\.navigator) private var navigator
   @Environment(\.sizeCategory) private var sizeCategory
 
-  @State private var listBottomPadding: CGFloat = 0
   @State private var topInset: CGFloat = 0
 
   private var credentialListSection: some View {
-    Section {
+    SectionView(title: L10n.tkPresentCompatibleCredentialsPrimary) {
       CompatibleCredentialListView(viewModels: viewModel.credentialViewModels) { credentialViewModel in
         viewModel.didSelect(credential: credentialViewModel.credential)
       }
-    } header: {
-      Text(L10n.tkPresentCompatibleCredentialsPrimary)
-        .font(.custom.title2Emphasized)
-        .foregroundStyle(ThemingAssets.Label.primary.swiftUIColor)
     }
+    .groupedRowBackground()
   }
 
   private var footer: some View {

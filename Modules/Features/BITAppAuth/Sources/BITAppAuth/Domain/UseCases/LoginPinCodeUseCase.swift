@@ -1,12 +1,12 @@
 import BITDataStore
 import BITLocalAuthentication
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - LoginPinCodeUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol LoginPinCodeUseCaseProtocol {
   func callAsFunction(from pinCode: PinCode) throws
 }

@@ -1,9 +1,11 @@
-import Factory
+import FactoryKit
 import Moya
 import XCTest
 @testable import BITNetworking
 
 final class Tests: XCTestCase {
+
+  // MARK: Internal
 
   enum FakeAPI: TargetType {
     case someEndpoint
@@ -88,5 +90,25 @@ final class Tests: XCTestCase {
 
     XCTAssertEqual(userAgent, "swiyuSandboxWallet")
   }
+
+  func test_sessionIsReusedForTheSameTimeout() {
+    let session = NetworkContainer.shared.session()
+    let otherSession = NetworkContainer.shared.session()
+
+    XCTAssertTrue(session === otherSession)
+  }
+
+  func test_sessionIsNotSharedAcrossTimeouts() {
+    let session = NetworkContainer.shared.session()
+    let otherSession = NetworkContainer.shared.session(timeout: customTimeout)
+
+    XCTAssertFalse(session === otherSession)
+    XCTAssertEqual(session.sessionConfiguration.timeoutIntervalForResource, NetworkContainer.shared.timeoutIntervalForTotalRequest())
+    XCTAssertEqual(otherSession.sessionConfiguration.timeoutIntervalForResource, customTimeout)
+  }
+
+  // MARK: Private
+
+  private let customTimeout: TimeInterval = 15
 
 }

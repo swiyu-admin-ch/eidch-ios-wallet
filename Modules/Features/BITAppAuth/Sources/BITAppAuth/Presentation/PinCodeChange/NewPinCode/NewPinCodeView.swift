@@ -1,6 +1,6 @@
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import SwiftUI
 
 struct NewPinCodeView: View {
@@ -14,15 +14,15 @@ struct NewPinCodeView: View {
   // MARK: Internal
 
   var body: some View {
-    PinCodeFormView(
+    NewPinCodeForm(
       pinCode: $viewModel.pinCode,
-      fieldTitle: L10n.tkGlobalNewpassword,
-      inputFieldState: viewModel.inputFieldState,
-      inputFieldMessage: viewModel.inputFieldMessage,
+      placeholder: L10n.settingsGeneralSecurityPrivacyChangePasswordNewPasswordPlaceholder,
+      message: L10n.tkOnboardingPasswordInputSubtitle,
+      errorMessage: viewModel.errorMessage,
       isSubmitEnabled: viewModel.isSubmitEnabled,
-      onPressNext: viewModel.submit)
-      .navigationTitle(L10n.tkGlobalNewpassword)
-      .toast($viewModel.toast)
+      onSubmit: viewModel.submit)
+      .navigationTitle(L10n.settingsGeneralSecurityPrivacyChangePasswordNewPasswordScreenTitle)
+      .toast($viewModel.toast, type: .error)
   }
 
   // MARK: Private

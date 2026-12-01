@@ -1,5 +1,5 @@
 import BITTheming
-import Factory
+import FactoryKit
 import Foundation
 import SwiftUI
 
@@ -33,10 +33,14 @@ struct EIDRequestDestinationView: View {
       LegalRepresentantConsentStateView(state: state)
     case .queueInformation(let date):
       QueueInformationView(onlineSessionStartDate: date)
-    case .setupSDKError(let error, let callback):
-      SetupSDKErrorView(error: error, callback: callback.handler)
-    case .documentSelection:
-      DocumentSelectionView()
+    case .residenceStatusSelection:
+      ResidenceStatusSelectionView()
+    case .documentSelection(let residenceStatus):
+      DocumentSelectionView(residenceStatus: residenceStatus)
+    case .chipSymbolConfirmation(let documentSelection):
+      ChipSymbolConfirmationView(documentSelection: documentSelection)
+    case .onSiteProcess(let documentSelection):
+      OnSiteProcessView(documentSelection: documentSelection)
     case .mrzMockData:
       MRZMockDataView()
     case .scanDocumentInformation(let isBackEnabled):
@@ -49,8 +53,8 @@ struct EIDRequestDestinationView: View {
       ScanDocumentImageOverviewView(image: image)
     case .avIdentityCheck(let caseId):
       AVIdentityCheckView(caseId: caseId)
-    case .walletPairing:
-      WalletPairingView()
+    case .walletPairing(let caseId):
+      WalletPairingView(caseId: caseId)
     case .walletPairingList(let caseId):
       WalletPairingListView(caseId: caseId)
     case .walletPairingOffer(let completionCallback):
@@ -78,14 +82,16 @@ struct EIDRequestDestinationView: View {
       SuccessView(caseId: caseId)
     case .scanDocumentSecondPageInstructions(let callback):
       ScanDocumentSecondPageView(action: callback.handler)
-    case .error(let dataset):
-      EIDRequestErrorView(dataset: dataset)
+    case .error(let type):
+      EIDRequestErrorView(dataset: type.errorDataset)
     case .external(let externalDestination):
       eIDRequestExternalViewProvider?.view(for: externalDestination)
     case .avWelcome(let caseId):
       AVWelcomeView(caseId: caseId)
     case .pushPermission(let requestCase):
       PushPermissionView(requestCase)
+    case .noChipDocument(let identityType):
+      NoChipDocumentView(identityType: identityType)
     }
   }
 

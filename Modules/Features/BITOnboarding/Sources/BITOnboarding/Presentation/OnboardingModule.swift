@@ -1,30 +1,32 @@
-import BITTheming
-import Factory
-import Foundation
+import NavigatorUI
 import SwiftUI
-import UIKit
 
 // MARK: - OnboardingModule
 
-@MainActor
-public class OnboardingModule {
+struct OnboardingModule: View {
 
   // MARK: Lifecycle
 
-  public init(router: OnboardingRouter = Container.shared.onboardingRouter(), context: OnboardingContext = Container.shared.onboardingContext()) {
-    self.router = router
-    self.router.context = context
-
-    let viewController = OnboardingNavigationController(rootViewController: UIHostingController(rootView: WelcomeIntroductionView(router: router)))
-    viewController.navigationBar.prefersLargeTitles = false
-    router.viewController = viewController
-
-    self.viewController = viewController
+  init(onFinish: @escaping () -> Void) {
+    self.onFinish = onFinish
   }
 
-  // MARK: Public
+  // MARK: Internal
 
-  public let viewController: UIViewController
-  public var router: OnboardingRouter
+  var body: some View {
+    ManagedNavigationStack {
+      OnboardingDestinations.welcomeIntroduction
+        .onNavigationReceive { (event: OnboardingEvent) in
+          switch event {
+          case .finished:
+            onFinish()
+          }
+          return .cancel
+        }
+    }
+  }
 
+  // MARK: Private
+
+  private let onFinish: () -> Void
 }

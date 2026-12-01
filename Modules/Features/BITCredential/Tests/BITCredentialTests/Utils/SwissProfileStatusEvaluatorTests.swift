@@ -1,6 +1,7 @@
 // swiftlint:disable implicitly_unwrapped_optional force_try
 
-import Factory
+import FactoryKit
+import FactoryTesting
 import Foundation
 import Testing
 @testable import BITAnyCredentialFormat
@@ -9,13 +10,12 @@ import Testing
 @testable import BITCredentialShared
 @testable import BITTestingCore
 
-@Suite
+@Suite(.container)
 struct SwissProfileStatusEvaluatorTests {
 
   // MARK: Lifecycle
 
   init() {
-    Container.shared.reset()
     registerMocks()
     swissProfileLifecycleRepository.fetchSwissProfilesReturnValue = [profileMock]
     createAnyCredentialUseCase.executeFromFormatReturnValue = anyCredentialMock

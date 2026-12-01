@@ -2,13 +2,13 @@ import BITClaimsPathPointer
 import BITCredentialShared
 import BITEntities
 import BITOpenID
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - ActivityDetailCredentialFactoryProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol ActivityDetailCredentialFactoryProtocol: Sendable {
   func callAsFunction(_ entity: CredentialActivityEntity, paths: [String]) -> ActivityDetailCredential
 }

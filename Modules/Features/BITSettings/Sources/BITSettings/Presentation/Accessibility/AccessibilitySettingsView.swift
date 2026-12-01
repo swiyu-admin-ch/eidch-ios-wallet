@@ -1,4 +1,5 @@
 import BITL10n
+import BITTheming
 import SwiftUI
 
 // MARK: - AccessibilitySettingsView

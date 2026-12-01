@@ -2,6 +2,13 @@ struct EIDRequestErrorResponse: Codable {
 
   struct Error: Codable {
 
+    // MARK: Lifecycle
+
+    init(code: Code?, status: Int, message: String = "") {
+      self.code = code
+      self.status = status
+    }
+
     // MARK: Internal
 
     enum Code: String, Codable {
@@ -11,19 +18,15 @@ struct EIDRequestErrorResponse: Codable {
       case invalidState = "AntragInWrongStateException"
       case notFound = "NoResourceFoundException"
       case legalRepresentantNotRequired = "LegalRepresentantNotRequiredException"
+      case nonMatchingClientAttestation = "NonMatchingClientAttestation"
+      case noChipDocument = "NoEMRTDException"
     }
 
     let code: Code?
 
     // MARK: Private
 
-    private let id: String
     private let status: Int
-    private let message: String
-    private let transferId: String?
-    private let correlationId: String?
-    private let translations: [String: String]?
-    private let messageKey: String?
   }
 
   let errors: [Error]

@@ -1,7 +1,7 @@
-import Factory
+import FactoryKit
+import FactoryTesting
 import Foundation
 import Testing
-@testable import BITAnalytics
 @testable import BITAnyCredentialFormat
 @testable import BITCredential
 @testable import BITCredentialShared
@@ -12,14 +12,12 @@ import Testing
 
 // swiftlint:disable implicitly_unwrapped_optional force_unwrapping force_try force_cast
 
-@Suite
+@Suite(.container)
 struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
 
   // MARK: Lifecycle
 
   init() {
-    Container.shared.reset()
-
     registerMocks()
     createSuccessState()
     useCase = RefreshVerifiableCredentialUseCase()
@@ -31,8 +29,8 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
   func callAsFunction_success_refreshesAndUpdatesCredential() async throws {
     let refreshedCredential = try await useCase(credential)
 
-    #expect(openIDRepository.fetchMetadataFromCallsCount == 1)
-    #expect(openIDRepository.fetchMetadataFromReceivedIssuerUrl == credential.issuerUrl)
+    #expect(fetchMetadataUseCase.callAsFunctionForCallsCount == 1)
+    #expect(fetchMetadataUseCase.callAsFunctionForReceivedIssuerURL == credential.issuerUrl)
 
     #expect(refreshAnyCredentialUseCase.callAsFunctionMetadataWrapperHolderBindingsAuthorizationCallsCount == 1)
     #expect(
@@ -51,8 +49,6 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
         refreshToken: credential.authentication.refreshToken))
     #expect(refreshAnyCredentialUseCase.callAsFunctionMetadataWrapperHolderBindingsAuthorizationReceivedArguments?.authorization == expectedAuthorization)
 
-    #expect(actorIdentityValidator.validateCallsCount == 1)
-    #expect(actorIdentityValidator.validateReceivedMetadataJws == Self.metadataJwsMock)
     #expect(actorIdentityValidator.validateIssuerDidMetadataJwsCallsCount == 1)
     #expect(actorIdentityValidator.validateIssuerDidMetadataJwsReceivedArguments?.issuerDid == anyCredential.issuer)
     #expect(actorIdentityValidator.validateIssuerDidMetadataJwsReceivedArguments?.metadataJws == Self.metadataJwsMock)
@@ -60,16 +56,18 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
     #expect(fetchVcMetadataUseCase.executeAnyCredentialCallsCount == 1)
     #expect(fetchVcMetadataUseCase.executeAnyCredentialReceivedAnyCredential?.raw == anyCredential.raw)
 
-    #expect(credentialGenerator.generateForRawOcaBundleMetadataWrapperAuthenticationCallsCount == 1)
+    #expect(credentialGenerator.generateForRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationCallsCount == 1)
+    #expect(credentialGenerator.generateForRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationReceivedArguments?.rawOcaBundle == rawOcaBundle)
+    #expect(credentialGenerator.generateForRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationReceivedArguments?.rawVcSchema == rawVcSchemaMock)
     #expect(
-      credentialGenerator.generateForRawOcaBundleMetadataWrapperAuthenticationReceivedArguments?.credentialsWithKeyBinding.first?.keyBinding ==
+      credentialGenerator.generateForRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationReceivedArguments?.credentialsWithKeyBinding.first?.keyBinding ==
         Self.refreshedKeyBinding)
     let expectedAuthentication = CredentialAuthentication(
       accessToken: refreshedAccessToken.accessToken,
       tokenType: refreshedAccessToken.tokenType,
       refreshToken: refreshedAccessToken.refreshToken,
       dpopBinding: dpopKeyBinding)
-    #expect(credentialGenerator.generateForRawOcaBundleMetadataWrapperAuthenticationReceivedArguments?.authentication == expectedAuthentication)
+    #expect(credentialGenerator.generateForRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationReceivedArguments?.authentication == expectedAuthentication)
 
     #expect(credentialRepository.updateVerifiableCredentialCallsCount == 1)
     #expect(credentialRepository.updateVerifiableCredentialReceivedVerifiableCredential?.id == credential.id)
@@ -80,6 +78,32 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
     #expect(checkAndUpdateCredentialStatusUseCase.callAsFunctionForCallsCount == 1)
     #expect(checkAndUpdateCredentialStatusUseCase.callAsFunctionForReceivedCredential == savedCredential)
     #expect(refreshedCredential == checkedCredential)
+  }
+
+  @Test
+  func callAsFunction_hardwareBoundDPoP_resolvesKeyPairAsSecureEnclave() async throws {
+    let dpopBinding = KeyBinding(id: UUID(), algorithm: "ES256", bindingType: .hardware)
+    keyManager.getKeyPairWithIdentifierAlgorithmQueryReturnValue = Self.vaultKeyPair(for: dpopBinding.id)
+
+    _ = try await useCase(Self.createCredential(dpopBinding: dpopBinding))
+
+    #expect(keyManager.getKeyPairWithIdentifierAlgorithmQueryReceivedArguments?.identifier == dpopBinding.id.uuidString)
+    let authorization = refreshAnyCredentialUseCase.callAsFunctionMetadataWrapperHolderBindingsAuthorizationReceivedArguments?.authorization
+    #expect(authorization?.dpopKeyPair?.identifier == dpopBinding.id.uuidString)
+    #expect(authorization?.dpopKeyPair?.options?.contains(.secureEnclave) == true)
+  }
+
+  @Test
+  func callAsFunction_softwareBoundDPoP_resolvesKeyPairWithoutSecureEnclave() async throws {
+    let dpopBinding = KeyBinding(id: UUID(), algorithm: "ES256", bindingType: .software)
+    keyManager.getKeyPairWithIdentifierAlgorithmQueryReturnValue = Self.vaultKeyPair(for: dpopBinding.id)
+
+    _ = try await useCase(Self.createCredential(dpopBinding: dpopBinding))
+
+    #expect(keyManager.getKeyPairWithIdentifierAlgorithmQueryReceivedArguments?.identifier == dpopBinding.id.uuidString)
+    let authorization = refreshAnyCredentialUseCase.callAsFunctionMetadataWrapperHolderBindingsAuthorizationReceivedArguments?.authorization
+    #expect(authorization?.dpopKeyPair?.identifier == dpopBinding.id.uuidString)
+    #expect(authorization?.dpopKeyPair?.options?.contains(.secureEnclave) != true)
   }
 
   @Test(arguments: VerifiableCredential.ProgressState.allCases.filter { $0 != .accepted })
@@ -129,14 +153,7 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
 
   @Test
   func callAsFunction_refreshDisabled_returnsCredentialAsIs() async throws {
-    var metadata = CredentialIssuerMetadata.Mock.sample
-    metadata.credentialConfigurationsSupported = metadata.credentialConfigurationsSupported.mapValues {
-      var config = $0 as! CredentialIssuerMetadata.VcSdJwtCredentialConfigurationSupported
-      config.credentialRefreshDisabled = true
-      return config
-    }
-    let metadataJws = CredentialIssuerMetadataJWT.Mock.createJWS(from: metadata)
-    openIDRepository.fetchMetadataFromReturnValue = metadataJws
+    fetchMetadataUseCase.callAsFunctionForReturnValue = CredentialIssuerMetadataJWT.Mock.sample(credentialRefreshDisabled: true)
 
     let refreshedCredential = try await useCase(credential)
 
@@ -170,7 +187,7 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
     swissProfileStatusEvaluator.callAsFunctionReturnValue = .current
     swissProfileStatusEvaluator.callAsFunctionAnyCredentialReturnValue = .deprecated
 
-    await #expect(throws: RefreshVerifiableCredentialUseCaseError.invalidSwissProfile) {
+    await #expect(throws: RefreshVerifiableCredentialUseCaseError.invalidSwissProfileStatus) {
       _ = try await useCase(credential)
     }
     #expect(credentialRepository.updateVerifiableCredentialReceivedVerifiableCredential?.lastRefreshAttemptAt == Self.dateMock)
@@ -183,7 +200,7 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
     swissProfileStatusEvaluator.callAsFunctionReturnValue = .current
     swissProfileStatusEvaluator.callAsFunctionAnyCredentialReturnValue = nil
 
-    await #expect(throws: RefreshVerifiableCredentialUseCaseError.invalidSwissProfile) {
+    await #expect(throws: RefreshVerifiableCredentialUseCaseError.invalidSwissProfileStatus) {
       _ = try await useCase(credential)
     }
     #expect(credentialRepository.updateVerifiableCredentialReceivedVerifiableCredential?.lastRefreshAttemptAt == Self.dateMock)
@@ -237,7 +254,7 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
 
   @Test
   func callAsFunction_invalidActorIdentity_terminatesInteraction() async throws {
-    actorIdentityValidator.validateThrowableError = GovernanceError.unverifiedActor
+    fetchMetadataUseCase.callAsFunctionForThrowableError = GovernanceError.unverifiedActor
 
     await XCTAssertThrowsErrorAsync(try await useCase(credential)) { error in
       #expect(error as? GovernanceError == .unverifiedActor)
@@ -249,7 +266,7 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
 
   @Test
   func callAsFunction_protectedIssuanceValidatorThrows_throws() async throws {
-    protectedIssuanceValidator.validateAnyCredentialMetadataWrapperThrowableError = TestingError.error
+    protectedIssuanceValidator.callAsFunctionIssuerDidVcSchemaIdMetadataWrapperThrowableError = TestingError.error
 
     await XCTAssertThrowsErrorAsync(try await useCase(credential)) { error in
       #expect(error as? TestingError == .error)
@@ -262,7 +279,7 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
     let refreshedCredential = credentialWith(bundleItems: [
       BundleItem(payload: CredentialPayload.Mock.default, keyBinding: Self.refreshedKeyBinding),
     ])
-    credentialGenerator.generateForRawOcaBundleMetadataWrapperAuthenticationReturnValue = refreshedCredential
+    credentialGenerator.generateForRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationReturnValue = refreshedCredential
     credentialRepository.updateVerifiableCredentialReturnValue = refreshedCredential
     checkAndUpdateCredentialStatusUseCase.callAsFunctionForReturnValue = refreshedCredential
 
@@ -316,12 +333,13 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
   private let dpopKeyBinding = KeyBinding(id: UUID(), algorithm: "ES256", bindingType: .software)
   private let secondRefreshedKeyBinding = KeyBinding(id: UUID(), algorithm: "ES256", bindingType: .software)
   private let holderBindings = [HolderBinding(keyPair: refreshedKeyPair)]
-  private let rawOcaBundle = "rawOcaBundle".data(using: .utf8)!
+  private let rawVcSchemaMock = Data("rawVcSchema".utf8)
+  private let rawOcaBundle = Data("rawOcaBundle".utf8)
 
   private var useCase: RefreshVerifiableCredentialUseCase!
 
   private var credentialStatusValidator: CredentialStatusValidatorProtocolSpy!
-  private var openIDRepository: OpenIDRepositoryProtocolSpy!
+  private var fetchMetadataUseCase: FetchMetadataUseCaseProtocolSpy!
   private var refreshAnyCredentialUseCase: RefreshAnyVerifiableCredentialUseCaseProtocolSpy!
   private var holderBindingsGenerator: HolderBindingsGeneratorProtocolSpy!
   private var keyManager: KeyManagerProtocolSpy!
@@ -329,7 +347,6 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
   private var credentialGenerator: CredentialGeneratorProtocolSpy!
   private var credentialKeyRepository: CredentialKeyRepositoryProtocolSpy!
   private var credentialRepository: CredentialRepositoryProtocolSpy!
-  private var analyticsProvider: MockProvider!
   private var checkAndUpdateCredentialStatusUseCase: CheckAndUpdateCredentialStatusUseCaseProtocolSpy!
   private var mapCredentialsToKeyBindingsUseCase: MapCredentialsToKeyBindingsUseCaseProtocolSpy!
   private var keyBindingGenerator: KeyBindingGeneratorProtocolSpy!
@@ -339,18 +356,32 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
 
   private var credential = createCredential()
 
-  private static func createCredential(refreshToken: String? = "stored-refresh-token") -> VerifiableCredential {
+  private static func createCredential(
+    refreshToken: String? = "stored-refresh-token",
+    dpopBinding: KeyBinding? = nil)
+    -> VerifiableCredential
+  {
     var credential = VerifiableCredential.Mock.sampleWithoutKeyBinding
     credential.bundleItems = [BundleItem(payload: CredentialPayload.Mock.default, keyBinding: keyBinding)]
-    credential.authentication = CredentialAuthentication(accessToken: "stored-access-token", refreshToken: refreshToken)
+    credential.authentication = CredentialAuthentication(
+      accessToken: "stored-access-token",
+      refreshToken: refreshToken,
+      dpopBinding: dpopBinding)
     credential.issuerUrl = metadataJwsMock.payload.credentialIssuerMetadata.credentialIssuer
     credential.selectedConfigurationId = CredentialIssuerMetadataWrapper.Mock.sample.credentialConfigurationId
     return credential
   }
 
+  private static func vaultKeyPair(for id: UUID) -> VaultKeyPair {
+    VaultKeyPair(
+      identifier: id.uuidString,
+      privateKey: VaultKeyPair.Mock.ES256.privateKey,
+      algorithm: .eciesEncryptionStandardVariableIVX963SHA256AESGCM)
+  }
+
   private mutating func registerMocks() {
     let credentialStatusValidator = CredentialStatusValidatorProtocolSpy()
-    let openIDRepository = OpenIDRepositoryProtocolSpy()
+    let fetchMetadataUseCase = FetchMetadataUseCaseProtocolSpy()
     let refreshAnyCredentialUseCase = RefreshAnyVerifiableCredentialUseCaseProtocolSpy()
     let holderBindingsGenerator = HolderBindingsGeneratorProtocolSpy()
     let keyManager = KeyManagerProtocolSpy()
@@ -358,9 +389,6 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
     let credentialGenerator = CredentialGeneratorProtocolSpy()
     let credentialKeyRepository = CredentialKeyRepositoryProtocolSpy()
     let credentialRepository = CredentialRepositoryProtocolSpy()
-    let analyticsProvider = MockProvider()
-    let analytics = Analytics()
-    analytics.register(analyticsProvider)
     let checkAndUpdateCredentialStatusUseCase = CheckAndUpdateCredentialStatusUseCaseProtocolSpy()
     let mapCredentialsToKeyBindingsUseCase = MapCredentialsToKeyBindingsUseCaseProtocolSpy()
     let keyBindingGenerator = KeyBindingGeneratorProtocolSpy()
@@ -369,7 +397,7 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
     let swissProfileStatusEvaluator = SwissProfileStatusEvaluatorProtocolSpy()
 
     self.credentialStatusValidator = credentialStatusValidator
-    self.openIDRepository = openIDRepository
+    self.fetchMetadataUseCase = fetchMetadataUseCase
     self.refreshAnyCredentialUseCase = refreshAnyCredentialUseCase
     self.holderBindingsGenerator = holderBindingsGenerator
     self.keyManager = keyManager
@@ -377,7 +405,6 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
     self.credentialGenerator = credentialGenerator
     self.credentialKeyRepository = credentialKeyRepository
     self.credentialRepository = credentialRepository
-    self.analyticsProvider = analyticsProvider
     self.checkAndUpdateCredentialStatusUseCase = checkAndUpdateCredentialStatusUseCase
     self.mapCredentialsToKeyBindingsUseCase = mapCredentialsToKeyBindingsUseCase
     self.keyBindingGenerator = keyBindingGenerator
@@ -386,7 +413,7 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
     self.swissProfileStatusEvaluator = swissProfileStatusEvaluator
 
     Container.shared.credentialStatusValidator.register { credentialStatusValidator }
-    Container.shared.openIDRepository.register { openIDRepository }
+    Container.shared.fetchMetadataUseCase.register { fetchMetadataUseCase }
     Container.shared.refreshAnyVerifiableCredentialUseCase.register { refreshAnyCredentialUseCase }
     Container.shared.holderBindingsGenerator.register { holderBindingsGenerator }
     Container.shared.keyManager.register { keyManager }
@@ -394,7 +421,6 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
     Container.shared.credentialGenerator.register { credentialGenerator }
     Container.shared.credentialKeyRepository.register { credentialKeyRepository }
     Container.shared.credentialRepository.register { credentialRepository }
-    Container.shared.analytics.register { analytics }
     Container.shared.checkAndUpdateCredentialStatusUseCase.register { checkAndUpdateCredentialStatusUseCase }
     Container.shared.mapCredentialsToKeyBindingsUseCase.register { mapCredentialsToKeyBindingsUseCase }
     Container.shared.keyBindingGenerator.register { keyBindingGenerator }
@@ -407,7 +433,7 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
 
   private func createSuccessState() {
     credentialStatusValidator.callAsFunctionReturnValue = .valid
-    openIDRepository.fetchMetadataFromReturnValue = Self.metadataJwsMock
+    fetchMetadataUseCase.callAsFunctionForReturnValue = Self.metadataJwsMock
     refreshAnyCredentialUseCase.callAsFunctionMetadataWrapperHolderBindingsAuthorizationReturnValue = FetchAnyCredentialResult(
       credentials: .credential([anyCredential]),
       authorization: IssuanceAuthorization(accessToken: refreshedAccessToken))
@@ -417,8 +443,8 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
       rawPublicKey: try! Self.refreshedKeyPair.publicKey!.toData(),
       rawPrivateKey: try! Self.refreshedKeyPair.privateKey.toData())
     keyBindingGenerator.generateFromReturnValue = dpopKeyBinding
-    fetchVcMetadataUseCase.executeAnyCredentialReturnValue = rawOcaBundle
-    credentialGenerator.generateForRawOcaBundleMetadataWrapperAuthenticationReturnValue = generatedCredential
+    fetchVcMetadataUseCase.executeAnyCredentialReturnValue = (rawVcSchemaMock, rawOcaBundle)
+    credentialGenerator.generateForRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationReturnValue = generatedCredential
     credentialRepository.updateVerifiableCredentialReturnValue = savedCredential
     checkAndUpdateCredentialStatusUseCase.callAsFunctionForReturnValue = checkedCredential
     swissProfileStatusEvaluator.callAsFunctionAnyCredentialReturnValue = .current

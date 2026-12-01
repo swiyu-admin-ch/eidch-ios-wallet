@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITAppAuth
 @testable import BITLocalAuthentication

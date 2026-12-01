@@ -4,13 +4,15 @@ import UIKit
 // MARK: - GLViewWrapper
 
 struct GLViewWrapper: UIViewRepresentable {
-  let getGLView: (Int, Int) -> UIView
+  let getGLView: @MainActor (Int, Int) -> UIView
   let orientation: UIDeviceOrientation
 
-  init(_ getGLView: @escaping (Int, Int) -> UIView, orientation: UIDeviceOrientation = .portrait) {
+  init(_ getGLView: @escaping @MainActor (Int, Int) -> UIView, orientation: UIDeviceOrientation = .portrait) {
     self.getGLView = getGLView
     self.orientation = orientation
   }
+
+  // MARK: Internal
 
   func makeUIView(context _: Context) -> ContainerView {
     ContainerView(getGLView: getGLView, orientation: orientation)
@@ -28,7 +30,7 @@ class ContainerView: UIView {
 
   // MARK: Lifecycle
 
-  init(getGLView: @escaping (Int, Int) -> UIView, orientation: UIDeviceOrientation) {
+  init(getGLView: @escaping @MainActor (Int, Int) -> UIView, orientation: UIDeviceOrientation) {
     self.getGLView = getGLView
     self.orientation = orientation
     super.init(frame: .zero)
@@ -63,7 +65,7 @@ class ContainerView: UIView {
     applyOrientationTransform()
   }
 
-  func updateGLViewClosure(_ newClosure: @escaping (Int, Int) -> UIView) {
+  func updateGLViewClosure(_ newClosure: @escaping @MainActor (Int, Int) -> UIView) {
     getGLView = newClosure
   }
 
@@ -75,7 +77,7 @@ class ContainerView: UIView {
 
   // MARK: Private
 
-  private var getGLView: (Int, Int) -> UIView
+  private var getGLView: @MainActor (Int, Int) -> UIView
   private var glView: UIView?
   private var glViewSize: (Int, Int)?
   private var orientation: UIDeviceOrientation

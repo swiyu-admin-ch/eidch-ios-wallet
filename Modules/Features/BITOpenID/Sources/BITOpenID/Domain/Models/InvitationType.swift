@@ -1,10 +1,11 @@
-import Factory
+import BITCore
+import FactoryKit
 import Foundation
 
 // MARK: - InvitationType
 
 public enum InvitationType {
-  case credentialOffer
+  case credentialOffer(CredentialOffer)
   case presentation
   case proximityEngagement
 }
@@ -13,20 +14,17 @@ extension InvitationType {
 
   // MARK: Public
 
-  public var schemes: [String] {
-    switch self {
-    case .credentialOffer:
-      Self.credentialOfferStandardSchemes + Container.shared.additionalCredentialOfferSchemes()
-    case .presentation:
-      Self.presentationStandardSchemes + Container.shared.additionalPresentationSchemes()
-    case .proximityEngagement:
-      Self.proximityPresentationStandardSchemes
-    }
+  public static let proximityEngagementSchemes = ["mdoc"]
+
+  public static var credentialOfferSchemes: [String] {
+    Container.shared.credentialOfferSchemes()
+  }
+
+  public static var presentationSchemes: [String] {
+    presentationStandardSchemes + Container.shared.presentationSchemes()
   }
 
   // MARK: Private
 
-  private static let presentationStandardSchemes = ["https", "openid4vp"]
-  private static let proximityPresentationStandardSchemes = ["mdoc"]
-  private static let credentialOfferStandardSchemes = ["openid-credential-offer"]
+  private static let presentationStandardSchemes = ["https"]
 }

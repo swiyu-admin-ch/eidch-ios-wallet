@@ -1,7 +1,6 @@
-import BITAnalytics
 import BITCore
 import CryptoKit
-import Factory
+import FactoryKit
 import Foundation
 import JWSETKit
 import Security
@@ -9,18 +8,58 @@ import Spyable
 
 // MARK: - JWEDecrypterError
 
-public enum JWEDecrypterError: Error {
+public enum JWEDecrypterError: AppError {
   case decrypterCreationFailed
+  case invalidJWEFormat
+  case keyAgreementFailed
+  case unsupportedAlgorithm
+  case decryptionFailed(Error)
   case maxCompressedCipherTextLengthExceeded
   case maxDecompressedSizeExceeded
-  case invalidJWEFormat
-  case unsupportedAlgorithm
-  case keyAgreementFailed
+
+  // MARK: Public
+
+  public var code: String {
+    switch self {
+    case .decrypterCreationFailed: "JD000"
+    case .invalidJWEFormat: "JD001"
+    case .keyAgreementFailed: "JD002"
+    case .unsupportedAlgorithm: "JD003"
+    case .decryptionFailed: "JD004"
+    case .maxCompressedCipherTextLengthExceeded: "JD400"
+    case .maxDecompressedSizeExceeded: "JD401"
+    }
+  }
+
+  public var failureReason: String? {
+    switch self {
+    case .decrypterCreationFailed: "Could not create data from private SecKey"
+    case .invalidJWEFormat: "Public key for JWE is invalid"
+    case .keyAgreementFailed: "JWE key agreement failed in secure enclave"
+    case .unsupportedAlgorithm: "Unsupported algorithm found in JWE header"
+    case .decryptionFailed(let error): "JWE decryption failed, reason: \(error.localizedDescription)"
+    case .maxCompressedCipherTextLengthExceeded: "Maximum compressed cipher text length exceeded in JWE"
+    case .maxDecompressedSizeExceeded: "Maximum decompressed size exceeded in JWE"
+    }
+  }
+
+  public static func == (lhs: JWEDecrypterError, rhs: JWEDecrypterError) -> Bool {
+    switch (lhs, rhs) {
+    case (.decrypterCreationFailed, .decrypterCreationFailed),
+         (.decryptionFailed, .decryptionFailed),
+         (.invalidJWEFormat, .invalidJWEFormat),
+         (.keyAgreementFailed, .keyAgreementFailed),
+         (.maxCompressedCipherTextLengthExceeded, .maxCompressedCipherTextLengthExceeded),
+         (.maxDecompressedSizeExceeded, .maxDecompressedSizeExceeded),
+         (.unsupportedAlgorithm, .unsupportedAlgorithm): true
+    default: false
+    }
+  }
 }
 
 // MARK: - JWEDecrypterProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol JWEDecrypterProtocol: Sendable {
   func decrypt(payload: Data, privateKey: SecKey, keyType: KeyType, limit: JWESizeLimit) throws -> Data
 }
@@ -39,28 +78,27 @@ struct JWEDecrypter: JWEDecrypterProtocol {
 
   func decrypt(payload: Data, privateKey: SecKey, keyType: KeyType, limit: JWESizeLimit) throws -> Data {
     guard String(decoding: payload, as: UTF8.self).count <= limit.maxCompressedCipherTextLength else {
-      analytics.log(JWEDecrypterError.maxCompressedCipherTextLengthExceeded)
       throw JWEDecrypterError.maxCompressedCipherTextLengthExceeded
     }
 
-    let jwe = try JSONWebEncryption(from: payload)
+    return try withAppError(wrappingAs: JWEDecrypterError.decryptionFailed) {
+      let jwe = try JSONWebEncryption(from: payload)
 
-    let result = switch keyType {
-    case .software: try softwareKeyDecryption(of: jwe, with: privateKey)
-    case .hardware: try hardwareKeyDecryption(of: jwe, with: privateKey, limit: limit)
-    }
+      let result = switch keyType {
+      case .software: try softwareKeyDecryption(of: jwe, with: privateKey)
+      case .hardware: try hardwareKeyDecryption(of: jwe, with: privateKey, limit: limit)
+      }
 
-    guard result.count <= limit.maxDecompressedSize else {
-      analytics.log(JWEDecrypterError.maxDecompressedSizeExceeded)
-      throw JWEDecrypterError.maxDecompressedSizeExceeded
+      guard result.count <= limit.maxDecompressedSize else {
+        throw JWEDecrypterError.maxDecompressedSizeExceeded
+      }
+      return result
     }
-    return result
   }
 
   // MARK: Private
 
   @Injected(\.decrypter) private var decrypter: Decryptable
-  @Injected(\.analytics) private var analytics: AnalyticsProtocol
   @Injected(\.concatKeyDerivable) private var concatKeyDerivable: ConcatKeyDerivable
 
   private func softwareKeyDecryption(of jwe: JSONWebEncryption, with privateKey: SecKey) throws -> Data {
@@ -91,7 +129,6 @@ struct JWEDecrypter: JWEDecrypterProtocol {
     // Do the key agreement (ECDH) inside the Secure Enclave
     var error: Unmanaged<CFError>?
     guard let secret = SecKeyCopyKeyExchangeResult(privateKey, .ecdhKeyExchangeStandard, ephemeralPublicKey, [:] as CFDictionary, &error) as Data? else {
-      analytics.log(JWEDecrypterError.keyAgreementFailed)
       throw JWEDecrypterError.keyAgreementFailed
     }
 

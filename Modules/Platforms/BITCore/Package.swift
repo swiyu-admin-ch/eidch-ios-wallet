@@ -16,16 +16,18 @@ let package = Package(
       targets: ["BITTestingCore"]),
   ],
   dependencies: [
-    .package(url: "https://github.com/hmlongco/Factory", exact: "2.5.3"),
-    .package(url: "https://github.com/Matejkob/swift-spyable", exact: "0.8.0"),
+    .package(path: "../../Platforms/BITAnalytics"),
+    .package(url: "https://github.com/hmlongco/Factory", exact: "3.4.0"),
+    .package(url: "https://github.com/Matejkob/swift-spyable", exact: "0.9.0"),
     .package(url: "https://github.com/Flight-School/AnyCodable", exact: "0.6.7"),
   ],
   targets: [
     .target(
       name: "BITCore",
       dependencies: [
+        .product(name: "BITAnalytics", package: "BITAnalytics"),
         .product(name: "Spyable", package: "swift-spyable"),
-        .product(name: "Factory", package: "Factory"),
+        .product(name: "FactoryKit", package: "Factory"),
         .product(name: "AnyCodable", package: "AnyCodable"),
       ],
       resources: [

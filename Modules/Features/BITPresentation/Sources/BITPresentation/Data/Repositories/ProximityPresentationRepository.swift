@@ -1,7 +1,7 @@
 import BITJWT
 import BITOpenID
 @preconcurrency import BITSwiyuSharedKMP
-import Factory
+import FactoryKit
 import Foundation
 
 // MARK: - ProximityPresentationRepository
@@ -99,7 +99,7 @@ extension ProximityPresentationRepository {
         case .readyForEngagement(let params):
           continuation.yield(.qrCode(params.qrCodeData))
         case .requestingDocuments(let params):
-          continuation.yield(.request(requestObject: params.raw, origin: params.origin))
+          continuation.yield(.request(authorizationRequest: params.raw, origin: params.origin))
           continuation.finish()
           return
         case .error(let params):

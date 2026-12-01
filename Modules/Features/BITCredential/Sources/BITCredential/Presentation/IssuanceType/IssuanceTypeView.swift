@@ -86,10 +86,10 @@ extension IssuanceTypeView {
       switch state {
       case .loading:
         loadingView()
-      case .result(let type, let timeStamp):
-        resultView(type: type, timeStamp: timeStamp)
-      case .error(let error):
-        EmptyStateView(.error(error: error)) {}
+      case .result(let type, let issuanceDate):
+        resultView(type: type, issuanceDate: issuanceDate)
+      case .error(let errorEvent):
+        EmptyStateView(.errorEvent(errorEvent)) {}
       }
     }
 
@@ -103,7 +103,7 @@ extension IssuanceTypeView {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func resultView(type: IssuanceTypeViewModel.IssuanceType, timeStamp: String) -> some View {
+    private func resultView(type: IssuanceTypeViewModel.IssuanceType, issuanceDate: IssuanceTypeViewModel.IssuanceDate) -> some View {
       List {
         switch type {
         case .single:
@@ -120,15 +120,20 @@ extension IssuanceTypeView {
             description: L10n.tkCredentialIssuanceTypeBatchBody,
             openLearnMoreLink: openLearnMoreLink)
             .listRowInsets(EdgeInsets())
-          batchUsageDetailsSection(batchViewModel: batchViewModel, timeStamp: timeStamp)
+          batchUsageDetailsSection(batchViewModel)
         }
+
+        IssuanceDateSection(
+          sectionTitle: issuanceDate.sectionTitle,
+          cellTitle: issuanceDate.cellTitle,
+          date: issuanceDate.value)
       }
       .listStyle(.insetGrouped)
       .scrollIndicators(.hidden)
       .scrollContentBackground(.hidden)
     }
 
-    private func batchUsageDetailsSection(batchViewModel: IssuanceTypeViewModel.BatchViewModel, timeStamp: String) -> some View {
+    private func batchUsageDetailsSection(_ batchViewModel: IssuanceTypeViewModel.BatchViewModel) -> some View {
       Section {
         KeyValueCustomCell(key: L10n.tkCredentialIssuanceTypeAvailableCredentialsKey, trailingContent: {
           if !dynamicTypeSize.isLargeAccessibilitySize {
@@ -163,12 +168,8 @@ extension IssuanceTypeView {
           }
           .tint(ThemingAssets.Brand.Accent.link.swiftUIColor)
         }
-
-        KeyValueCell(key: L10n.tkCredentialIssuanceTypeLastRefreshKey, value: timeStamp)
       } header: {
-        Text(L10n.tkCredentialIssuanceTypeUsageDetailsTitle)
-          .font(.custom.headline)
-          .foregroundStyle(ThemingAssets.Label.sectionHeader.swiftUIColor)
+        SectionTitle(L10n.tkCredentialIssuanceTypeUsageDetailsTitle)
       }
       .textCase(nil)
     }
@@ -199,7 +200,7 @@ extension IssuanceTypeView {
     }
 
     let content: String = switch notification {
-    case .failure: L10n.tkCredentialIssuanceTypeRenewUsagesFailureToastTitle
+    case .failure(let errorEvent): L10n.tkCredentialIssuanceTypeRenewUsagesFailureToastTitle + "(\(errorEvent.displayCode))"
     case .success: L10n.tkCredentialIssuanceTypeRenewUsagesSuccessToastTitle
     }
 
@@ -231,18 +232,27 @@ extension IssuanceTypeView {
 
 #if DEBUG
 #Preview("Single") {
+  let issuanceDate = IssuanceTypeViewModel.IssuanceDate(
+    sectionTitle: L10n.credentialIssuanceSectionTitle,
+    cellTitle: L10n.credentialIssuanceDateCellTitle,
+    value: "04.02.2026 | 15:07")
+
   NavigationStack {
     IssuanceTypeView.Content(
-      state: .result(type: .single, timeStamp: "04/02/2026 | 03:07 PM"), refreshBatchCredential: {})
+      state: .result(type: .single, issuanceDate: issuanceDate), refreshBatchCredential: {})
   }
 }
 
 #Preview("Batch") {
   let batchViewModel = IssuanceTypeViewModel.BatchViewModel(available: 10, refreshThreshold: 2)
+  let issuanceDate = IssuanceTypeViewModel.IssuanceDate(
+    sectionTitle: L10n.credentialLastUpdateSectionTitle,
+    cellTitle: L10n.credentialUpdatedOnCellTitle,
+    value: "04.02.2026 | 15:07")
 
   NavigationStack {
     IssuanceTypeView.Content(
-      state: .result(type: .batch(batchViewModel), timeStamp: "04/02/2026 | 03:07 PM"), refreshBatchCredential: {})
+      state: .result(type: .batch(batchViewModel), issuanceDate: issuanceDate), refreshBatchCredential: {})
   }
 }
 #endif

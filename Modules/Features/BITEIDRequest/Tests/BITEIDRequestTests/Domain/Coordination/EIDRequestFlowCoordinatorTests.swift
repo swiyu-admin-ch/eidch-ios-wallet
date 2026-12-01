@@ -1,5 +1,5 @@
 // swiftlint:disable implicitly_unwrapped_optional force_unwrapping
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITEIDRequest
 @testable import BITEIDRequestShared
@@ -19,9 +19,9 @@ final class EIDRequestFlowCoordinatorTests: XCTestCase {
     let getPushPermissionStatusUseCase = GetPushPermissionStatusUseCaseProtocolSpy()
     self.getPushPermissionStatusUseCase = getPushPermissionStatusUseCase
 
-    Container.shared.avBeam.register { @MainActor in avBeam }
-    Container.shared.eidRequestContext.register { @MainActor in context }
-    Container.shared.getPushPermissionStatusUseCase.register { @MainActor in getPushPermissionStatusUseCase }
+    Container.shared.avBeam.register { avBeam }
+    Container.shared.eidRequestContext.register { context }
+    Container.shared.getPushPermissionStatusUseCase.register { getPushPermissionStatusUseCase }
 
     sut = EIDRequestFlowCoordinator()
   }

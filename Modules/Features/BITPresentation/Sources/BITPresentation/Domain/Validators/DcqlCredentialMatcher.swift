@@ -4,8 +4,8 @@ import BITCore
 import BITCredential
 import BITCredentialShared
 import BITOpenID
-import BITSwiyuSharedKMP
-import Factory
+import BITSwiyuShared
+import FactoryKit
 import Foundation
 
 // MARK: - DcqlCredentialMatcher
@@ -24,7 +24,7 @@ struct DcqlCredentialMatcher: DcqlCredentialMatcherProtocol {
 
   /// Returns compatible credentials for the given DCQL query.
   ///
-  func match(credentials: [VerifiableCredential], with dcqlQuery: Heidi_dcqlDcqlQuery) async throws -> [CompatibleCredential] {
+  func match(credentials: [VerifiableCredential], with dcqlQuery: KMP.DcqlQuery) async throws -> [CompatibleCredential] {
     // 1. Extract raw payloads
     let rawCredentials: [String: VerifiableCredential] = try credentials.compactGroupBy { credential in
       let selectedBundleItem = try selectCredentialBundleItemUseCase(credential)
@@ -84,7 +84,7 @@ struct DcqlCredentialMatcher: DcqlCredentialMatcherProtocol {
 
 }
 
-extension BITSwiyuSharedKMP.Heidi_credentialsPointerPart {
+extension KMP.PointerPart {
   fileprivate var toClaimsPathPointerElement: ClaimsPathPointerElement {
     switch onEnum(of: self) {
     case .string(let value):

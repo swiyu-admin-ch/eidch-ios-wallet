@@ -1,108 +1,94 @@
 import BITAppAuth
+import BITCore
 import BITL10n
-import Combine
-import Factory
+import FactoryKit
 import Foundation
 import SwiftUI
 
-// MARK: - PinCodeConfirmationViewModel
-
 @MainActor
 @Observable
-public class PinCodeConfirmationViewModel {
+public final class PinCodeConfirmationViewModel: ViewModel, Vibrating {
 
   // MARK: Lifecycle
 
-  init(router: OnboardingInternalRoutes) {
-    self.router = router
-    originPinCode = router.context.pincode ?? ""
-    delegate = router.context.pinCodeDelegate
+  override init() {
+    let context = Container.shared.onboardingContext()
+    originPinCode = context.pincode ?? ""
+    delegate = context.pinCodeDelegate
   }
 
   // MARK: Internal
 
-  let originPinCode: String
-
-  var inputFieldMessage: String?
+  var destination: OnboardingDestinations?
+  var isAttemptsLimitReached = false
   var attempts = 0
+  var pinCode = ""
+  var errorMessage: String?
 
-  var pinCode = "" {
-    didSet {
-      guard userDidRequestValidation else { return }
-      do {
-        try validatePinCodeRuleCompliance()
-        inputFieldMessage = nil
-      } catch {
-        handleError(error)
-      }
-    }
+  var isSubmitEnabled: Bool {
+    pinCode.trimmingCharacters(in: .whitespacesAndNewlines).count >= pinCodeMinimumSize
   }
 
-  func validate() {
+  func submit() {
     do {
-      pinCode = pinCode.trimmingCharacters(in: .whitespacesAndNewlines)
-      userDidRequestValidation = true
-      try validatePinCodeRuleCompliance()
+      let trimmedPinCode = pinCode.trimmingCharacters(in: .whitespacesAndNewlines)
+      try validatePinCodeRuleCompliance(trimmedPinCode)
       reset()
       nextOnboardingStep()
     } catch {
       attempts += 1
+      vibrate()
       handleError(error)
     }
   }
 
   // MARK: Private
 
-  private var userDidRequestValidation = false
-  private let router: OnboardingInternalRoutes
+  private let originPinCode: String
 
   private weak var delegate: PinCodeDelegate?
 
   @ObservationIgnored @Injected(\.attemptsLimit) private var attemptsLimit: Int
-  @ObservationIgnored @Injected(\.pinCodeObserverDelay) private var pinCodeObserverDelay: CGFloat
+  @ObservationIgnored @Injected(\.pinCodeMinimumSize) private var pinCodeMinimumSize: Int
+  @ObservationIgnored @Injected(\.getBiometricStateUseCase) private var getBiometricStateUseCase
+  @ObservationIgnored @Injected(\.validatePinCodeRuleUseCase) private var validatePinCodeRuleUseCase
 
-  @ObservationIgnored @Injected(\.getBiometricStateUseCase) private var getBiometricStateUseCase: GetBiometricStateUseCaseProtocol
-  @ObservationIgnored @Injected(\.validatePinCodeRuleUseCase) private var validatePinCodeRuleUseCase: ValidatePinCodeRuleUseCaseProtocol
-
-  private var attemptLeft: Int {
+  private var attemptsLeft: Int {
     attemptsLimit - attempts
   }
 
-  private func validatePinCodeRuleCompliance() throws {
+  private func validatePinCodeRuleCompliance(_ pinCode: String) throws {
     try validatePinCodeRuleUseCase(pinCode)
     guard pinCode == originPinCode else { throw PinCodeError.mismatch }
   }
 
   private func nextOnboardingStep() {
-    reset()
-
     switch getBiometricStateUseCase() {
     case .declined,
          .notEnrolled:
-      router.setup()
+      destination = .setup
+
     case .disabled,
          .enabled:
-      router.biometrics()
+      destination = .biometrics
     }
   }
 
   private func reset() {
-    userDidRequestValidation = false
     pinCode = ""
     attempts = 0
-    inputFieldMessage = nil
+    errorMessage = nil
   }
 
   private func handleError(_ error: Error) {
-    if attemptLeft <= 0 {
+    if attemptsLeft <= 0 {
       delegate?.didTryTooManyAttempts()
-      router.pop()
+      isAttemptsLimitReached = true
       return
     }
 
     withAnimation {
-      inputFieldMessage = "\(L10n.tkOnboardingPasswordConfirmationInputErrorWrongPassword) \(L10n.tkOnboardingPasswordConfirmationInputErrorNumberOfTriesLeft(attemptLeft))"
+      errorMessage = "\(L10n.tkOnboardingPasswordConfirmationInputErrorWrongPassword) \(L10n.tkOnboardingPasswordConfirmationInputErrorNumberOfTriesLeft(attemptsLeft))"
     }
   }
-
 }

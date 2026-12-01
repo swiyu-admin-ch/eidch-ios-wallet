@@ -1,6 +1,7 @@
 // swiftlint:disable implicitly_unwrapped_optional
 
-import Factory
+import FactoryKit
+import FactoryTesting
 import Foundation
 import Spyable
 import Testing
@@ -15,13 +16,12 @@ import Testing
 
 // MARK: - RefreshVerifiableCredentialsUseCaseTests
 
-@Suite
+@Suite(.container)
 struct RefreshVerifiableCredentialsUseCaseTests {
 
   // MARK: Lifecycle
 
   init() {
-    Container.shared.reset()
     registerMocks()
     createSuccessState()
     useCase = RefreshVerifiableCredentialsUseCase()
@@ -183,7 +183,7 @@ struct RefreshVerifiableCredentialsUseCaseTests {
 
     await useCase([credentialRefreshMock])
 
-    #expect(analyticsProvider.logCounter == 1)
+    #expect(analytics.logErrorEventCallsCount == 1)
   }
 
   @Test
@@ -205,7 +205,7 @@ struct RefreshVerifiableCredentialsUseCaseTests {
     await checkpoint.waitUntilPausedTasks(count: 3)
     await checkpoint.resumeAll()
     await task.value
-    #expect(analyticsProvider.logCounter == 1)
+    #expect(analytics.logErrorEventCallsCount == 1)
   }
 
   // MARK: Private
@@ -227,7 +227,7 @@ struct RefreshVerifiableCredentialsUseCaseTests {
   private var refreshCredentialUseCase: RefreshVerifiableCredentialUseCaseProtocolSpy!
   private var getCredentialRefreshThresholdUseCase: GetCredentialRefreshThresholdUseCaseProtocolSpy!
   private var swissProfileStatusEvaluator: SwissProfileStatusEvaluatorProtocolSpy!
-  private var analyticsProvider: MockProvider!
+  private var analytics: AnalyticsProtocolSpy!
 
   private static func createVcSdJwt(profileVersion: String?) -> VcSdJWS {
     let payload = VcSdJwt(vct: "vct")
@@ -260,14 +260,12 @@ struct RefreshVerifiableCredentialsUseCaseTests {
     let refreshCredentialUseCase = RefreshVerifiableCredentialUseCaseProtocolSpy()
     let getCredentialRefreshThresholdUseCase = GetCredentialRefreshThresholdUseCaseProtocolSpy()
     let swissProfileStatusEvaluator = SwissProfileStatusEvaluatorProtocolSpy()
-    let analyticsProvider = MockProvider()
-    let analytics = AnalyticsSpy()
-    analytics.register(analyticsProvider)
+    let analytics = AnalyticsProtocolSpy()
 
     self.refreshCredentialUseCase = refreshCredentialUseCase
     self.getCredentialRefreshThresholdUseCase = getCredentialRefreshThresholdUseCase
-    self.analyticsProvider = analyticsProvider
     self.swissProfileStatusEvaluator = swissProfileStatusEvaluator
+    self.analytics = analytics
 
     Container.shared.analytics.register { analytics }
     Container.shared.refreshCredentialUseCase.register { refreshCredentialUseCase }

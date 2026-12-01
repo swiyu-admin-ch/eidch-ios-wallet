@@ -16,7 +16,7 @@ struct WalletPairingOfferRejected: View {
       contents: [
         .title(L10n.tkEidRequestWalletPairingOfferRejectedPrimary, identifier: "primaryText"),
         .body(L10n.tkEidRequestWalletPairingOfferRejectedSecondary, identifier: "secondaryText"),
-        .captionButton(L10n.tkEidRequestWalletPairingOfferRejectedTertiary, { _ in
+        .captionButton(L10n.tkEidRequestWalletPairingOfferRejectedTertiary, {
           openLink(L10n.tkEidRequestWalletPairingOfferRejectedTertiaryLink)
         }),
       ],

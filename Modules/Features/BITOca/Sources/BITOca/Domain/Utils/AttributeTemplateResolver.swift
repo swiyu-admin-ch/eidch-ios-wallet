@@ -4,7 +4,7 @@ import Spyable
 
 // MARK: - AttributeTemplateResolverProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol AttributeTemplateResolverProtocol: Sendable {
   func callAsFunction(_ attribute: String, digest: String, overlays: [any Overlay]) -> String
 }
@@ -16,14 +16,13 @@ struct AttributeTemplateResolver: AttributeTemplateResolverProtocol {
   // MARK: Internal
 
   func callAsFunction(_ attribute: String, digest: String, overlays: [any Overlay]) -> String {
-    let dataSourceOverlays = getDataSourceOverlays(overlays)
-    return attribute.replacing(Self.templateRegex) { match in
+    attribute.replacing(Self.templateRegex) { match in
       resolveAttributePath(
         match[Self.keyReference],
         digest: match[Self.digestReference] ?? digest,
         rawIndex: match[Self.indexReference],
         join: match[Self.joinReference],
-        dataSourceOverlays: dataSourceOverlays)
+        dataSourceOverlays: overlays.compactMap { $0 as? DataSourceOverlay2x0 })
     }
   }
 
@@ -104,16 +103,6 @@ struct AttributeTemplateResolver: AttributeTemplateResolverProtocol {
       ZeroOrMore(.any)
     }
     "}}"
-  }
-
-  private func getDataSourceOverlays(_ overlays: [any Overlay]) -> [any DataSourceOverlay] {
-    var dataSourceOverlays: [any DataSourceOverlay] = overlays
-      .compactMap { $0 as? DataSourceOverlay2x0 }
-    if dataSourceOverlays.isEmpty {
-      dataSourceOverlays = overlays
-        .compactMap { $0 as? DataSourceOverlay1x0 }
-    }
-    return dataSourceOverlays
   }
 
   private func resolveAttributePath(_ key: String?, digest: String, rawIndex: String?, join: String?, dataSourceOverlays: [any DataSourceOverlay]) -> String {

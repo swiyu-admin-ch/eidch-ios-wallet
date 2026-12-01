@@ -1,9 +1,11 @@
 import BITCore
-import Factory
+import FactoryKit
 import Foundation
 import XCTest
+@testable import BITAnalytics
 @testable import BITCredential
 @testable import BITCredentialShared
+@testable import BITL10n
 @testable import BITTestingCore
 
 // MARK: - IssuanceTypeViewModelTests
@@ -21,18 +23,21 @@ final class IssuanceTypeViewModelTests: XCTestCase {
 
     let getCredentialIssuanceSummaryUseCaseSpy = GetCredentialIssuanceSummaryUseCaseProtocolSpy()
     self.getCredentialIssuanceSummaryUseCaseSpy = getCredentialIssuanceSummaryUseCaseSpy
-    Container.shared.getCredentialIssuanceSummaryUseCase.register { @MainActor in getCredentialIssuanceSummaryUseCaseSpy }
+    Container.shared.getCredentialIssuanceSummaryUseCase.register { getCredentialIssuanceSummaryUseCaseSpy }
     let getCredentialRefreshThresholdUseCaseSpy = GetCredentialRefreshThresholdUseCaseProtocolSpy()
     getCredentialRefreshThresholdUseCaseSpy.callAsFunctionForReturnValue = 1
-    Container.shared.getCredentialRefreshThresholdUseCase.register { @MainActor in getCredentialRefreshThresholdUseCaseSpy }
+    Container.shared.getCredentialRefreshThresholdUseCase.register { getCredentialRefreshThresholdUseCaseSpy }
     self.getCredentialRefreshThresholdUseCaseSpy = getCredentialRefreshThresholdUseCaseSpy
 
     let getCredentialUseCaseSpy = GetCredentialUseCaseProtocolSpy()
     self.getCredentialUseCaseSpy = getCredentialUseCaseSpy
-    Container.shared.getCredentialUseCase.register { @MainActor in getCredentialUseCaseSpy }
+    Container.shared.getCredentialUseCase.register { getCredentialUseCaseSpy }
     let refreshCredentialUseCaseSpy = RefreshVerifiableCredentialUseCaseProtocolSpy()
     self.refreshCredentialUseCaseSpy = refreshCredentialUseCaseSpy
-    Container.shared.refreshCredentialUseCase.register { @MainActor in refreshCredentialUseCaseSpy }
+    Container.shared.refreshCredentialUseCase.register { refreshCredentialUseCaseSpy }
+    let analyticsSpy = AnalyticsProtocolSpy()
+    self.analyticsSpy = analyticsSpy
+    Container.shared.analytics.register { analyticsSpy }
 
     viewModel = IssuanceTypeViewModel(credentialId: VerifiableCredential.Mock.sample.id)
   }
@@ -42,17 +47,37 @@ final class IssuanceTypeViewModelTests: XCTestCase {
     try await super.tearDown()
   }
 
-  func testOnAppear_refreshesCredentialFromDatabase() async {
+  func testOnAppear_neverRefreshedCredential_showsIssuanceDate() async {
     getCredentialIssuanceSummaryUseCaseSpy.callAsFunctionForReturnValue = CredentialIssuanceSummary(issuedAt: issuedAtMock, available: 1, total: 1)
 
     await viewModel.onAppear()
 
-    guard case .result(.single, let timeStamp) = viewModel.state else {
+    guard case .result(.single, let issuanceDate) = viewModel.state else {
       return XCTFail("Expected result state")
     }
 
-    XCTAssertEqual(timeStamp, "04.02.2026 | 15:07")
+    XCTAssertEqual(issuanceDate.sectionTitle, L10n.credentialIssuanceSectionTitle)
+    XCTAssertEqual(issuanceDate.cellTitle, L10n.credentialIssuanceDateCellTitle)
+    XCTAssertEqual(issuanceDate.value, "04.02.2026 | 15:07")
     XCTAssertEqual(getCredentialIssuanceSummaryUseCaseSpy.callAsFunctionForReceivedCredentialId, VerifiableCredential.Mock.sample.id)
+  }
+
+  func testOnAppear_refreshedCredential_showsLastUpdateDate() async {
+    getCredentialIssuanceSummaryUseCaseSpy.callAsFunctionForReturnValue = CredentialIssuanceSummary(
+      issuedAt: issuedAtMock,
+      refreshedAt: refreshedAtMock,
+      available: 1,
+      total: 1)
+
+    await viewModel.onAppear()
+
+    guard case .result(.single, let issuanceDate) = viewModel.state else {
+      return XCTFail("Expected result state")
+    }
+
+    XCTAssertEqual(issuanceDate.sectionTitle, L10n.credentialLastUpdateSectionTitle)
+    XCTAssertEqual(issuanceDate.cellTitle, L10n.credentialUpdatedOnCellTitle)
+    XCTAssertEqual(issuanceDate.value, "09.03.2026 | 08:45")
   }
 
   func testOnAppear_updatesAvailableBatchCount() async {
@@ -117,10 +142,15 @@ final class IssuanceTypeViewModelTests: XCTestCase {
 
     await viewModel.refreshBatchCredential()
 
-    XCTAssertEqual(viewModel.notificationState, .failure)
+    guard case .failure(let errorEvent) = viewModel.notificationState else {
+      return XCTFail("Expected failure state")
+    }
+    XCTAssertEqual(errorEvent.error() as? IssuanceTypeViewModelError, .invalidCredential)
     XCTAssertFalse(viewModel.isRefreshing)
     XCTAssertEqual(refreshCredentialUseCaseSpy.callAsFunctionCallsCount, 0)
     XCTAssertEqual(getCredentialIssuanceSummaryUseCaseSpy.callAsFunctionForCallsCount, 0)
+    XCTAssertEqual(analyticsSpy.logErrorEventCallsCount, 1)
+    XCTAssertEqual(analyticsSpy.logErrorEventReceivedErrorEvent?.error() as? IssuanceTypeViewModelError, .invalidCredential)
   }
 
   func testRefreshBatchCredential_getCredentialFails_setsFailureNotification() async {
@@ -128,9 +158,14 @@ final class IssuanceTypeViewModelTests: XCTestCase {
 
     await viewModel.refreshBatchCredential()
 
-    XCTAssertEqual(viewModel.notificationState, .failure)
+    guard case .failure(let errorEvent) = viewModel.notificationState else {
+      return XCTFail("Expected failure state")
+    }
+    XCTAssertEqual(errorEvent.error() as? TestingError, .error)
     XCTAssertFalse(viewModel.isRefreshing)
     XCTAssertEqual(refreshCredentialUseCaseSpy.callAsFunctionCallsCount, 0)
+    XCTAssertEqual(analyticsSpy.logErrorEventCallsCount, 1)
+    XCTAssertEqual(analyticsSpy.logErrorEventReceivedErrorEvent?.error() as? TestingError, .error)
   }
 
   func testRefreshBatchCredential_refreshFails_setsFailureNotification() async {
@@ -139,9 +174,14 @@ final class IssuanceTypeViewModelTests: XCTestCase {
 
     await viewModel.refreshBatchCredential()
 
-    XCTAssertEqual(viewModel.notificationState, .failure)
+    guard case .failure(let errorEvent) = viewModel.notificationState else {
+      return XCTFail("Expected failure state")
+    }
+    XCTAssertEqual(errorEvent.error() as? TestingError, .error)
     XCTAssertFalse(viewModel.isRefreshing)
     XCTAssertEqual(getCredentialIssuanceSummaryUseCaseSpy.callAsFunctionForCallsCount, 0)
+    XCTAssertEqual(analyticsSpy.logErrorEventCallsCount, 1)
+    XCTAssertEqual(analyticsSpy.logErrorEventReceivedErrorEvent?.error() as? TestingError, .error)
   }
 
   func testRefreshBatchCredential_summaryFails_setsFailureNotification() async {
@@ -152,9 +192,14 @@ final class IssuanceTypeViewModelTests: XCTestCase {
 
     await viewModel.refreshBatchCredential()
 
-    XCTAssertEqual(viewModel.notificationState, .failure)
+    guard case .failure(let errorEvent) = viewModel.notificationState else {
+      return XCTFail("Expected failure state")
+    }
+    XCTAssertEqual(errorEvent.error() as? TestingError, .error)
     XCTAssertFalse(viewModel.isRefreshing)
     XCTAssertEqual(refreshCredentialUseCaseSpy.callAsFunctionCallsCount, 1)
+    XCTAssertEqual(analyticsSpy.logErrorEventCallsCount, 1)
+    XCTAssertEqual(analyticsSpy.logErrorEventReceivedErrorEvent?.error() as? TestingError, .error)
   }
 
   // MARK: Private
@@ -163,14 +208,23 @@ final class IssuanceTypeViewModelTests: XCTestCase {
   private var getCredentialRefreshThresholdUseCaseSpy: GetCredentialRefreshThresholdUseCaseProtocolSpy!
   private var getCredentialUseCaseSpy: GetCredentialUseCaseProtocolSpy!
   private var refreshCredentialUseCaseSpy: RefreshVerifiableCredentialUseCaseProtocolSpy!
+  private var analyticsSpy: AnalyticsProtocolSpy!
   private var viewModel: IssuanceTypeViewModel!
 
   private var issuedAtMock: Date {
+    date(year: 2026, month: 2, day: 4, hour: 15, minute: 7)
+  }
+
+  private var refreshedAtMock: Date {
+    date(year: 2026, month: 3, day: 9, hour: 8, minute: 45)
+  }
+
+  private func date(year: Int, month: Int, day: Int, hour: Int, minute: Int) -> Date {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = .current
 
-    guard let date = calendar.date(from: DateComponents(year: 2026, month: 2, day: 4, hour: 15, minute: 7)) else {
-      fatalError("issuedAtMock should be a valid date")
+    guard let date = calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute)) else {
+      fatalError("Test dates should be valid")
     }
 
     return date

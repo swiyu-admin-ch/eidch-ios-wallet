@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITAnyCredentialFormat
 @testable import BITAppAttestation
@@ -28,7 +28,7 @@ final class FetchAnyVerifiableCredentialUseCaseTests: XCTestCase {
   func testExecute_validArguments_createsValidContextAndFetches() async throws {
     mockAnyCredential.raw = UUID().uuidString
 
-    let execution = try await useCase(from: mockCredentialOffer, metadataWrapper: mockMetadataWrapper, holderBindings: mockHolderBindings)
+    let execution = try await useCase(from: mockCredentialOffer, metadataWrapper: mockMetadataWrapper, holderBindings: mockHolderBindings, transactionCode: nil)
 
     if case .credential(let credentials) = execution.credentials {
       XCTAssertEqual(credentials.count, 1)
@@ -44,11 +44,11 @@ final class FetchAnyVerifiableCredentialUseCaseTests: XCTestCase {
     XCTAssertEqual(issuanceDPoPKeyRepository.createIsHardwareBoundReceivedIsHardwareBound, true)
     XCTAssertEqual(repository.fetchNonceFromCallsCount, 2)
     XCTAssertEqual(repository.fetchNonceFromReceivedUrl, mockMetadataWrapper.credentialIssuerMetadata.nonceEndpoint)
-    XCTAssertEqual(repository.fetchAccessTokenFromPreAuthorizedCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSCallsCount, 1)
-    XCTAssertEqual(repository.fetchAccessTokenFromPreAuthorizedCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.url, mockOpenIdConfiguration.tokenEndpoint)
-    XCTAssertEqual(repository.fetchAccessTokenFromPreAuthorizedCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.dpopKeyPair?.identifier, issuanceDPoPKeyRepository.createIsHardwareBoundReturnValue?.identifier)
-    XCTAssertEqual(repository.fetchAccessTokenFromPreAuthorizedCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.dpopNonce, Self.mockTokenRequestDPoPNonce)
-    XCTAssertEqual(repository.fetchAccessTokenFromPreAuthorizedCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.dpopKeyAttestationJWS, mockKeyAttestation.rawJWS)
+    XCTAssertEqual(repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSCallsCount, 1)
+    XCTAssertEqual(repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.url, mockOpenIdConfiguration.tokenEndpoint)
+    XCTAssertEqual(repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.dpopKeyPair?.identifier, issuanceDPoPKeyRepository.createIsHardwareBoundReturnValue?.identifier)
+    XCTAssertEqual(repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.dpopNonce, Self.mockTokenRequestDPoPNonce)
+    XCTAssertEqual(repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.dpopKeyAttestationJWS, mockKeyAttestation.rawJWS)
     XCTAssertEqual(clientAttestationRepository.getUsingCallsCount, 1)
     XCTAssertEqual(attestationServiceRepository.fetchKeyAttestationBodyClientAttestationCallsCount, 1)
 
@@ -85,7 +85,7 @@ final class FetchAnyVerifiableCredentialUseCaseTests: XCTestCase {
     repository.fetchOpenIdConfigurationFromThrowableError = TestingError.error
 
     do {
-      _ = try await useCase(from: mockCredentialOffer, metadataWrapper: mockMetadataWrapper, holderBindings: [])
+      _ = try await useCase(from: mockCredentialOffer, metadataWrapper: mockMetadataWrapper, holderBindings: [], transactionCode: nil)
       XCTFail("Expected an error")
     } catch {
       XCTAssertEqual(error as? TestingError, .error)
@@ -93,17 +93,46 @@ final class FetchAnyVerifiableCredentialUseCaseTests: XCTestCase {
   }
 
   func testExecute_fetchAccessTokenThrowsInvalidGrant_throws() async {
-    repository.fetchAccessTokenFromPreAuthorizedCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSThrowableError = OpenIdRepositoryError.invalidGrant("invalid_grant")
+    repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSThrowableError = OpenID4VCIRepositoryError.invalidGrant("invalid_grant")
 
     do {
-      _ = try await useCase(from: mockCredentialOffer, metadataWrapper: mockMetadataWrapper, holderBindings: mockHolderBindings)
+      _ = try await useCase(from: mockCredentialOffer, metadataWrapper: mockMetadataWrapper, holderBindings: mockHolderBindings, transactionCode: nil)
       XCTFail("An error was expected")
     } catch FetchAnyVerifiableCredentialError.expiredInvitation {
       XCTAssertEqual(repository.fetchOpenIdConfigurationFromCallsCount, 1)
       XCTAssertEqual(repository.fetchNonceFromCallsCount, 1)
-      XCTAssertEqual(repository.fetchAccessTokenFromPreAuthorizedCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSCallsCount, 1)
+      XCTAssertEqual(repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSCallsCount, 1)
       XCTAssertEqual(repository.fetchCredentialWithCredentialRequestCallsCount, 0)
       XCTAssertEqual(repository.fetchIssuerPublicKeyInfoFromCallsCount, 0)
+      XCTAssertEqual(spyFetchCredentialVcSdJwtUseCase.executeForCallsCount, 0)
+    } catch {
+      XCTFail("Not the expected error")
+    }
+  }
+
+  func testExecute_withTransactionCode_sendsTransactionCodeInTokenRequest() async throws {
+    _ = try await useCase(from: mockCredentialOffer, metadataWrapper: mockMetadataWrapper, holderBindings: mockHolderBindings, transactionCode: "493536")
+
+    XCTAssertEqual(repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.preAuthorizedCode, mockCredentialOffer.preAuthorizedCode)
+    XCTAssertEqual(repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.transactionCode, "493536")
+  }
+
+  func testExecute_withoutTransactionCode_sendsNoTransactionCodeInTokenRequest() async throws {
+    _ = try await useCase(from: mockCredentialOffer, metadataWrapper: mockMetadataWrapper, holderBindings: mockHolderBindings, transactionCode: nil)
+
+    XCTAssertEqual(repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSCallsCount, 1)
+    XCTAssertNil(repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.transactionCode)
+  }
+
+  func testExecute_fetchAccessTokenThrowsInvalidTransactionCode_rethrowsAndDeletesDPoPKey() async {
+    repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSThrowableError = OpenID4VCIRepositoryError.invalidTransactionCode("invalid_tx_code")
+
+    do {
+      _ = try await useCase(from: mockCredentialOffer, metadataWrapper: mockMetadataWrapper, holderBindings: mockHolderBindings, transactionCode: "000000")
+      XCTFail("An error was expected")
+    } catch OpenID4VCIRepositoryError.invalidTransactionCode {
+      XCTAssertEqual(issuanceDPoPKeyRepository.deleteCallsCount, 1)
+      XCTAssertEqual(repository.fetchCredentialWithCredentialRequestCallsCount, 0)
       XCTAssertEqual(spyFetchCredentialVcSdJwtUseCase.executeForCallsCount, 0)
     } catch {
       XCTFail("Not the expected error")
@@ -120,11 +149,11 @@ final class FetchAnyVerifiableCredentialUseCaseTests: XCTestCase {
       return (self.mockNonce, Self.mockCredentialRequestDPoPNonce)
     }
 
-    let execution = try await useCase(from: mockCredentialOffer, metadataWrapper: mockMetadataWrapper, holderBindings: mockHolderBindings)
+    let execution = try await useCase(from: mockCredentialOffer, metadataWrapper: mockMetadataWrapper, holderBindings: mockHolderBindings, transactionCode: nil)
 
     XCTAssertEqual(repository.fetchNonceFromCallsCount, 2)
-    XCTAssertNil(repository.fetchAccessTokenFromPreAuthorizedCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.dpopNonce)
-    XCTAssertEqual(repository.fetchAccessTokenFromPreAuthorizedCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.dpopKeyAttestationJWS, mockKeyAttestation.rawJWS)
+    XCTAssertNil(repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.dpopNonce)
+    XCTAssertEqual(repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.dpopKeyAttestationJWS, mockKeyAttestation.rawJWS)
     XCTAssertEqual(spyFetchCredentialVcSdJwtUseCase.executeForReceivedContext?.dpopNonce, Self.mockCredentialRequestDPoPNonce)
     XCTAssertEqual(execution.authorization.dpopKeyPair?.identifier, issuanceDPoPKeyRepository.createIsHardwareBoundReturnValue?.identifier)
   }
@@ -140,11 +169,11 @@ final class FetchAnyVerifiableCredentialUseCaseTests: XCTestCase {
     }
 
     do {
-      _ = try await useCase(from: mockCredentialOffer, metadataWrapper: mockMetadataWrapper, holderBindings: mockHolderBindings)
+      _ = try await useCase(from: mockCredentialOffer, metadataWrapper: mockMetadataWrapper, holderBindings: mockHolderBindings, transactionCode: nil)
       XCTFail("An error was expected")
     } catch {
       guard error as? NetworkError != nil else { return XCTFail("Expected a NetworkError") }
-      XCTAssertEqual(repository.fetchAccessTokenFromPreAuthorizedCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSCallsCount, 1)
+      XCTAssertEqual(repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSCallsCount, 1)
       XCTAssertEqual(repository.fetchCredentialWithCredentialRequestCallsCount, 0)
       XCTAssertEqual(repository.fetchIssuerPublicKeyInfoFromCallsCount, 0)
       XCTAssertEqual(spyFetchCredentialVcSdJwtUseCase.executeForCallsCount, 0)
@@ -155,7 +184,7 @@ final class FetchAnyVerifiableCredentialUseCaseTests: XCTestCase {
     spyFetchCredentialVcSdJwtUseCase.executeForThrowableError = TestingError.error
 
     do {
-      _ = try await useCase(from: mockCredentialOffer, metadataWrapper: mockMetadataWrapper, holderBindings: mockHolderBindings)
+      _ = try await useCase(from: mockCredentialOffer, metadataWrapper: mockMetadataWrapper, holderBindings: mockHolderBindings, transactionCode: nil)
       XCTFail("An error was expected")
     } catch {
       XCTAssertEqual(error as? TestingError, .error)
@@ -168,45 +197,45 @@ final class FetchAnyVerifiableCredentialUseCaseTests: XCTestCase {
 
   func testExecute_openIdConfigurationWithoutDPoP_doesNotCreateIssuanceDPoPKey() async throws {
     repository.fetchOpenIdConfigurationFromReturnValue = try makeOpenIdConfiguration(dpopSigningAlgValuesSupported: nil)
-    repository.fetchAccessTokenFromPreAuthorizedCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReturnValue = IssuanceAuthorization(accessToken: mockAccessToken)
+    repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReturnValue = IssuanceAuthorization(accessToken: mockAccessToken)
 
-    let execution = try await useCase(from: mockCredentialOffer, metadataWrapper: mockMetadataWrapper, holderBindings: mockHolderBindings)
+    let execution = try await useCase(from: mockCredentialOffer, metadataWrapper: mockMetadataWrapper, holderBindings: mockHolderBindings, transactionCode: nil)
 
     XCTAssertEqual(issuanceDPoPKeyRepository.createIsHardwareBoundCallsCount, 0)
     XCTAssertEqual(repository.fetchNonceFromCallsCount, 1)
-    XCTAssertNil(repository.fetchAccessTokenFromPreAuthorizedCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.dpopKeyPair)
-    XCTAssertNil(repository.fetchAccessTokenFromPreAuthorizedCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.dpopNonce)
-    XCTAssertNil(repository.fetchAccessTokenFromPreAuthorizedCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.dpopKeyAttestationJWS)
+    XCTAssertNil(repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.dpopKeyPair)
+    XCTAssertNil(repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.dpopNonce)
+    XCTAssertNil(repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.dpopKeyAttestationJWS)
     XCTAssertNil(execution.authorization.dpopKeyPair)
     XCTAssertEqual(clientAttestationRepository.getUsingCallsCount, 0)
   }
 
   func testExecute_openIdConfigurationWithoutDPoP_withDisabledClientAttestationRepository_fetchesCredential() async throws {
     repository.fetchOpenIdConfigurationFromReturnValue = try makeOpenIdConfiguration(dpopSigningAlgValuesSupported: nil)
-    repository.fetchAccessTokenFromPreAuthorizedCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReturnValue = IssuanceAuthorization(accessToken: mockAccessToken)
+    repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReturnValue = IssuanceAuthorization(accessToken: mockAccessToken)
     Container.shared.clientAttestationRepository.register { DisabledClientAttestationRepository() }
     useCase = FetchAnyVerifiableCredentialUseCase()
 
-    let execution = try await useCase(from: mockCredentialOffer, metadataWrapper: mockMetadataWrapper, holderBindings: mockHolderBindings)
+    let execution = try await useCase(from: mockCredentialOffer, metadataWrapper: mockMetadataWrapper, holderBindings: mockHolderBindings, transactionCode: nil)
 
     XCTAssertNil(execution.authorization.dpopKeyPair)
-    XCTAssertEqual(repository.fetchAccessTokenFromPreAuthorizedCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSCallsCount, 1)
-    XCTAssertNil(repository.fetchAccessTokenFromPreAuthorizedCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.dpopKeyAttestationJWS)
+    XCTAssertEqual(repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSCallsCount, 1)
+    XCTAssertNil(repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.dpopKeyAttestationJWS)
     XCTAssertEqual(attestationServiceRepository.fetchKeyAttestationBodyClientAttestationCallsCount, 0)
     XCTAssertEqual(spyFetchCredentialVcSdJwtUseCase.executeForCallsCount, 1)
   }
 
   func testExecute_openIdConfigurationWithoutSupportedDPoPAlgorithm_doesNotCreateIssuanceDPoPKey() async throws {
     repository.fetchOpenIdConfigurationFromReturnValue = try makeOpenIdConfiguration(dpopSigningAlgValuesSupported: [JWTAlgorithm.ES384.rawValue])
-    repository.fetchAccessTokenFromPreAuthorizedCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReturnValue = IssuanceAuthorization(accessToken: mockAccessToken)
+    repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReturnValue = IssuanceAuthorization(accessToken: mockAccessToken)
 
-    let execution = try await useCase(from: mockCredentialOffer, metadataWrapper: mockMetadataWrapper, holderBindings: mockHolderBindings)
+    let execution = try await useCase(from: mockCredentialOffer, metadataWrapper: mockMetadataWrapper, holderBindings: mockHolderBindings, transactionCode: nil)
 
     XCTAssertEqual(issuanceDPoPKeyRepository.createIsHardwareBoundCallsCount, 0)
     XCTAssertEqual(repository.fetchNonceFromCallsCount, 1)
-    XCTAssertNil(repository.fetchAccessTokenFromPreAuthorizedCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.dpopKeyPair)
-    XCTAssertNil(repository.fetchAccessTokenFromPreAuthorizedCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.dpopNonce)
-    XCTAssertNil(repository.fetchAccessTokenFromPreAuthorizedCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.dpopKeyAttestationJWS)
+    XCTAssertNil(repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.dpopKeyPair)
+    XCTAssertNil(repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.dpopNonce)
+    XCTAssertNil(repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.dpopKeyAttestationJWS)
     XCTAssertNil(execution.authorization.dpopKeyPair)
     XCTAssertEqual(clientAttestationRepository.getUsingCallsCount, 0)
   }
@@ -215,12 +244,12 @@ final class FetchAnyVerifiableCredentialUseCaseTests: XCTestCase {
     Container.shared.supportedDPoPSigningAlgorithms.register { [.ES256] }
     repository.fetchOpenIdConfigurationFromReturnValue = try makeOpenIdConfiguration(dpopSigningAlgValuesSupported: [JWTAlgorithm.ES256.rawValue])
 
-    let execution = try await useCase(from: mockCredentialOffer, metadataWrapper: mockMetadataWrapper, holderBindings: mockHolderBindings)
+    let execution = try await useCase(from: mockCredentialOffer, metadataWrapper: mockMetadataWrapper, holderBindings: mockHolderBindings, transactionCode: nil)
 
     XCTAssertEqual(issuanceDPoPKeyRepository.createIsHardwareBoundCallsCount, 1)
     XCTAssertEqual(repository.fetchNonceFromCallsCount, 2)
     XCTAssertEqual(
-      repository.fetchAccessTokenFromPreAuthorizedCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.dpopKeyPair?.identifier,
+      repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReceivedArguments?.dpopKeyPair?.identifier,
       issuanceDPoPKeyRepository.createIsHardwareBoundReturnValue?.identifier)
     XCTAssertEqual(execution.authorization.dpopKeyPair?.identifier, issuanceDPoPKeyRepository.createIsHardwareBoundReturnValue?.identifier)
   }
@@ -231,7 +260,7 @@ final class FetchAnyVerifiableCredentialUseCaseTests: XCTestCase {
       HolderBinding(keyPair: VaultKeyPair.Mock.ES256, keyAttestationJWS: "attestationJWS"),
     ]
 
-    _ = try await useCase(from: mockCredentialOffer, metadataWrapper: mockMetadataWrapper, holderBindings: holderBindings)
+    _ = try await useCase(from: mockCredentialOffer, metadataWrapper: mockMetadataWrapper, holderBindings: holderBindings, transactionCode: nil)
 
     XCTAssertEqual(issuanceDPoPKeyRepository.createIsHardwareBoundCallsCount, 1)
     XCTAssertEqual(issuanceDPoPKeyRepository.createIsHardwareBoundReceivedIsHardwareBound, true)
@@ -242,7 +271,7 @@ final class FetchAnyVerifiableCredentialUseCaseTests: XCTestCase {
     useCase = FetchAnyVerifiableCredentialUseCase()
 
     do {
-      _ = try await useCase(from: mockCredentialOffer, metadataWrapper: mockMetadataWrapper, holderBindings: mockHolderBindings)
+      _ = try await useCase(from: mockCredentialOffer, metadataWrapper: mockMetadataWrapper, holderBindings: mockHolderBindings, transactionCode: nil)
       XCTFail("An error was expected")
     } catch {
       XCTAssertEqual(error as? AttestationServiceRepositoryError, .serviceDeactivated)
@@ -269,13 +298,13 @@ final class FetchAnyVerifiableCredentialUseCaseTests: XCTestCase {
   private let mockClientAttestation = ClientAttestationJWT.Mock.sample
   private let mockCredentialEncryptionContext = CredentialEncryptionContext(
     issuerPublicKey: JWK.Mock.build(alg: KeyManagementAlgorithm.ECDH_ES.rawValue),
-    credentialRequestEncryptionAlgorithm: .A128GCM,
+    credentialRequestEncryptionAlgorithm: .A256GCM,
     credentialRequestEncryptionZipValue: .deflate,
     responseKeyPair: VaultKeyPair.Mock.ES256,
-    credentialResponseEncryptionAlgorithm: .A128GCM,
+    credentialResponseEncryptionAlgorithm: .A256GCM,
     credentialResponseEncryptionZipValue: .deflate)
 
-  private var repository = OpenIDRepositoryProtocolSpy()
+  private var repository = OpenID4VCIRepositoryProtocolSpy()
   private var issuanceDPoPKeyRepository: IssuanceDPoPKeyRepositoryProtocolSpy!
   private var attestationServiceRepository: AttestationServiceRepositoryProtocolSpy!
   private var clientAttestationRepository: ClientAttestationRepositoryProtocolSpy!
@@ -292,7 +321,7 @@ final class FetchAnyVerifiableCredentialUseCaseTests: XCTestCase {
   private var useCase = FetchAnyVerifiableCredentialUseCase()
 
   private func registerMocks() {
-    let repository = OpenIDRepositoryProtocolSpy()
+    let repository = OpenID4VCIRepositoryProtocolSpy()
     self.repository = repository
     let issuanceDPoPKeyRepository = IssuanceDPoPKeyRepositoryProtocolSpy()
     self.issuanceDPoPKeyRepository = issuanceDPoPKeyRepository
@@ -312,7 +341,7 @@ final class FetchAnyVerifiableCredentialUseCaseTests: XCTestCase {
     nonceResponses = []
 
     Container.shared.anyFetchCredentialDispatcher.register { mockDispatcher }
-    Container.shared.openIDRepository.register { repository }
+    Container.shared.openID4VCIRepository.register { repository }
     Container.shared.issuanceDPoPKeyRepository.register { issuanceDPoPKeyRepository }
     Container.shared.attestationServiceRepository.register { attestationServiceRepository }
     Container.shared.clientAttestationRepository.register { clientAttestationRepository }
@@ -327,7 +356,7 @@ final class FetchAnyVerifiableCredentialUseCaseTests: XCTestCase {
     credentialEncryptionContextGeneratorSpy.callAsFunctionForReturnValue = mockCredentialEncryptionContext
     repository.fetchOpenIdConfigurationFromReturnValue = mockOpenIdConfiguration
     issuanceDPoPKeyRepository.createIsHardwareBoundReturnValue = VaultKeyPair.Mock.ES256
-    repository.fetchAccessTokenFromPreAuthorizedCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReturnValue = IssuanceAuthorization(
+    repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSReturnValue = IssuanceAuthorization(
       accessToken: mockAccessToken,
       dpopKeyPair: issuanceDPoPKeyRepository.createIsHardwareBoundReturnValue)
     attestationServiceRepository.fetchKeyAttestationBodyClientAttestationReturnValue = mockKeyAttestation
@@ -344,6 +373,7 @@ final class FetchAnyVerifiableCredentialUseCaseTests: XCTestCase {
   private func testCredentialEndpointInvalid(endpoint: String) async throws {
     let metadata = CredentialIssuerMetadata(
       credentialIssuer: mockMetadata.credentialIssuer,
+      identityTrustStatement: IdentityTrustStatementJWT.Mock.validSample,
       credentialEndpoint: endpoint,
       credentialConfigurationsSupported: mockMetadata.credentialConfigurationsSupported,
       display: mockMetadata.display,
@@ -353,13 +383,13 @@ final class FetchAnyVerifiableCredentialUseCaseTests: XCTestCase {
     let metadataJws = CredentialIssuerMetadataJWT.Mock.createJWS(from: metadata)
     let metadataWrapper = try CredentialIssuerMetadataWrapper(credentialConfigurationId: mockCredentialOffer.credentialConfigurationIds[0], metadataJws: metadataJws)
     do {
-      _ = try await useCase(from: mockCredentialOffer, metadataWrapper: metadataWrapper, holderBindings: [])
+      _ = try await useCase(from: mockCredentialOffer, metadataWrapper: metadataWrapper, holderBindings: [], transactionCode: nil)
       XCTFail("Expected a `FetchAnyVerifiableCredentialError.credentialEndpointCreationError`")
     } catch FetchAnyVerifiableCredentialError.credentialEndpointCreationError {
       XCTAssertEqual(repository.fetchOpenIdConfigurationFromCallsCount, 0)
       XCTAssertEqual(repository.fetchCredentialWithCredentialRequestCallsCount, 0)
       XCTAssertEqual(repository.fetchIssuerPublicKeyInfoFromCallsCount, 0)
-      XCTAssertEqual(repository.fetchAccessTokenFromPreAuthorizedCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSCallsCount, 0)
+      XCTAssertEqual(repository.fetchAccessTokenFromPreAuthorizedCodeTransactionCodeDpopKeyPairDpopNonceDpopKeyAttestationJWSCallsCount, 0)
       XCTAssertEqual(repository.fetchNonceFromCallsCount, 0)
       XCTAssertEqual(spyFetchCredentialVcSdJwtUseCase.executeForCallsCount, 0)
     } catch {

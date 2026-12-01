@@ -1,10 +1,10 @@
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - VcSdJwtSchemaValidatorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol VcSdJwtSchemaValidatorProtocol: Sendable {
   func validate(schema: Data) throws -> Bool
 }

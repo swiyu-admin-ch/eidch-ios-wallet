@@ -1,11 +1,11 @@
 import BITCrypto
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - PinCodeServiceProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol PinCodeServiceProtocol {
   /// Creates new PIN code secret material, encrypts the given PIN code with it and returns the resulting ciphertext.
   ///
@@ -59,7 +59,7 @@ struct PinCodeService: PinCodeServiceProtocol {
   @Injected(\.validatePinCodeRuleUseCase) private var validatePinCodeRuleUseCase: ValidatePinCodeRuleUseCaseProtocol
 
   private func encrypt(_ pinCode: PinCode, with secretMaterial: PinCodeSecretMaterial) throws -> Data {
-    let pinData = try pinCode.asData()
+    let pinData = Data(pinCode.utf8)
     let saltedPinCodeData = try keyDeriver.deriveKey(from: pinData, with: secretMaterial.salt)
     return try encrypter.encrypt(
       saltedPinCodeData,

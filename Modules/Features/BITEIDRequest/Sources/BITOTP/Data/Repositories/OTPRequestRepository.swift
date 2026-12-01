@@ -1,14 +1,14 @@
 import BITAppAttestation
 import BITAppAuth
 import BITNetworking
-import Factory
+import FactoryKit
 import Foundation
 import Moya
 import Spyable
 
 // MARK: - OTPRequestRepositoryProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol OTPRequestRepositoryProtocol: Sendable {
   func requestOTP(email: String) async throws
   func verifyOTP(email: String, code: String) async throws
@@ -35,6 +35,7 @@ struct OTPRequestRepository: OTPRequestRepositoryProtocol {
   @Injected(\NetworkContainer.service) private var networkService
   @Injected(\.otpServiceBaseUrl) private var otpServiceBaseUrl
   @Injected(\.proofOfPossessionGenerator) private var proofOfPossessionGenerator
+  @Injected(\.attestationServiceRepository) private var attestationServiceRepository
   @Injected(\.clientAttestationRepository) private var clientAttestationRepository
   @Injected(\.userSession) private var userSession
 
@@ -61,10 +62,11 @@ struct OTPRequestRepository: OTPRequestRepositoryProtocol {
 
     do {
       let clientAttestation = try await clientAttestationRepository.get(using: context)
-      let proofOfPossession = try await proofOfPossessionGenerator(
+      let challenge = try await attestationServiceRepository.fetchChallenge()
+      let proofOfPossession = try proofOfPossessionGenerator(
         for: body,
         audience: otpServiceBaseUrl.absoluteString,
-        challengeEndpoint: AttestationChallengeEndpoint.url,
+        challenge: challenge,
         clientAttestation: clientAttestation)
 
       return ClientAttestationPlugin(clientAttestation: clientAttestation.rawJWS, proofOfPossession: proofOfPossession.rawJWS)

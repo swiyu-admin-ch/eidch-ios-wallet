@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Foundation
 
 // MARK: - CacheManager
@@ -12,6 +12,15 @@ public actor CacheManager<Value: Sendable> {
   public func get(
     for key: some Hashable,
     timeToLive: TimeInterval? = nil,
+    fetch: @escaping @Sendable () async throws -> Value) async throws
+    -> Value
+  {
+    try await get(for: key, timeToLive: { _ in timeToLive }, fetch: fetch)
+  }
+
+  public func get(
+    for key: some Hashable,
+    timeToLive: @escaping @Sendable (Value) -> TimeInterval?,
     fetch: @escaping @Sendable () async throws -> Value) async throws
     -> Value
   {
@@ -30,7 +39,7 @@ public actor CacheManager<Value: Sendable> {
 
     return try await fetchAndCache(
       key: key,
-      timeToLive: timeToLive ?? defaultTimeToLive,
+      timeToLive: timeToLive,
       fetch: fetch)
   }
 
@@ -74,7 +83,7 @@ extension CacheManager {
 
   fileprivate func fetchAndCache(
     key: AnyHashable,
-    timeToLive: TimeInterval,
+    timeToLive: @escaping @Sendable (Value) -> TimeInterval?,
     fetch: @escaping @Sendable () async throws -> Value) async throws
     -> Value
   {
@@ -86,7 +95,7 @@ extension CacheManager {
     defer { inFlightTasks.removeValue(forKey: key) }
 
     let value = try await task.value
-    store(value, for: key, timeToLive: timeToLive)
+    store(value, for: key, timeToLive: timeToLive(value) ?? defaultTimeToLive)
     return value
   }
 

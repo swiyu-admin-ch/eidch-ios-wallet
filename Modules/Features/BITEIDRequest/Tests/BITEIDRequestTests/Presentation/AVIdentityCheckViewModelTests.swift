@@ -1,4 +1,5 @@
-import Factory
+import BITCore
+import FactoryKit
 import Testing
 @testable import BITAVWrapper
 @testable import BITEIDRequest
@@ -19,12 +20,12 @@ struct AVIdentityCheckViewModelTests {
     let avBeam = AVBeamProtocolSpy()
     avBeam.state = .initialized
 
-    Container.shared.eidRequestContext.register { @MainActor in context }
-    Container.shared.startAutoVerificationUseCase.register { @MainActor in startAutoVerificationUseCase }
-    Container.shared.compareWalletPairingUseCase.register { @MainActor in compareWalletPairingUseCase }
-    Container.shared.cancelRequestCaseUseCase.register { @MainActor in cancelRequestCaseUseCase }
-    Container.shared.avBeam.register { @MainActor in avBeam }
-    Container.shared.avBeamAppID.register { @MainActor in Self.appId }
+    Container.shared.eidRequestContext.register { context }
+    Container.shared.startAutoVerificationUseCase.register { startAutoVerificationUseCase }
+    Container.shared.compareWalletPairingUseCase.register { compareWalletPairingUseCase }
+    Container.shared.cancelRequestCaseUseCase.register { cancelRequestCaseUseCase }
+    Container.shared.avBeam.register { avBeam }
+    Container.shared.avBeamAppID.register { Self.appId }
 
     self.context = context
     self.startAutoVerificationUseCase = startAutoVerificationUseCase
@@ -35,6 +36,16 @@ struct AVIdentityCheckViewModelTests {
   }
 
   // MARK: Internal
+
+  @Test
+  func primaryAction_nfcRequiredWithSelectedIdentityType_keepsSelectedIdentityType() async {
+    context.identityType = .identityCard
+    startAutoVerificationUseCase.executeForReturnValue = mockAutoVerificationNFCResponse
+
+    await viewModel.primaryAction()
+
+    #expect(context.identityType == .identityCard)
+  }
 
   @Test
   func primaryAction_nfcRequired_success() async {
@@ -94,7 +105,7 @@ struct AVIdentityCheckViewModelTests {
 
     await viewModel.primaryAction()
 
-    #expect(viewModel.destination == .error(.retry(EIDRequestError.missingCaseId, { _ in })))
+    #expect(viewModel.destination == .error(.retry(AppErrorEvent(from: EIDRequestError.missingCaseId), { _ in })))
   }
 
   @Test
@@ -103,7 +114,7 @@ struct AVIdentityCheckViewModelTests {
 
     await viewModel.primaryAction()
 
-    #expect(viewModel.destination == .error(.retry(TestingError.error, { _ in })))
+    #expect(viewModel.destination == .error(.retry(AppErrorEvent(from: TestingError.error), { _ in })))
   }
 
   @Test
@@ -138,7 +149,7 @@ struct AVIdentityCheckViewModelTests {
 
     await viewModel.primaryAction()
 
-    #expect(viewModel.destination == .error(.retry(CompareWalletPairingUseCaseError.noDevicePaired, { _ in })))
+    #expect(viewModel.destination == .error(.retry(AppErrorEvent(from: CompareWalletPairingUseCaseError.noDevicePaired), { _ in })))
     #expect(cancelRequestCaseUseCase.callAsFunctionForCallsCount == 0)
   }
 
@@ -149,7 +160,7 @@ struct AVIdentityCheckViewModelTests {
 
     await viewModel.primaryAction()
 
-    #expect(viewModel.destination == .error(.retry(TestingError.error, { _ in })))
+    #expect(viewModel.destination == .error(.retry(AppErrorEvent(from: TestingError.error), { _ in })))
     #expect(cancelRequestCaseUseCase.callAsFunctionForCallsCount == 0)
   }
 

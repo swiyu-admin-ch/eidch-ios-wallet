@@ -14,13 +14,15 @@ let package = Package(
       targets: ["BITDeeplink"]),
   ],
   dependencies: [
-    .package(url: "https://github.com/hmlongco/Factory", exact: "2.5.3"),
+    .package(path: "../BITCore"),
+    .package(url: "https://github.com/hmlongco/Factory", exact: "3.4.0"),
   ],
   targets: [
     .target(
       name: "BITDeeplink",
       dependencies: [
-        .product(name: "Factory", package: "Factory"),
+        .product(name: "BITCore", package: "BITCore"),
+        .product(name: "FactoryKit", package: "Factory"),
       ]),
     .testTarget(
       name: "BITDeeplinkTests",

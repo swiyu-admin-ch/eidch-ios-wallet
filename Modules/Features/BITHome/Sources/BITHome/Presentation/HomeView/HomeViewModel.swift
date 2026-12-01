@@ -1,5 +1,6 @@
 import BITAnalytics
 import BITAppAuth
+import BITAppInfo
 import BITCore
 import BITCredential
 import BITCredentialShared
@@ -9,18 +10,19 @@ import BITL10n
 import BITNavigation
 import BITPushNotification
 import BITTheming
-import Factory
+import FactoryKit
 import SwiftUI
 
 // MARK: - HomeViewModel
 
 @MainActor
 @Observable
-final class HomeViewModel {
+final class HomeViewModel: ViewModel {
 
   // MARK: Lifecycle
 
-  init() {
+  override init() {
+    super.init()
     requestCasePollingManager.delegate = self
     registerNotificationListeners()
   }
@@ -33,7 +35,7 @@ final class HomeViewModel {
 
   enum State {
     case results
-    case error(_ error: Error)
+    case error(_ errorEvent: AppErrorEvent)
     case empty
   }
 
@@ -43,6 +45,7 @@ final class HomeViewModel {
   var toast: Toast?
   var destination: HomeDestinations?
   var externalURL: URL?
+  var notices = [Notice]()
 
   func onAppear() async {
     if isUserLoggedInUseCase() {
@@ -62,6 +65,15 @@ final class HomeViewModel {
     requestCasePollingManager.stopPolling()
   }
 
+  func dismissNotice(_ notice: Notice) async {
+    do {
+      try await hideNoticeUseCase(notice.id)
+    } catch {
+      analytics.log(errorEvent: AnalyticsErrorEvent.couldNotGetNotices(error: error))
+    }
+    await fetchNotices()
+  }
+
   // MARK: Private
 
   private var colorScheme = String()
@@ -76,6 +88,8 @@ final class HomeViewModel {
   @ObservationIgnored @Injected(\.requestCasePollingManager) private var requestCasePollingManager: RequestCasePollingProtocol
   @ObservationIgnored @Injected(\.updatePushTokenUseCase) private var updatePushTokenUseCase: UpdatePushTokenUseCaseProtocol
   @ObservationIgnored @Injected(\.resetApplicationBadgeUseCase) private var resetApplicationBadgeUseCase: ResetApplicationBadgeUseCaseProtocol
+  @ObservationIgnored @Injected(\.getNoticesUseCase) private var getNoticesUseCase: GetNoticesUseCaseProtocol
+  @ObservationIgnored @Injected(\.hideNoticeUseCase) private var hideNoticeUseCase: HideNoticeUseCaseProtocol
 
   private func fetchData() async {
     if let fetchDataTask {
@@ -86,6 +100,7 @@ final class HomeViewModel {
       await withTaskGroup(of: Void.self) { group in
         group.addTask { await self.fetchCredentials() }
         group.addTask { await self.getEIDRequestCases() }
+        group.addTask { await self.fetchNotices() }
 
         await group.waitForAll()
       }
@@ -95,6 +110,17 @@ final class HomeViewModel {
 
     fetchDataTask = task
     await task.value
+  }
+
+  private func fetchNotices() async {
+    do {
+      let notices = try await getNoticesUseCase()
+      withAnimation {
+        self.notices = notices
+      }
+    } catch {
+      analytics.log(errorEvent: AnalyticsErrorEvent.couldNotGetNotices(error: error))
+    }
   }
 
   private func registerNotificationListeners() {
@@ -142,10 +168,10 @@ extension HomeViewModel {
 
       await refreshCredentials()
     } catch {
-      analytics.log(error)
+      let errorEvent = log(error)
 
       if credentials.isEmpty {
-        setState(.error(error))
+        setState(.error(errorEvent))
       }
     }
   }
@@ -155,7 +181,7 @@ extension HomeViewModel {
       let credentials = try await refreshCredentialsUseCase()
       updateView(with: credentials)
     } catch {
-      analytics.log(error)
+      analytics.log(errorEvent: AnalyticsErrorEvent.couldNotRefreshCredentials(error: error))
     }
   }
 
@@ -192,7 +218,9 @@ extension HomeViewModel {
 
       await refreshRequestCases()
       await checkPushTokenValidity()
-    } catch {}
+    } catch {
+      analytics.log(errorEvent: AnalyticsErrorEvent.couldNotGetEIDRequestCases(error: error))
+    }
   }
 
   @MainActor
@@ -204,6 +232,7 @@ extension HomeViewModel {
       try await resetApplicationBadgeUseCase()
     } catch {
       // Request cases list is not updated if error
+      analytics.log(errorEvent: AnalyticsErrorEvent.couldNotRefreshEIDRequestCases(error: error))
     }
   }
 
@@ -215,7 +244,11 @@ extension HomeViewModel {
   }
 
   private func checkPushTokenValidity() async {
-    try? await updatePushTokenUseCase()
+    do {
+      try await updatePushTokenUseCase()
+    } catch {
+      analytics.log(errorEvent: AnalyticsErrorEvent.couldNotUpdatePushToken(error: error))
+    }
   }
 }
 
@@ -274,6 +307,9 @@ extension HomeViewModel {
       case .deletedCredential:
         didDeleteCredential()
 
+      case .nonComplianceReportSent:
+        didSendNonComplianceReport()
+
       case .startRequestCasePolling(let caseId):
         startRequestCasePolling(for: caseId)
       }
@@ -296,6 +332,10 @@ extension HomeViewModel {
     toast = Toast(L10n.tkHomeNotificationCredentialDeleted)
   }
 
+  private func didSendNonComplianceReport() {
+    toast = Toast(L10n.nonComplianceReportSentNotification)
+  }
+
   private func startRequestCasePolling(for caseId: String) {
     requestCasePollingManager.startPolling(for: caseId)
   }
@@ -308,5 +348,28 @@ extension HomeViewModel: @MainActor RequestCasePollingDelegate {
     Task {
       await refreshRequestCases()
     }
+  }
+}
+
+// MARK: HomeViewModel.AnalyticsErrorEvent
+
+extension HomeViewModel {
+  enum AnalyticsErrorEvent: AnalyticsErrorEventProtocol {
+    func error() -> any Error {
+      switch self {
+      case .couldNotGetEIDRequestCases(let error),
+           .couldNotGetNotices(let error),
+           .couldNotRefreshCredentials(let error),
+           .couldNotRefreshEIDRequestCases(let error),
+           .couldNotUpdatePushToken(let error):
+        error
+      }
+    }
+
+    case couldNotRefreshCredentials(error: Error)
+    case couldNotGetEIDRequestCases(error: Error)
+    case couldNotRefreshEIDRequestCases(error: Error)
+    case couldNotUpdatePushToken(error: Error)
+    case couldNotGetNotices(error: Error)
   }
 }

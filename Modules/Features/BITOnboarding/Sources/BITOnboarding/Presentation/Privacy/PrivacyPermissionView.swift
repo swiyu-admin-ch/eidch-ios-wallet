@@ -1,18 +1,13 @@
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import Foundation
+import NavigatorUI
 import SwiftUI
 
 // MARK: - PrivacyPermissionView
 
 struct PrivacyPermissionView: View {
-
-  // MARK: Lifecycle
-
-  init(router: OnboardingInternalRoutes) {
-    _viewModel = State(initialValue: Container.shared.privacyPermissionViewModel(router))
-  }
 
   // MARK: Internal
 
@@ -31,11 +26,14 @@ struct PrivacyPermissionView: View {
       backgroundImage: ThemingAssets.Gradient.gradient6.swiftUIImage,
       content: main,
       footer: footer)
+      .navigate(to: $viewModel.destination)
   }
 
   // MARK: Private
 
-  @State private var viewModel: PrivacyPermissionViewModel
+  @Environment(\.openURL) private var openURL
+
+  @InjectedObservable(\.privacyPermissionViewModel) private var viewModel: PrivacyPermissionViewModel
 
 }
 
@@ -60,7 +58,7 @@ extension PrivacyPermissionView {
         .multilineTextAlignment(.leading)
 
       ButtonLinkText(L10n.tkOnboardingAnalyticsTertiaryLinkText, {
-        viewModel.openPrivacyPolicy()
+        viewModel.openPrivacyPolicy(openURL)
       })
       .font(.custom.footnote)
       .foregroundStyle(ThemingAssets.Component.Link.label.swiftUIColor)
@@ -83,5 +81,5 @@ extension PrivacyPermissionView {
 }
 
 #Preview {
-  PrivacyPermissionView(router: OnboardingRouter())
+  PrivacyPermissionView()
 }

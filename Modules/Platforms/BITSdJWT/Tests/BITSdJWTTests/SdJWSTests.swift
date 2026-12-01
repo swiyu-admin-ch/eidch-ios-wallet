@@ -1,5 +1,5 @@
 // swiftlint: disable force_unwrapping force_try implicitly_unwrapped_optional
-import Factory
+import FactoryKit
 import Foundation
 import XCTest
 @testable import BITClaimsPathPointer

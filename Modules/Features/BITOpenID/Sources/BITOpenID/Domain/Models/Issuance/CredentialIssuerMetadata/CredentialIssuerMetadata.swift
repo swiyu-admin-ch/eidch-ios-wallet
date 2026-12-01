@@ -8,8 +8,14 @@ import OSLog
 
 // MARK: - CredentialIssuerMetadataError
 
-enum CredentialIssuerMetadataError: Error {
-  case invalidBatchSize
+enum CredentialIssuerMetadataError: String, AppError {
+  case invalidBatchSize = "MD300"
+
+  var failureReason: String? {
+    switch self {
+    case .invalidBatchSize: "Credential issuer metadata has invalid batch size"
+    }
+  }
 }
 
 // MARK: - CredentialIssuerMetadata
@@ -87,6 +93,7 @@ public struct CredentialIssuerMetadata: Decodable, Changeable, Sendable {
   public var deferredCredentialEndpoint: URL?
   public var batchCredentialIssuance: BatchCredentialIssuance?
   public var nonceEndpoint: URL
+  public var credentialConfigurationsSupported: [String: any AnyCredentialConfigurationSupported]
 
   // MARK: Internal
 
@@ -104,7 +111,6 @@ public struct CredentialIssuerMetadata: Decodable, Changeable, Sendable {
     case batchCredentialIssuance = "batch_credential_issuance"
   }
 
-  var credentialConfigurationsSupported: [String: any AnyCredentialConfigurationSupported]
   let preferredDisplay: Display?
   var credentialRequestEncryption: CredentialRequestEncryption
   var credentialResponseEncryption: CredentialResponseEncryption

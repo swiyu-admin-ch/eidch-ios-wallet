@@ -70,25 +70,6 @@ struct AttributeTemplateResolverTests {
     #expect(result == "Test: {{[\"\(Self.attribute1)\"]}} {{[\"\(Self.attribute2)\"]}}")
   }
 
-  @Test
-  func resolve_dataSource1x0_returnsResolvedPaths() {
-    let dataSourceOverlay = createDataSourceOverlay1x0()
-
-    let result = resolver(Self.attribute1Template, digest: Self.digestMock, overlays: [dataSourceOverlay])
-
-    #expect(result == Self.attribute1Resolved)
-  }
-
-  @Test
-  func resolve_multipleDataSourceVersions_returnsResolvedPathsFromLatest() {
-    let dataSourceOverlay1x0 = createDataSourceOverlay1x0()
-    let dataSourceOverlay2x0 = Self.createDataSourceOverlay(attributeSources: [Self.attribute1: Self.attribute2Path])
-
-    let result = resolver(Self.attribute1Template, digest: Self.digestMock, overlays: [dataSourceOverlay1x0, dataSourceOverlay2x0])
-
-    #expect(result == "Test: {{[\"\(Self.attribute2)\"]}}")
-  }
-
   @Test(arguments: [
     "\(attribute1)",
     "{{\(attribute1)",
@@ -191,13 +172,6 @@ struct AttributeTemplateResolverTests {
       captureBaseDigest: digest,
       format: format,
       attributeSources: attributeSources)
-  }
-
-  private func createDataSourceOverlay1x0() -> DataSourceOverlay1x0 {
-    DataSourceOverlay1x0(
-      captureBaseDigest: Self.digestMock,
-      format: Self.formatMock,
-      attributeSources: Self.defaultAttributeSources)
   }
 
 }

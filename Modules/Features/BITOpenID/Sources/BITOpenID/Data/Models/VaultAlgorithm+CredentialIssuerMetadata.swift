@@ -1,4 +1,6 @@
+import BITCore
 import BITVault
+import Foundation
 
 extension VaultAlgorithm {
 
@@ -14,8 +16,14 @@ extension VaultAlgorithm {
 
   // MARK: Internal
 
-  enum CredentialResponseEncryptionKeyError: Error {
-    case responseEncryptionAlgorithmError
+  enum CredentialResponseEncryptionKeyError: String, AppError {
+    case responseEncryptionAlgorithmError = "CR000"
+
+    var failureReason: String? {
+      switch self {
+      case .responseEncryptionAlgorithmError: "Credential response encryption algorithm not supported"
+      }
+    }
   }
 
 }

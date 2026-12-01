@@ -16,14 +16,13 @@ public struct CloseButtonToolbar: ToolbarContent {
   public var body: some ToolbarContent {
     ToolbarItem(placement: .topBarTrailing) {
       closeButton
-        .accessibilityIdentifier(accessibilityIdentifier)
+        .accessibilityIdentifier("closeButton")
         .if(hasFocusPriority) { $0.accessibilityPriorityFocus(delay: .seconds(0)) }
     }
   }
 
   // MARK: Private
 
-  @Environment(\.closeButtonAccessibilityIdentifier) private var accessibilityIdentifier
   @Environment(\.closeButtonAccessibilityPriorityFocus) private var hasFocusPriority
 
   private let action: () -> Void
@@ -42,13 +41,12 @@ public struct CloseButtonToolbar: ToolbarContent {
 }
 
 extension EnvironmentValues {
-  @Entry fileprivate var closeButtonAccessibilityIdentifier = "closeButton"
   @Entry fileprivate var closeButtonAccessibilityPriorityFocus = false
 }
 
 extension View {
-  public func toolbarCloseButtonAccessibilityIdentifier(_ identifier: String) -> some View {
-    environment(\.closeButtonAccessibilityIdentifier, identifier)
+  public func closeButtonToolbar(_ action: @escaping () -> Void) -> some View {
+    toolbar { CloseButtonToolbar(action: action) }
   }
 
   public func toolbarCloseButtonAccessibilityPriorityFocus(_ hasFocusPriority: Bool = true) -> some View {

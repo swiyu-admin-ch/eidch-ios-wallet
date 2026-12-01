@@ -1,15 +1,7 @@
 import BITNetworking
-import Factory
+import FactoryKit
 import Foundation
 import Moya
-
-// MARK: - PushNotificationServiceChallengeEndpoint
-
-enum PushNotificationServiceChallengeEndpoint {
-  static var url: URL {
-    URL(target: PushNotificationServiceEndpoint.challenge)
-  }
-}
 
 // MARK: - PushNotificationServiceEndpoint
 

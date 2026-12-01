@@ -7,6 +7,7 @@ extension CredentialEntity: Mockable {
   public struct Mock {
     public static func create(
       id: UUID = UUID(),
+      issuerUrl: String = "",
       verifiableCredential: VerifiableCredentialEntity? = nil,
       displays: [CredentialDisplayEntity] = [],
       issuerDisplays: [CredentialIssuerDisplayEntity] = [],
@@ -17,6 +18,7 @@ extension CredentialEntity: Mockable {
     {
       let entity = CredentialEntity()
       entity.id = id
+      entity.issuerUrl = issuerUrl
       entity.verifiableCredential = verifiableCredential
       entity.credentialRendering = try rendering ?? CredentialRenderingEntity.Mock.create(
         displays: displays,

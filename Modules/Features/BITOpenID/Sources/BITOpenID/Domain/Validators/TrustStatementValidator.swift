@@ -1,5 +1,6 @@
+import BITCore
 import BITJWT
-import Factory
+import FactoryKit
 import Foundation
 
 // MARK: - TrustStatementValidatorProtocol
@@ -26,22 +27,22 @@ struct TrustStatementValidator: TrustStatementValidatorProtocol {
       statement.header.profileVersion?.hasPrefix(profileVersionPrefix) == true,
       supportedSignatureValidationAlgorithms.contains(statement.header.algorithm)
     else {
-      throw TrustStatementServiceError.validationFailed
+      throw TrustStatementValidatorError.validationFailed
     }
 
     if let subjectDid, subjectDid != statement.payload.subject {
-      throw TrustStatementServiceError.validationFailed
+      throw TrustStatementValidatorError.validationFailed
     }
 
     try await jwsValidator.validate(statement)
     let issuer = try didResolverHelper.getDid(from: statement.header.keyIdentifier)
     let trustRegistryURL = try trustRegistryUrlMapper.map(did: issuer)
     guard isTrustedDid(issuer, for: statement.payload.type, from: trustRegistryURL) else {
-      throw TrustStatementServiceError.validationFailed
+      throw TrustStatementValidatorError.validationFailed
     }
     if let status = statement.payload.status {
       guard await tokenStatusListValidator.validate(status, issuer: issuer) == .valid else {
-        throw TrustStatementServiceError.validationFailed
+        throw TrustStatementValidatorError.validationFailed
       }
     }
   }
@@ -60,5 +61,17 @@ struct TrustStatementValidator: TrustStatementValidatorProtocol {
   private func isTrustedDid(_ did: String, for trustStatementType: String?, from trustRegistryURL: URL) -> Bool {
     guard let trustStatementType, let trustRegistryHost = trustRegistryURL.host() else { return false }
     return trustedDids[trustRegistryHost]?[trustStatementType]?.contains(did) == true
+  }
+}
+
+// MARK: - TrustStatementValidatorError
+
+public enum TrustStatementValidatorError: String, AppError {
+  case validationFailed = "TS400"
+
+  public var failureReason: String? {
+    switch self {
+    case .validationFailed: "Trust statement validation failed"
+    }
   }
 }

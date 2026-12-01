@@ -9,7 +9,7 @@ import Foundation
 enum ActivityDetailState {
   case loading
   case result(Result)
-  case error(Error)
+  case error(AppErrorEvent)
 
   struct Result: Equatable, Changeable {
     let activity: ActivityCellViewModel
@@ -45,7 +45,7 @@ extension ActivityDetailState {
       let viewState = ActivityDetailState.Result(
         activity: activityViewModel,
         credential: credentialViewModel,
-        actor: Actor(title: "Actor title", viewModel: ActorHeaderViewModel(name: "Actor name", identity: .trusted), isReportAllowed: true))
+        actor: Actor(title: "Actor title", viewModel: ActorHeaderViewModel(name: "Actor name", identityTrust: .trusted), isReportAllowed: true))
       return .result(viewState)
     }
   }

@@ -13,6 +13,8 @@ public struct MockAnyCredentialConfigurationSupported: CredentialIssuerMetadata.
 
   public var format = CredentialFormat.vcSdJwt
 
+  public var vcSchemaId = "vcSchemaId"
+
   public var scope: String?
 
   public var protectedIssuanceAuthorizationTrustStatement: ProtectedIssuanceAuthorizationTrustStatement?

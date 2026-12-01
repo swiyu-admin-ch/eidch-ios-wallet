@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Observation
 import UserNotifications
 
@@ -9,7 +9,7 @@ final class PushPermissionViewModel {
 
   // MARK: Lifecycle
 
-  init(onGrantedAction: @escaping () -> Void, onErrorAction: @escaping () -> Void) {
+  init(onGrantedAction: @escaping () -> Void, onErrorAction: @escaping (Error) -> Void) {
     self.onGrantedAction = onGrantedAction
     self.onErrorAction = onErrorAction
   }
@@ -33,13 +33,13 @@ final class PushPermissionViewModel {
 
       await refreshPermissionStatus()
     } catch {
-      onErrorAction()
+      onErrorAction(error)
     }
   }
 
   // MARK: Private
 
-  private let onErrorAction: () -> Void
+  private let onErrorAction: (Error) -> Void
   private let onGrantedAction: () -> Void
 
   @ObservationIgnored @Injected(\.requestPushPermissionUseCase) private var requestPushPermissionUseCase: RequestPushPermissionUseCaseProtocol

@@ -1,9 +1,10 @@
+import BITCore
 import Foundation
 import Spyable
 
 // MARK: - AppIdentifierRepositoryProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol AppIdentifierRepositoryProtocol: Sendable {
   func get() throws -> String
 }
@@ -24,6 +25,12 @@ struct AppIdentifierRepository: AppIdentifierRepositoryProtocol {
 
 // MARK: - AppIdentifierRepositoryError
 
-enum AppIdentifierRepositoryError: Error {
-  case notFound
+enum AppIdentifierRepositoryError: String, AppError {
+  case notFound = "AI000"
+
+  var failureReason: String? {
+    switch self {
+    case .notFound: "App identifier not found in CFBundle"
+    }
+  }
 }

@@ -4,7 +4,7 @@ import Spyable
 
 // MARK: - ClaimsPathPointersGeneratorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol ClaimsPathPointersGeneratorProtocol {
   func callAsFunction(for json: JSON) -> [ClaimsPathPointer]
 }

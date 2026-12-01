@@ -1,11 +1,11 @@
 import BITLocalAuthentication
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - GetUniquePassphraseUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol GetUniquePassphraseUseCaseProtocol {
   @discardableResult
   func callAsFunction(from pinCode: PinCode) throws -> Data

@@ -2,7 +2,7 @@ import Spyable
 
 // MARK: - RootCaptureBaseResolverProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol RootCaptureBaseResolverProtocol: Sendable {
   func resolve(_ captureBases: [any CaptureBase]) throws -> any CaptureBase
 }

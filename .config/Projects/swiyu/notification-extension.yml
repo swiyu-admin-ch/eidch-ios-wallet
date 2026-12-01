@@ -91,3 +91,4 @@ targets:
       - package: BITCore
       - package: BITPushNotification
       - package: Factory
+        product: FactoryKit

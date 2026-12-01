@@ -7,15 +7,15 @@ struct DiagnosticDataSettingsView: View {
   // MARK: Internal
 
   var body: some View {
-    SettingsPage(title: L10n.tkSettingsDiagnosticDataTitle) {
+    SettingsPage(title: L10n.settingsGeneralSecurityPrivacyDataProtectionDiagnosticDataScreenTitle) {
       SettingsSection {
         VStack(alignment: .leading, spacing: .x4) {
-          Text(L10n.tkSettingsDiagnosticDataBody)
+          Text(L10n.settingsGeneralSecurityPrivacyDataProtectionDiagnosticDataInfoBody)
             .padding(.vertical, .x3)
           VStack(alignment: .leading, spacing: .x1) {
-            bulletPoint(L10n.tkSettingsDiagnosticDataGeneralError)
-            bulletPoint(L10n.tkSettingsDiagnosticDataCommunicationError)
-            bulletPoint(L10n.tkSettingsDiagnosticDataAppCrash)
+            bulletPoint(L10n.settingsGeneralSecurityPrivacyDataProtectionDiagnosticDataInfoGeneralErrorBody)
+            bulletPoint(L10n.settingsGeneralSecurityPrivacyDataProtectionDiagnosticDataInfoCommunicationErrorBody)
+            bulletPoint(L10n.settingsGeneralSecurityPrivacyDataProtectionDiagnosticDataInfoAppCrashBody)
           }
         }
         .padding(.vertical, .x4)

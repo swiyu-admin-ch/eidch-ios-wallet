@@ -1,95 +1,90 @@
 import BITL10n
-import Factory
+import FactoryKit
+import FactoryTesting
 import Spyable
-import XCTest
+import Testing
 @testable import BITOTP
 
-// swiftlint: disable implicitly_unwrapped_optional
+@Suite(.container) @MainActor
+struct OTPCodeViewModelTests {
 
-@MainActor
-final class OTPCodeViewModelTests: XCTestCase {
+  // MARK: Lifecycle
 
-  // MARK: Internal
-
-  override func setUp() async throws {
-    try await super.setUp()
+  init() {
     let verifyOTPUseCase = VerifyOTPUseCaseProtocolSpy()
     self.verifyOTPUseCase = verifyOTPUseCase
     let setOTPEnabledUseCase = SetOTPEnabledUseCaseProtocolSpy()
     self.setOTPEnabledUseCase = setOTPEnabledUseCase
 
-    Container.shared.verifyOTPUseCase.register { @MainActor in verifyOTPUseCase }
-    Container.shared.setOTPEnabledUseCase.register { @MainActor in setOTPEnabledUseCase }
+    Container.shared.verifyOTPUseCase.register { verifyOTPUseCase }
+    Container.shared.setOTPEnabledUseCase.register { setOTPEnabledUseCase }
+
+    viewModel = OTPCodeViewModel(email: "user@example.admin.ch")
   }
 
-  override func tearDown() async throws {
-    Container.shared.reset()
-    try await super.tearDown()
-  }
+  // MARK: Internal
 
-  func testOnCodeChange_sanitizesToSixDigits() {
-    let viewModel = OTPCodeViewModel(email: "user@example.admin.ch")
-
+  @Test
+  func onCodeChange_sanitizesToSixDigits() {
     viewModel.onCodeChange("12a34-5678")
 
-    XCTAssertEqual(viewModel.code, "123456")
+    #expect(viewModel.code == "123456")
   }
 
-  func testOnCodeChange_keepsOnlyDecimalDigitsFromPastedValue() {
-    let viewModel = OTPCodeViewModel(email: "user@example.admin.ch")
-
+  @Test
+  func onCodeChange_keepsOnlyDecimalDigitsFromPastedValue() {
     viewModel.onCodeChange("12Ⅻ٣a4½5")
 
-    XCTAssertEqual(viewModel.code, "12345")
+    #expect(viewModel.code == "12345")
   }
 
-  func testOnCodeChange_withSixDigits_autoSubmits() async {
-    let viewModel = OTPCodeViewModel(email: "user@example.admin.ch")
-
+  @Test
+  func onCodeChange_withSixDigits_autoSubmits() async {
     viewModel.onCodeChange("123456")
     try? await Task.sleep(nanoseconds: 100_000_000)
 
-    XCTAssertEqual(verifyOTPUseCase.callAsFunctionEmailCodeReceivedInvocations.count, 1)
-    XCTAssertEqual(verifyOTPUseCase.callAsFunctionEmailCodeReceivedInvocations.first?.email, "user@example.admin.ch")
-    XCTAssertEqual(verifyOTPUseCase.callAsFunctionEmailCodeReceivedInvocations.first?.code, "123456")
+    #expect(verifyOTPUseCase.callAsFunctionEmailCodeReceivedInvocations.count == 1)
+    #expect(verifyOTPUseCase.callAsFunctionEmailCodeReceivedInvocations.first?.email == "user@example.admin.ch")
+    #expect(verifyOTPUseCase.callAsFunctionEmailCodeReceivedInvocations.first?.code == "123456")
   }
 
-  func testSubmit_success_navigatesToEIDRequest() async {
-    let viewModel = OTPCodeViewModel(email: "user@example.admin.ch")
+  @Test
+  func submit_success_navigatesToEIDRequest() async {
     viewModel.onCodeChange("123456")
     await viewModel.submit()
 
     switch viewModel.destination {
     case .external(.eidRequest):
-      XCTAssertTrue(true)
+      #expect(true)
     default:
-      XCTFail("Expected navigation to eID request")
+      Issue.record("Expected navigation to eID request")
     }
-    XCTAssertEqual(setOTPEnabledUseCase.callAsFunctionCallsCount, 1)
+    #expect(setOTPEnabledUseCase.callAsFunctionCallsCount == 1)
   }
 
-  func testSubmit_whileSubmitting_doesNotTriggerVerification() async {
-    let viewModel = OTPCodeViewModel(email: "user@example.admin.ch")
+  @Test
+  func submit_whileSubmitting_doesNotTriggerVerification() async {
     viewModel.code = "123456"
     viewModel.isSubmitting = true
 
     await viewModel.submit()
 
-    XCTAssertEqual(verifyOTPUseCase.callAsFunctionEmailCodeReceivedInvocations.count, 0)
+    #expect(verifyOTPUseCase.callAsFunctionEmailCodeReceivedInvocations.isEmpty)
   }
 
-  func testSubmit_invalidCode_showsInlineErrorAndDisablesSubmit() async {
+  @Test
+  func submit_invalidCode_showsInlineErrorAndDisablesSubmit() async {
     verifyOTPUseCase.callAsFunctionEmailCodeThrowableError = OTPError.invalidFormat
-    let viewModel = OTPCodeViewModel(email: "user@example.admin.ch")
 
     viewModel.onCodeChange("123456")
     await viewModel.submit()
 
-    XCTAssertEqual(viewModel.errorMessage, L10n.tkEidRequestOtpCodeErrorInvalid)
-    XCTAssertFalse(viewModel.isSubmissionAllowed)
+    #expect(viewModel.errorMessage == L10n.tkEidRequestOtpCodeErrorInvalid)
+    #expect(!viewModel.isSubmissionAllowed)
   }
 
-  func testSubmit_expiredOTP_setsToastAndDismissesToEmail() async {
+  @Test
+  func submit_expiredOTP_setsToastAndDismissesToEmail() async {
     verifyOTPUseCase.callAsFunctionEmailCodeThrowableError = OTPError.otpExpired
     var toastMessage: String?
     let viewModel = OTPCodeViewModel(email: "user@example.admin.ch", onToastMessage: { toastMessage = $0 })
@@ -97,45 +92,44 @@ final class OTPCodeViewModelTests: XCTestCase {
     viewModel.onCodeChange("123456")
     await viewModel.submit()
 
-    XCTAssertEqual(toastMessage, L10n.tkEidRequestOtpCodeToastExpired)
-    XCTAssertTrue(viewModel.isBackTriggered)
+    #expect(toastMessage == L10n.tkEidRequestOtpCodeToastExpired)
+    #expect(viewModel.isBackTriggered)
   }
 
-  func testSubmit_tooManyRequests_navigatesToTooManyAttempts() async {
+  @Test
+  func submit_tooManyRequests_navigatesToTooManyAttempts() async {
     verifyOTPUseCase.callAsFunctionEmailCodeThrowableError = OTPError.tooManyRequests
-    let viewModel = OTPCodeViewModel(email: "user@example.admin.ch")
 
     viewModel.onCodeChange("123456")
     await viewModel.submit()
 
     switch viewModel.destination {
-    case .error(.OTP.tooManyAttempts):
-      XCTAssertTrue(true)
+    case .error(.tooManyAttempts):
+      #expect(true)
     default:
-      XCTFail("Expected too many attempts screen")
+      Issue.record("Expected too many attempts screen")
     }
-    XCTAssertFalse(viewModel.isBackTriggered)
+    #expect(!viewModel.isBackTriggered)
   }
 
-  func testSubmit_serviceDeactivated_navigatesToUnavailable() async {
+  @Test
+  func submit_serviceDeactivated_navigatesToUnavailable() async {
     verifyOTPUseCase.callAsFunctionEmailCodeThrowableError = OTPError.serviceDeactivated
-    let viewModel = OTPCodeViewModel(email: "user@example.admin.ch")
 
     viewModel.onCodeChange("123456")
     await viewModel.submit()
 
     switch viewModel.destination {
-    case .error(.OTP.unavailable):
-      XCTAssertTrue(true)
+    case .error(.unavailable):
+      #expect(true)
     default:
-      XCTFail("Expected unavailable screen")
+      Issue.record("Expected unavailable screen")
     }
   }
 
   // MARK: Private
 
-  private var verifyOTPUseCase: VerifyOTPUseCaseProtocolSpy!
-  private var setOTPEnabledUseCase: SetOTPEnabledUseCaseProtocolSpy!
+  private var viewModel: OTPCodeViewModel
+  private let verifyOTPUseCase: VerifyOTPUseCaseProtocolSpy
+  private let setOTPEnabledUseCase: SetOTPEnabledUseCaseProtocolSpy
 }
-
-// swiftlint: enable implicitly_unwrapped_optional

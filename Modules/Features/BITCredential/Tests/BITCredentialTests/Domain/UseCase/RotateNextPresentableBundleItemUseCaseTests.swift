@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITCredential
 @testable import BITCredentialShared
@@ -77,7 +77,7 @@ final class RotateNextPresentableBundleItemUseCaseTests: XCTestCase {
       nextPresentableBundleItemId: UUID())
 
     await XCTAssertThrowsErrorAsync(try await useCase(credential)) { error in
-      XCTAssertEqual(error as? CredentialError, .noBundleItem)
+      XCTAssertEqual(error as? RotateNextPresentableBundleItemUseCaseError, .noBundleItem)
       XCTAssertFalse(self.credentialRepository.updateVerifiableCredentialCalled)
     }
   }

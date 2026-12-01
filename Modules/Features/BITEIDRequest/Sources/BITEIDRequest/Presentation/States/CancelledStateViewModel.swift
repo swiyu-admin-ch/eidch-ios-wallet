@@ -1,6 +1,6 @@
 import BITL10n
 import BITPushNotification
-import Factory
+import FactoryKit
 import Foundation
 
 @MainActor

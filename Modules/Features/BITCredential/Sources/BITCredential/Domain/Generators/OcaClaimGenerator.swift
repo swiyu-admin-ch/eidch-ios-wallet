@@ -4,13 +4,13 @@ import BITCredentialShared
 import BITCrypto
 import BITOca
 import BITOpenID
-import Factory
+import FactoryKit
 import Foundation
 import Spyable
 
 // MARK: - OcaClaimGeneratorProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 protocol OcaClaimGeneratorProtocol: Sendable {
   func generate(path: ClaimsPathPointer, value: String?, ocaAttribute: OverlayBundleAttribute?, order: Int?) throws -> CredentialClaim
 }

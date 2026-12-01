@@ -3,7 +3,7 @@ import Spyable
 
 // MARK: - EncryptionManagerProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol EncryptionManagerProtocol {
   func encrypt(data: Data, withIdentifier identifier: String, algorithm: VaultAlgorithm, query: Query?) throws -> Data
   func decrypt(data: Data, withIdentifier identifier: String, algorithm: VaultAlgorithm, query: Query?) throws -> Data

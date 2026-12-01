@@ -1,7 +1,7 @@
 import BITCore
 import BITEIDRequest
 import BITNetworking
-import Factory
+import FactoryKit
 import Foundation
 import Moya
 
@@ -41,9 +41,8 @@ extension OTPEndpoint: TargetType {
 
   var task: Moya.Task {
     switch self {
-    case .request(let body):
-      .requestJSONEncodable(body)
-    case .verify(let body):
+    case .request(let body as Encodable),
+         .verify(let body as Encodable):
       .requestJSONEncodable(body)
     }
   }

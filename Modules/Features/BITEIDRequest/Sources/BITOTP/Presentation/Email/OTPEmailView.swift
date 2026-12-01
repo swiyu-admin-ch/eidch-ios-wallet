@@ -1,6 +1,6 @@
 import BITL10n
 import BITTheming
-import Factory
+import FactoryKit
 import NavigatorUI
 import SwiftUI
 import UIKit
@@ -42,7 +42,7 @@ struct OTPEmailView: View {
     .toast(
       Binding(
         get: { viewModel.toast },
-        set: { viewModel.toast = $0 }))
+        set: { viewModel.toast = $0 }), type: .error)
     .loadingOverlay(
       isPresented: viewModel.isSubmitting,
       message: L10n.tkPresentReviewLoading,

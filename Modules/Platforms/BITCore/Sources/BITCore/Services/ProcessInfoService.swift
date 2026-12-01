@@ -3,7 +3,7 @@ import Spyable
 
 // MARK: - ProcessInfoServiceProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol ProcessInfoServiceProtocol: Sendable {
   var systemUptime: TimeInterval { get }
 }

@@ -1,6 +1,6 @@
 import BITCore
 import BITPushNotification
-import Factory
+import FactoryKit
 import UserNotifications
 
 final class NotificationServiceExtension: UNNotificationServiceExtension {

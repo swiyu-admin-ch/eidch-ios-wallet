@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITClaimsPathPointer
 @testable import BITCrypto
@@ -35,7 +35,7 @@ final class VcSdJwtVpTokenGeneratorTests: XCTestCase {
   func testGenerate_oneClaimRequested() throws {
     let requestedClaims = [Self.mockPath1]
 
-    let vpToken = try generator.generate(requestObject: RequestObjectJWS.Mock.sample.payload, credential: mockCredential, keyPair: mockKeyPair, paths: requestedClaims, withOrigin: nil)
+    let vpToken = try generator.generate(authorizationRequest: AuthorizationRequestJWS.Mock.sample.payload, credential: mockCredential, keyPair: mockKeyPair, paths: requestedClaims, withOrigin: nil)
 
     asserts(vpToken, disclosureCount: 1, hasKeyBinding: true)
   }
@@ -43,7 +43,7 @@ final class VcSdJwtVpTokenGeneratorTests: XCTestCase {
   func testGenerate_severalClaimsRequested() throws {
     let requestedClaims = [Self.mockPath1, Self.mockPath2]
 
-    let vpToken = try generator.generate(requestObject: RequestObjectJWS.Mock.sample.payload, credential: mockCredential, keyPair: mockKeyPair, paths: requestedClaims, withOrigin: nil)
+    let vpToken = try generator.generate(authorizationRequest: AuthorizationRequestJWS.Mock.sample.payload, credential: mockCredential, keyPair: mockKeyPair, paths: requestedClaims, withOrigin: nil)
 
     asserts(vpToken, disclosureCount: 2, hasKeyBinding: true)
   }
@@ -51,7 +51,7 @@ final class VcSdJwtVpTokenGeneratorTests: XCTestCase {
   func testGenerate_noClaimsRequested() throws {
     let requestedClaims = [ClaimsPathPointer]()
 
-    let vpToken = try generator.generate(requestObject: RequestObjectJWS.Mock.sample.payload, credential: mockCredential, keyPair: mockKeyPair, paths: requestedClaims, withOrigin: nil)
+    let vpToken = try generator.generate(authorizationRequest: AuthorizationRequestJWS.Mock.sample.payload, credential: mockCredential, keyPair: mockKeyPair, paths: requestedClaims, withOrigin: nil)
 
     asserts(vpToken, disclosureCount: 0, hasKeyBinding: true)
   }
@@ -60,7 +60,7 @@ final class VcSdJwtVpTokenGeneratorTests: XCTestCase {
     let mockCredentialNoKeyBinding = VcSdJWS.Mock.noKeyBinding
     let requestedClaims = [Self.mockPath1]
 
-    let vpToken = try generator.generate(requestObject: RequestObjectJWS.Mock.sample.payload, credential: mockCredentialNoKeyBinding, keyPair: nil, paths: requestedClaims, withOrigin: nil)
+    let vpToken = try generator.generate(authorizationRequest: AuthorizationRequestJWS.Mock.sample.payload, credential: mockCredentialNoKeyBinding, keyPair: nil, paths: requestedClaims, withOrigin: nil)
 
     asserts(vpToken, disclosureCount: 1, hasKeyBinding: false)
   }
@@ -72,7 +72,7 @@ final class VcSdJwtVpTokenGeneratorTests: XCTestCase {
     ]
 
     do {
-      _ = try generator.generate(requestObject: RequestObjectJWS.Mock.sample.payload, credential: mockCredential, keyPair: mockKeyPair, paths: requestedClaims, withOrigin: nil)
+      _ = try generator.generate(authorizationRequest: AuthorizationRequestJWS.Mock.sample.payload, credential: mockCredential, keyPair: mockKeyPair, paths: requestedClaims, withOrigin: nil)
     } catch {
       XCTAssertFalse(sha256HasherSpy.hashCalled)
     }
@@ -83,7 +83,7 @@ final class VcSdJwtVpTokenGeneratorTests: XCTestCase {
 
     XCTAssertThrowsError(
       try generator.generate(
-        requestObject: RequestObjectJWS.Mock.sampleProximityDcApiJWT.payload,
+        authorizationRequest: AuthorizationRequestJWS.Mock.sampleProximityDcApiJWT.payload,
         credential: mockCredential,
         keyPair: mockKeyPair,
         paths: requestedClaims,
@@ -103,7 +103,7 @@ final class VcSdJwtVpTokenGeneratorTests: XCTestCase {
 
     XCTAssertThrowsError(
       try generator.generate(
-        requestObject: RequestObjectJWS.Mock.sampleProximityDcApi.payload,
+        authorizationRequest: AuthorizationRequestJWS.Mock.sampleProximityDcApi.payload,
         credential: mockCredential,
         keyPair: mockKeyPair,
         paths: requestedClaims,

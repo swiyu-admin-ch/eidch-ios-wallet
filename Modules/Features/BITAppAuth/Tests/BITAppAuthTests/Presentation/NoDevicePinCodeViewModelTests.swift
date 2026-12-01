@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import XCTest
 @testable import BITAppAuth
 
@@ -7,7 +7,7 @@ final class NoDevicePinCodeViewModelTests: XCTestCase {
   override func setUp() {
     super.setUp()
     let hasDevicePinUseCase = HasDevicePinUseCaseProtocolSpy()
-    Container.shared.hasDevicePinUseCase.register { @MainActor in hasDevicePinUseCase }
+    Container.shared.hasDevicePinUseCase.register { hasDevicePinUseCase }
   }
 
   @MainActor

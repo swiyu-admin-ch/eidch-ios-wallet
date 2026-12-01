@@ -1,14 +1,14 @@
 import BITCrypto
 import BITDataStore
 import BITLocalAuthentication
-import Factory
+import FactoryKit
 import Foundation
 import LocalAuthentication
 import Spyable
 
 // MARK: - RegisterPinCodeUseCaseProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol RegisterPinCodeUseCaseProtocol {
   func callAsFunction(pinCode: PinCode) throws
 }

@@ -10,7 +10,8 @@ extension ActivityDetail: Mockable {
     public static func make(
       actorTrust: ActorTrust,
       actorCompliance: ActorComplianceStatus = .compliant,
-      nonComplianceReasonDisplay: NonComplianceReasonDisplay? = nil)
+      nonComplianceReasonDisplay: NonComplianceReasonDisplay? = nil,
+      reportEvidence: ActivityReportEvidence = .issuance(IssuanceActivityEvidence.Mock.default))
       -> ActivityDetail
     {
       ActivityDetail(
@@ -19,10 +20,10 @@ extension ActivityDetail: Mockable {
         createdAt: Date(),
         actorDisplay: nil,
         actorTrust: actorTrust,
-        vcSchemaTrust: .trusted,
         actorCompliance: actorCompliance,
         nonComplianceReasonDisplay: nonComplianceReasonDisplay,
-        credential: ActivityDetailCredential.Mock.default)
+        credential: ActivityDetailCredential.Mock.default,
+        reportEvidence: reportEvidence)
     }
   }
 }

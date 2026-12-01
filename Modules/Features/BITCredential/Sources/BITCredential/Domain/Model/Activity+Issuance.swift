@@ -3,11 +3,10 @@ import BITCredentialShared
 import BITNonCompliance
 
 extension Activity {
-  init(credential: VerifiableCredential, trustInformation: TrustInformation, actorCompliance: ActorCompliance) {
+  init(credential: VerifiableCredential, actorCompliance: ActorCompliance) {
     self.init(
       type: .issuance,
-      actorTrust: trustInformation.actorTrust,
-      vcSchemaTrust: trustInformation.vcSchemaTrust,
+      isCheckApp: false,
       actorCompliance: actorCompliance.actorComplianceStatus,
       nonComplianceReasonDisplays: actorCompliance.nonComplianceReasonDisplays,
       actorDisplays: credential.issuerDisplays.map(ActivityActorDisplay.init),

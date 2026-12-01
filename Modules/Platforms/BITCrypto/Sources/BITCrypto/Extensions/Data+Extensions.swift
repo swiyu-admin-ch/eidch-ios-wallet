@@ -1,3 +1,4 @@
+import BITCore
 import CryptoKit
 import Foundation
 
@@ -54,8 +55,14 @@ extension Data {
 
   // MARK: Private
 
-  private enum DataGenerationError: Error {
-    case cannotGenerateRandomBytes
+  private enum DataGenerationError: String, AppError {
+    case cannotGenerateRandomBytes = "DG000"
+
+    var failureReason: String? {
+      switch self {
+      case .cannotGenerateRandomBytes: "Could not generate random bytes"
+      }
+    }
   }
 
 }

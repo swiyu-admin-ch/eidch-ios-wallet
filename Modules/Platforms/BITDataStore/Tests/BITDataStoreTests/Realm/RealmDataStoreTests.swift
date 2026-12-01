@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import FactoryTesting
 import Foundation
 import Realm
@@ -125,6 +125,17 @@ struct RealmDataStoreTests {
     #expect(realm.object(ofType: OwnerFixture.self, forPrimaryKey: firstId) == nil)
     #expect(realm.object(ofType: OwnerFixture.self, forPrimaryKey: secondId) != nil)
     #expect(realm.object(ofType: SharedFixture.self, forPrimaryKey: "shared-hash") != nil)
+  }
+
+  @Test
+  func write_givesTheBlockTheRealmItWritesTo() throws {
+    let object = TestObject()
+
+    try dataStore.write(configuration: configuration) { realm in
+      realm.add(object)
+    }
+
+    #expect(realm.object(ofType: TestObject.self, forPrimaryKey: object.id) != nil)
   }
 
   // MARK: Private

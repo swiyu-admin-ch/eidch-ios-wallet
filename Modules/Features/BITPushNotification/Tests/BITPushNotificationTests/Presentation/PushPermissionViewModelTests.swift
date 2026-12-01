@@ -1,5 +1,5 @@
 import BITTestingCore
-import Factory
+import FactoryKit
 import Testing
 @testable import BITPushNotification
 
@@ -20,7 +20,7 @@ final class PushPermissionViewModelTests {
 
     viewModel = PushPermissionViewModel(
       onGrantedAction: {},
-      onErrorAction: {})
+      onErrorAction: { _ in })
   }
 
   // MARK: Internal

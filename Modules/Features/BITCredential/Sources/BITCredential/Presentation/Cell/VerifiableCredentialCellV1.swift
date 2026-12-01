@@ -2,7 +2,7 @@ import BITCredentialShared
 import BITL10n
 import BITOpenID
 import BITTheming
-import Factory
+import FactoryKit
 import SwiftUI
 
 // MARK: - VerifiableCredentialCellV1
@@ -50,9 +50,6 @@ public struct VerifiableCredentialCellV1: View {
     if let summary = viewModel.credentialDisplay?.summary {
       parts.append(summary)
     }
-    if viewModel.environment == .swiyuInt {
-      parts.append(L10n.tkCredentialStatusDemoAlt)
-    }
     parts.append(viewModel.statusText)
     return parts.joined(separator: ", ")
   }
@@ -60,15 +57,7 @@ public struct VerifiableCredentialCellV1: View {
   @ViewBuilder
   private var defaultSizeContent: some View {
     HStack(alignment: alignment, spacing: .x3) {
-      CredentialCard(
-        name: viewModel.credentialDisplay?.name,
-        summary: viewModel.credentialDisplay?.summary,
-        background: viewModel.credentialDisplay?.backgroundColor,
-        logoBase64: viewModel.credentialDisplay?.logoBase64,
-        environment: viewModel.environment,
-        statusBadgeLabel: viewModel.statusText,
-        statusBadgeImage: viewModel.statusImage,
-        statusBadgeStyle: viewModel.statusBadgeStyle)
+      CredentialCard(viewModel)
         .controlSize(.small)
 
       VStack(alignment: .leading, spacing: 0) {
@@ -129,16 +118,9 @@ public struct VerifiableCredentialCellV1: View {
 extension VerifiableCredentialCellV1 {
 
   private var badges: some View {
-    HStack(spacing: .x3) {
-      if viewModel.environment == .swiyuInt {
-        Badge(label: L10n.tkCredentialStatusDemo)
-          .badgeType(.filled(.info))
-      }
-
-      CredentialStatusBadge(label: viewModel.statusText, image: viewModel.statusImage)
-        .badgeType(viewModel.statusBadgeType)
-    }
-    .font(.custom.caption1)
-    .padding(.top, 2)
+    CredentialStatusBadge(label: viewModel.statusText, image: viewModel.statusImage)
+      .badgeType(viewModel.statusBadgeType)
+      .font(.custom.caption1)
+      .padding(.top, 2)
   }
 }

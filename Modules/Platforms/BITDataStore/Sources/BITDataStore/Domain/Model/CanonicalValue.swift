@@ -1,5 +1,5 @@
 import BITCrypto
-import Factory
+import FactoryKit
 import Foundation
 
 // MARK: - CanonicalValue

@@ -1,4 +1,4 @@
-import Factory
+import FactoryKit
 import Foundation
 import UIKit
 
@@ -23,6 +23,10 @@ extension Container {
     self { Locale.preferredLanguages }
   }
 
+  public var currentLocale: Factory<Locale> {
+    self { Locale(identifier: self.preferredUserLocales().first ?? UserLocale.defaultLocaleIdentifier) }
+  }
+
   public var appLanguageService: Factory<AppLanguageServiceProtocol> {
     self { AppLanguageService() }
   }
@@ -33,6 +37,18 @@ extension Container {
 
   public var isProximityEnabled: Factory<Bool> {
     self { false }
+  }
+
+  public var presentationSchemes: Factory<[String]> {
+    self { ["openid4vp", "swiyu-verify"] }
+  }
+
+  public var credentialOfferSchemes: Factory<[String]> {
+    self { ["openid-credential-offer", "swiyu"] }
+  }
+
+  public var trustEnvironmentDidRegex: Factory<Regex<Substring>> {
+    self { #/^did:(?:tdw|webvh):[^:]+:identifier-reg\.trust-infra\.swiyu\.admin\.ch:.*/# }
   }
 
   public var imageValidator: Factory<ImageValidatorProtocol> {
@@ -51,10 +67,6 @@ extension Container {
     self { Calendar.current }
   }
 
-  public var applicationService: Factory<ApplicationServiceProtocol> {
-    self { @MainActor in UIApplication.shared }.singleton
-  }
-
   /// Maximum execution time for regex-based validators evaluating untrusted input.
   public var regexEvaluationTimeout: Factory<TimeInterval> {
     self { 0.3 }
@@ -63,6 +75,10 @@ extension Container {
   /// Maximum accepted length for an HTTP URL, in characters (ReDoS mitigation).
   public var maxHttpUrlLength: Factory<Int> {
     self { 2048 }
+  }
+
+  public var dateBuffer: Factory<TimeInterval> {
+    self { 15 }
   }
 
   // MARK: Internal
@@ -76,4 +92,12 @@ extension Container {
     }
   }
 
+}
+
+@MainActor
+extension Container {
+
+  public var applicationService: Factory<ApplicationServiceProtocol> {
+    self { UIApplication.shared }.singleton
+  }
 }

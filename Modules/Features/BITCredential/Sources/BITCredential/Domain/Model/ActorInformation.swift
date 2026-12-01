@@ -7,12 +7,12 @@ public struct ActorInformation: Equatable, Hashable {
   // MARK: Lifecycle
 
   public init(
-    identity: IdentityTrust,
+    identityTrust: IdentityTrust,
     actorName: String,
     imageData: Data? = nil,
     nonComplianceReason: String? = nil)
   {
-    self.identity = identity
+    self.identityTrust = identityTrust
     self.actorName = actorName
     self.imageData = imageData
     self.nonComplianceReason = nonComplianceReason
@@ -20,7 +20,7 @@ public struct ActorInformation: Equatable, Hashable {
 
   // MARK: Public
 
-  public let identity: IdentityTrust
+  public let identityTrust: IdentityTrust
   public let actorName: String
   public let imageData: Data?
   public let nonComplianceReason: String?

@@ -1,12 +1,12 @@
 import BITNetworking
-import Factory
+import FactoryKit
 import Foundation
 import Moya
 import Spyable
 
 // MARK: - OCARepositoryProtocol
 
-@Spyable
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol OCARepositoryProtocol: Sendable {
   func fetchOCABundle(from url: URL) async throws -> RawOcaBundle
 }

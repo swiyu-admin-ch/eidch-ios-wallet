@@ -1,6 +1,6 @@
 #if DEBUG
 import BITTheming
-import Factory
+import FactoryKit
 import Foundation
 import UIKit
 @testable import BITAppAuth
@@ -18,7 +18,6 @@ enum Argument: String, CaseIterable {
   case disableDevicePin = "-disable-device-pin"
   case disableSecureEnclave = "-disable-secure-enclave"
   case disableUserInactivityTimeout = "-disable-user-inactivity-timeout"
-  case disableDelays = "-disable-delays"
   case disableOnboarding = "-disable-onboarding"
   case disableLockWallet = "-disable-lock-wallet"
 }
@@ -37,10 +36,6 @@ extension Container: AutoRegistering {
 
     if ProcessInfo().arguments.contains(Argument.disableUserInactivityTimeout.rawValue) {
       userInactivityTimeout.register { .infinity }
-    }
-
-    if ProcessInfo().arguments.contains(Argument.disableDelays.rawValue) {
-      loadingDelay.register { 0 }
     }
 
     if ProcessInfo().arguments.contains(Argument.disableLockWallet.rawValue) {
