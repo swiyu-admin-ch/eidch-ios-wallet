@@ -23,6 +23,10 @@ extension Container {
   var licencesViewModel: Factory<LicencesListViewModel> {
     self { LicencesListViewModel() }
   }
+
+  var technicalInfoViewModel: Factory<TechnicalInfoViewModel> {
+    self { TechnicalInfoViewModel() }
+  }
 }
 
 extension Container {
@@ -47,12 +51,15 @@ extension Container {
     self { UpdateAnalyticStatusUseCase() }
   }
 
-  public var isLottieViewerEnabled: Factory<Bool> {
-    self { false }
-  }
-
   public var isAnalyticsEnabledUseCase: Factory<IsAnalyticsEnabledUseCaseProtocol> {
     self { IsAnalyticsEnabledUseCase() }
   }
 
+}
+
+extension Container {
+
+  var getTechnicalInfoUseCase: Factory<GetTechnicalInfoUseCaseProtocol> {
+    self { GetTechnicalInfoUseCase() }
+  }
 }

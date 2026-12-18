@@ -1,4 +1,4 @@
-import BITDataStore
+import BITEntities
 import BITLocalAuthentication
 import FactoryKit
 import Foundation

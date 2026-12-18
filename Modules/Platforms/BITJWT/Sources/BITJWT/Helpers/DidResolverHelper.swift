@@ -78,10 +78,10 @@ struct DidResolverHelper: DidResolverHelperProtocol {
 extension JWK {
 
   fileprivate init?(from jwk: Jwk) {
-    guard let x = jwk.x, let y = jwk.y, let crv = jwk.crv, let kty = jwk.kty else {
+    guard let x = jwk.x, let crv = jwk.crv, let kty = jwk.kty else {
       return nil
     }
 
-    self.init(kty: kty, kid: jwk.kid, crv: crv, x: x, y: y)
+    self.init(kty: kty, kid: jwk.kid, crv: crv, x: x, y: jwk.y)
   }
 }

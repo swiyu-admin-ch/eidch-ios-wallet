@@ -13,13 +13,15 @@ public struct ActivityDetailCredential: Identifiable, Codable, Equatable, Sendab
     displays: [CredentialDisplay],
     environment: TrustEnvironment,
     clusters: [CredentialClaimCluster],
-    statusListState: CredentialStatus? = nil)
+    statusListState: CredentialStatus? = nil,
+    validFrom: Date? = nil)
   {
     self.id = id
     self.displays = displays
     self.environment = environment
     self.clusters = clusters
     self.statusListState = statusListState
+    self.validFrom = validFrom
   }
 
   // MARK: Public
@@ -30,4 +32,5 @@ public struct ActivityDetailCredential: Identifiable, Codable, Equatable, Sendab
   public let clusters: [CredentialClaimCluster]
 
   public let statusListState: CredentialStatus?
+  public let validFrom: Date?
 }

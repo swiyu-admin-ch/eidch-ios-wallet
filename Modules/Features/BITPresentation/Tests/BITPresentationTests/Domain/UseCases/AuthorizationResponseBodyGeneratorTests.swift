@@ -91,10 +91,47 @@ final class AuthorizationResponseBodyGeneratorTests: XCTestCase {
     XCTAssertNil(dictionary["state"])
   }
 
+  func testCallAsFunction_selectiveDisclosures_usesRequestedPaths() async throws {
+    let requested = [CompatibleCredential.Mock.pathFirstName]
+    let credential = CompatibleCredential(
+      credential: compatibleCredentialMock.credential,
+      requestedPaths: requested,
+      presentingPaths: requested + [CompatibleCredential.Mock.pathLastName],
+      dcqlQueryId: Self.mockDcqlQueryId)
+
+    _ = try await generator(for: credential, authorizationRequest: mockAuthorizationRequest, withOrigin: nil)
+
+    XCTAssertEqual(spyVpTokenGenerator.generateAuthorizationRequestCredentialKeyPairPathsWithOriginReceivedArguments?.paths, requested)
+  }
+
   func testCallAsFunction_missingQueryId_throws() async throws {
     await XCTAssertThrowsErrorAsync(try await generator(for: CompatibleCredential.Mock.BIT, authorizationRequest: mockAuthorizationRequest, withOrigin: nil)) { error in
       XCTAssertEqual(error as? AuthorizationResponseBodyGeneratorError, .missingDcqlQueryId)
     }
+  }
+
+  func testCallAsFunction_noPresentedItem_throwsWithoutCreatingTheToken() async throws {
+    success()
+    var credential = CompatibleCredential.Mock.BIT.credential
+    credential.nextPresentableBundleItemId = nil
+    let compatibleCredential = CompatibleCredential(credential: credential, presentingPaths: [], dcqlQueryId: Self.mockDcqlQueryId)
+
+    await XCTAssertThrowsErrorAsync(try await generator(for: compatibleCredential, authorizationRequest: mockAuthorizationRequest, withOrigin: nil)) { error in
+      XCTAssertEqual(error as? AuthorizationResponseBodyGeneratorError, .missingPresentedItem)
+      XCTAssertFalse(spyVpTokenGenerator.generateAuthorizationRequestCredentialKeyPairPathsWithOriginCalled)
+    }
+  }
+
+  func testCallAsFunction_presentsTheItemStoredOnTheCompatibleCredential() async throws {
+    let presentedItem = try XCTUnwrap(compatibleCredentialMock.presentedItem)
+    var reselected = compatibleCredentialMock.credential
+    reselected.nextPresentableBundleItemId = UUID()
+    let compatibleCredential = compatibleCredentialMock.rendered(as: reselected)
+
+    _ = try await generator(for: compatibleCredential, authorizationRequest: mockAuthorizationRequest, withOrigin: nil)
+
+    XCTAssertEqual(spyCreateAnyCredentialUseCase.executeFromFormatReceivedArguments?.payload, presentedItem.payload)
+    XCTAssertEqual(spyKeyManager.getKeyPairWithIdentifierAlgorithmQueryReceivedArguments?.identifier, presentedItem.keyBinding?.id.uuidString)
   }
 
   func testCallAsFunction_CreateAnyCredentialUseCaseThrows_ThrowsError() async throws {
@@ -147,11 +184,11 @@ final class AuthorizationResponseBodyGeneratorTests: XCTestCase {
   private var spyKeyManager: KeyManagerProtocolSpy!
   private var spyCreateAnyCredentialUseCase: CreateAnyCredentialUseCaseProtocolSpy!
   private var userSession: SessionSpy!
-  private let selectCredentialBundleItemUseCaseSpy = SelectCredentialBundleItemUseCaseProtocolSpy()
 
   private var compatibleCredentialMock: CompatibleCredential {
     CompatibleCredential(
       credential: CompatibleCredential.Mock.BIT.credential,
+      requestedPaths: [CompatibleCredential.Mock.pathFirstName, CompatibleCredential.Mock.pathLastName],
       presentingPaths: [CompatibleCredential.Mock.pathFirstName, CompatibleCredential.Mock.pathLastName],
       dcqlQueryId: Self.mockDcqlQueryId)
   }
@@ -159,6 +196,7 @@ final class AuthorizationResponseBodyGeneratorTests: XCTestCase {
   private var compatibleCredentialWithoutKeyBindingMock: CompatibleCredential {
     CompatibleCredential(
       credential: CompatibleCredential.Mock.BITWithoutKeyBinding.credential,
+      requestedPaths: [CompatibleCredential.Mock.pathFirstName, CompatibleCredential.Mock.pathLastName],
       presentingPaths: [CompatibleCredential.Mock.pathFirstName, CompatibleCredential.Mock.pathLastName],
       dcqlQueryId: Self.mockDcqlQueryId)
   }
@@ -178,6 +216,7 @@ final class AuthorizationResponseBodyGeneratorTests: XCTestCase {
 
     return CompatibleCredential(
       credential: credential,
+      requestedPaths: [CompatibleCredential.Mock.pathFirstName, CompatibleCredential.Mock.pathLastName],
       presentingPaths: [CompatibleCredential.Mock.pathFirstName, CompatibleCredential.Mock.pathLastName],
       dcqlQueryId: Self.mockDcqlQueryId)
   }
@@ -201,10 +240,6 @@ final class AuthorizationResponseBodyGeneratorTests: XCTestCase {
 
     userSession.isLoggedIn = true
     userSession.context = LAContextProtocolSpy()
-
-    selectCredentialBundleItemUseCaseSpy.callAsFunctionClosure = {
-      $0.bundleItems.first!
-    }
   }
 
   private func success() {
@@ -215,7 +250,7 @@ final class AuthorizationResponseBodyGeneratorTests: XCTestCase {
 
   private func assertArguments(for compatibleCredential: CompatibleCredential, assertKeyPair: Bool) {
     let credential = compatibleCredential.credential
-    let selectedBundleItem = try! selectCredentialBundleItemUseCaseSpy(credential)
+    let selectedBundleItem = compatibleCredential.presentedItem!
     XCTAssertEqual(spyCreateAnyCredentialUseCase.executeFromFormatReceivedArguments?.payload, selectedBundleItem.payload)
     XCTAssertEqual(spyCreateAnyCredentialUseCase.executeFromFormatReceivedArguments?.format, credential.format)
 

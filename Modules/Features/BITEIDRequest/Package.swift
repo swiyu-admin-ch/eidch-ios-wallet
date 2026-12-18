@@ -21,6 +21,7 @@ let package = Package(
     .package(path: "../BITEntities"),
     .package(path: "../BITAppAttestation"),
     .package(path: "../BITAppAuth"),
+    .package(path: "../BITAppInfo"),
     .package(path: "../BITCredential"),
     .package(path: "../BITEIDRequestShared"),
     .package(path: "../BITInvitation"),
@@ -36,8 +37,7 @@ let package = Package(
     .package(url: "https://github.com/hmlongco/Navigator", exact: "2.0.2"),
     .package(url: "https://github.com/Matejkob/swift-spyable", exact: "0.9.0"),
     .package(url: "https://github.com/CoreOffice/XMLCoder.git", exact: "0.18.2"),
-    .package(url: "https://github.com/devicekit/DeviceKit.git", exact: "5.7.0"),
-    .package(url: "https://github.com/swiyu-admin-ch/eidch-ios-av-lib.git", exact: "0.23.1"),
+    .package(url: "https://github.com/swiyu-admin-ch/eidch-ios-av-lib.git", exact: "0.29.0"),
   ],
   targets: [
     .target(
@@ -50,6 +50,7 @@ let package = Package(
         .product(name: "BITCredential", package: "BITCredential"),
         .product(name: "BITAppAttestation", package: "BITAppAttestation"),
         .product(name: "BITAppAuth", package: "BITAppAuth"),
+        .product(name: "BITAppInfo", package: "BITAppInfo"),
         .product(name: "BITInvitation", package: "BITInvitation"),
         .product(name: "BITQRCode", package: "BITQRCode"),
         .product(name: "BITL10n", package: "BITL10n"),
@@ -63,7 +64,6 @@ let package = Package(
         .product(name: "NavigatorUI", package: "Navigator"),
         .product(name: "Spyable", package: "swift-spyable"),
         .product(name: "XMLCoder", package: "XMLCoder"),
-        .product(name: "DeviceKit", package: "DeviceKit"),
       ],
       resources: [.process("Resources")]),
     .target(

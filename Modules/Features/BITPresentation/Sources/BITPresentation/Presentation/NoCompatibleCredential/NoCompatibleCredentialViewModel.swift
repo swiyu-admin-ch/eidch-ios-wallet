@@ -29,7 +29,7 @@ final class NoCompatibleCredentialViewModel: ViewModel {
       let presentationResponse = try await declinePresentationUseCase(context: context)
       try? await Task.sleep(nanoseconds: declinePresentationRequestDelay)
       guard let presentationResponse, presentationResponse.redirectUri != nil else {
-        navigator.returnToHomeSafely()
+        navigator.dismiss()
         return
       }
       destination = .result(.deny(presentationResponse), context)
@@ -38,7 +38,7 @@ final class NoCompatibleCredentialViewModel: ViewModel {
       destination = .error(ErrorDataset.createInvalidRedirectUri(errorCode), nil)
     } catch {
       _ = log(error)
-      navigator.returnToHomeSafely()
+      navigator.dismiss()
     }
   }
 

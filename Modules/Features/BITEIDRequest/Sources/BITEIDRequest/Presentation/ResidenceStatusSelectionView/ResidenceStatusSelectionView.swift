@@ -14,28 +14,28 @@ struct ResidenceStatusSelectionView: View {
       Section {
         HeaderCell(
           image: Assets.idCard.swiftUIImage,
-          title: L10n.eidRequestResidenceStatusSelectionInfoCardCellTitle,
-          bodyText: L10n.eidRequestResidenceStatusSelectionInfoCardCellBody)
+          title: L10n.eidRequestResidenceStatusSelectionTitle,
+          bodyText: L10n.eidRequestResidenceStatusSelectionBody)
       }
 
       Section {
         residenceStatusCell(
           image: Assets.swissFlag.swiftUIImage,
-          title: L10n.eidRequestResidenceStatusSelectionSwissCitizenCellTitle,
-          bodyText: L10n.eidRequestResidenceStatusSelectionSwissCitizenCellBody,
+          title: L10n.eidRequestResidenceStatusSelectionSwitzerlandCellTitle,
+          bodyText: L10n.eidRequestResidenceStatusSelectionSwitzerlandCellBody,
           residenceStatus: .swissCitizen)
           .accessibilityIdentifier(AccessibilityIdentifier.swissCitizenCell.rawValue)
 
         residenceStatusCell(
           image: Assets.globe.swiftUIImage,
-          title: L10n.eidRequestResidenceStatusSelectionResidencePermitCellTitle,
-          bodyText: L10n.eidRequestResidenceStatusSelectionResidencePermitCellBody,
+          title: L10n.eidRequestResidenceStatusSelectionResidentCellTitle,
+          bodyText: L10n.eidRequestResidenceStatusSelectionResidentCellBody,
           residenceStatus: .residencePermit)
           .accessibilityIdentifier(AccessibilityIdentifier.residencePermitCell.rawValue)
       }
     }
     .defaultEidRequestToolbar()
-    .navigationTitle(L10n.eidRequestDocumentSelectionTitle)
+    .navigationTitle(L10n.eidRequestResidenceStatusSelectionScreenTitle)
   }
 
   // MARK: Private

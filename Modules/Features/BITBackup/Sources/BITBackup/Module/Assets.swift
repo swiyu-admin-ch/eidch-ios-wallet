@@ -22,7 +22,9 @@ typealias AssetImageTypeAlias = ImageAsset.Image
 
 // swiftlint:disable identifier_name line_length nesting type_body_length type_name
 enum Assets {
+  static let folderIcon = ImageAsset(name: "folder_icon")
   static let keySymbol = ImageAsset(name: "key_symbol")
+  static let saveSymbol = ImageAsset(name: "save_symbol")
 }
 
 // MARK: - ImageAsset

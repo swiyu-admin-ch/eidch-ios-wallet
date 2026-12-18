@@ -49,8 +49,9 @@ class PinCodeInformationViewModel: ViewModel {
 // MARK: PinCodeDelegate
 
 extension PinCodeInformationViewModel: PinCodeDelegate {
-  func didTryTooManyAttempts() {
-    secondaryText = L10n.tkOnboardingPasswordIntroductionErrorTooManyAttempts
+  func didTryTooManyAttempts(displayCode: String) {
+    let codeSuffix = displayCode.isEmpty ? "" : " (\(displayCode))"
+    secondaryText = L10n.tkGlobalPasswordInputErrorTooManyAttempts(codeSuffix)
     hasTooManyAttemptsBeingTried = true
   }
 }

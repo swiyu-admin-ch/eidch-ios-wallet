@@ -1,120 +1,115 @@
-// swiftlint:disable force_unwrapping implicitly_unwrapped_optional
+import BITClaimsPathPointer
+import BITCore
 import FactoryKit
-import XCTest
-@testable import BITClaimsPathPointer
-@testable import BITCore
-@testable import BITCredential
+import FactoryTesting
+import Testing
 @testable import BITCredentialShared
-@testable import BITOpenID
 @testable import BITPresentation
-@testable import BITTestingCore
 
 @MainActor
-class AuthorizationRequestReviewStateMappersTests: XCTestCase {
+@Suite(.container)
+struct AuthorizationRequestReviewStateMappersTests {
+
+  // MARK: Lifecycle
+
+  init() {
+    Container.shared.preferredUserLanguageCodes.register { ["en"] }
+    compatibleCredentialMock = CompatibleCredential(
+      credential: VerifiableCredential.Mock.sample,
+      presentingPaths: [CompatibleCredential.Mock.pathFirstName, CompatibleCredential.Mock.pathLastName])
+  }
 
   // MARK: Internal
 
-  override func setUp() {
-    super.setUp()
-    Container.shared.reset()
-    Container.shared.preferredUserLanguageCodes.register { ["en"] }
-  }
-
-  func testResultInit() {
+  @Test
+  func resultInit() {
     let result = PresentationRequestReviewState.Result(credential: compatibleCredentialMock, verifierDisplay: verifierDisplayMock, colorScheme: colorSchemeMock)
 
-    XCTAssertEqual(result.credential.credential, compatibleCredentialMock.credential)
-    XCTAssertEqual(result.credential.colorScheme, colorSchemeMock)
-    XCTAssertEqual(result.verifierDisplay, verifierDisplayMock)
-
-    XCTAssertEqual(result.claimBadges.count, 2)
-    XCTAssertEqual(result.claimBadges[0].name, lastName)
-    XCTAssertEqual(result.claimBadges[0].isSensitive, false)
-    XCTAssertEqual(result.claimBadges[1].name, firstName)
-    XCTAssertEqual(result.claimBadges[1].isSensitive, false)
-
-    XCTAssertEqual(result.clusters, compatibleCredentialMock.requestedClaimClusters)
+    #expect(result.credential.credential == compatibleCredentialMock.credential)
+    #expect(result.credential.colorScheme == colorSchemeMock)
+    #expect(result.verifierDisplay == verifierDisplayMock)
+    #expect(result.claimBadges == [
+      ClaimBadgeViewModel(name: lastName, isSensitive: false),
+      ClaimBadgeViewModel(name: firstName, isSensitive: false),
+    ])
+    #expect(result.clusters == compatibleCredentialMock.requestedClaimClusters)
   }
 
-  func testResultInit_sensitiveClaim_rightOrder() {
+  @Test
+  func resultInit_sensitiveClaim_rightOrder() {
     let photoImage: ClaimsPathPointer = [.string("photoImage")]
-    let compatibleCredential = CompatibleCredential(credential: .Mock.sample, presentingPaths: [CompatibleCredential.Mock.pathFirstName, CompatibleCredential.Mock.pathLastName, photoImage])
-
-    let result = PresentationRequestReviewState.Result(credential: compatibleCredential, verifierDisplay: verifierDisplayMock, colorScheme: colorSchemeMock)
-    let expectedBadges = compatibleCredential.requestedClaimClusters
-      .flatMap(\.claims)
-      .map { (name: $0.preferredDisplay.name, isSensitive: $0.isSensitive) }
-      .sorted { $0.isSensitive && !$1.isSensitive }
-
-    XCTAssertEqual(result.claimBadges.count, 3)
-    XCTAssertEqual(result.claimBadges[0].name, "Photo")
-    XCTAssertEqual(result.claimBadges[0].isSensitive, expectedBadges[0].isSensitive)
-    XCTAssertEqual(result.claimBadges[1].name, lastName)
-    XCTAssertEqual(result.claimBadges[1].isSensitive, expectedBadges[1].isSensitive)
-    XCTAssertEqual(result.claimBadges[2].name, firstName)
-    XCTAssertEqual(result.claimBadges[2].isSensitive, expectedBadges[2].isSensitive)
-  }
-
-  func testResultInit_noClaim_noClaimBadgesOrClusters() {
-    let compatibleCredential = CompatibleCredential(credential: .Mock.sample, presentingPaths: [])
+    let compatibleCredential = CompatibleCredential(
+      credential: compatibleCredentialMock.credential,
+      presentingPaths: [CompatibleCredential.Mock.pathFirstName, CompatibleCredential.Mock.pathLastName, photoImage])
 
     let result = PresentationRequestReviewState.Result(credential: compatibleCredential, verifierDisplay: verifierDisplayMock, colorScheme: colorSchemeMock)
 
-    XCTAssertTrue(result.claimBadges.isEmpty)
-    XCTAssertTrue(result.clusters.isEmpty)
+    #expect(result.claimBadges == [
+      ClaimBadgeViewModel(name: "Photo", isSensitive: true),
+      ClaimBadgeViewModel(name: lastName, isSensitive: false),
+      ClaimBadgeViewModel(name: firstName, isSensitive: false),
+    ])
   }
 
-  func testResultInit_arraysWithDuplicateClaimBadge_rightOrderAndUniqueBadges() {
+  @Test
+  func resultInit_noClaim_noClaimBadgesOrClusters() {
+    let compatibleCredential = CompatibleCredential(credential: compatibleCredentialMock.credential, presentingPaths: [])
+
+    let result = PresentationRequestReviewState.Result(credential: compatibleCredential, verifierDisplay: verifierDisplayMock, colorScheme: colorSchemeMock)
+
+    #expect(result.claimBadges.isEmpty)
+    #expect(result.clusters.isEmpty)
+  }
+
+  @Test
+  func resultInit_arraysWithDuplicateClaimBadge_rightOrderAndUniqueBadges() {
     let compatibleCredential = CompatibleCredential(credential: .Mock.multiCluster, presentingPaths: [path1, path2])
 
     let result = PresentationRequestReviewState.Result(credential: compatibleCredential, verifierDisplay: verifierDisplayMock, colorScheme: colorSchemeMock)
 
-    XCTAssertEqual(result.claimBadges.count, 3)
-    XCTAssertEqual(result.claimBadges[0].name, claimName2)
-    XCTAssertEqual(result.claimBadges[0].isSensitive, true)
-    XCTAssertEqual(result.claimBadges[1].name, claimName1)
-    XCTAssertEqual(result.claimBadges[1].isSensitive, false)
-    XCTAssertEqual(result.claimBadges[2].name, claimName2)
-    XCTAssertEqual(result.claimBadges[2].isSensitive, false)
+    #expect(result.claimBadges == [
+      ClaimBadgeViewModel(name: claimName2, isSensitive: true),
+      ClaimBadgeViewModel(name: claimName1, isSensitive: false),
+      ClaimBadgeViewModel(name: claimName2, isSensitive: false),
+    ])
   }
 
-  func testResultInit_nestedWithDuplicates_rightOrderAndUniqueBadges() {
+  @Test
+  func resultInit_nestedWithDuplicates_rightOrderAndUniqueBadges() {
     let compatibleCredential = CompatibleCredential(credential: .Mock.nestedCluster, presentingPaths: [path1, path2])
 
     let result = PresentationRequestReviewState.Result(credential: compatibleCredential, verifierDisplay: verifierDisplayMock, colorScheme: colorSchemeMock)
 
-    XCTAssertEqual(result.claimBadges.count, 3)
-    XCTAssertEqual(result.claimBadges[0].name, "Third claim")
-    XCTAssertEqual(result.claimBadges[0].isSensitive, true)
-    XCTAssertEqual(result.claimBadges[1].name, claimName2)
-    XCTAssertEqual(result.claimBadges[1].isSensitive, true)
-    XCTAssertEqual(result.claimBadges[2].name, claimName1)
-    XCTAssertEqual(result.claimBadges[2].isSensitive, false)
+    #expect(result.claimBadges == [
+      ClaimBadgeViewModel(name: "Third claim", isSensitive: true),
+      ClaimBadgeViewModel(name: claimName2, isSensitive: true),
+      ClaimBadgeViewModel(name: claimName1, isSensitive: false),
+    ])
   }
 
-  func testResultInit_simpleTypedArray_oneBadge() {
+  @Test
+  func resultInit_simpleTypedArray_oneBadge() {
     let compatibleCredential = CompatibleCredential(credential: .Mock.simpleTypedCluster, presentingPaths: [path1])
 
     let result = PresentationRequestReviewState.Result(credential: compatibleCredential, verifierDisplay: verifierDisplayMock, colorScheme: colorSchemeMock)
 
-    XCTAssertEqual(result.claimBadges.count, 1)
-    XCTAssertEqual(result.claimBadges[0].name, "First cluster")
-    XCTAssertEqual(result.claimBadges[0].isSensitive, true)
+    #expect(result.claimBadges == [ClaimBadgeViewModel(name: "First cluster", isSensitive: true)])
   }
 
-  func testProcessingInit() {
+  @Test
+  func processingInit() {
     let result = PresentationRequestReviewState.Result(credential: compatibleCredentialMock, verifierDisplay: verifierDisplayMock, colorScheme: colorSchemeMock)
 
     let processing = PresentationRequestReviewState.Processing(result: result)
 
-    XCTAssertEqual(processing.credential, result.credential)
-    XCTAssertEqual(processing.verifierDisplay, result.verifierDisplay)
-    XCTAssertEqual(processing.isMessagePresented, false)
+    #expect(processing.credential == result.credential)
+    #expect(processing.verifierDisplay == result.verifierDisplay)
+    #expect(!processing.isMessagePresented)
   }
 
   // MARK: Private
 
-  private let compatibleCredentialMock = CompatibleCredential.Mock.BIT
+  private let compatibleCredentialMock: CompatibleCredential
   private let verifierDisplayMock = VerifierDisplay.Mock.sample
   private let colorSchemeMock = "colorScheme"
   private let claimName1 = "First claim"

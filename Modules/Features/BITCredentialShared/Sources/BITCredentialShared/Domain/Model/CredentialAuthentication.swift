@@ -34,7 +34,7 @@ public struct CredentialAuthentication: Codable, Equatable, Hashable, Sendable {
       accessToken: entity.accessToken,
       tokenType: tokenType,
       refreshToken: entity.refreshToken,
-      dpopBinding: entity.dpopBinding.map(KeyBinding.init))
+      dpopBinding: entity.dpopKeyBinding.map(KeyBinding.init))
   }
 
   // MARK: Public

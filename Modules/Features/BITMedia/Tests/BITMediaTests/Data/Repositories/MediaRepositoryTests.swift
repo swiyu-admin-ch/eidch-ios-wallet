@@ -1,5 +1,4 @@
 import BITCore
-import BITDataStore
 import BITEntities
 import FactoryKit
 import FactoryTesting
@@ -105,18 +104,18 @@ struct MediaRepositoryTests {
 
   @Test
   func save_dataAtDatabaseLimit_stores() async throws {
-    let data = Data(count: Self.databaseLimit)
+    let data = Data(count: RealmLimits.maximumBinarySize)
 
     let hash = try await repository.save(data, type: .credentialJson, mimeType: nil)
 
-    #expect(try await repository.get(hash: hash).data.count == Self.databaseLimit)
+    #expect(try await repository.get(hash: hash).data.count == RealmLimits.maximumBinarySize)
   }
 
   @Test
   func save_dataOverDatabaseLimit_throwsWithoutWriting() async throws {
-    let data = Data(count: Self.databaseLimit + 1)
+    let data = Data(count: RealmLimits.maximumBinarySize + 1)
 
-    await #expect(throws: MediaRepositoryError.dataTooLarge(byteCount: Self.databaseLimit + 1)) {
+    await #expect(throws: MediaRepositoryError.dataTooLarge(byteCount: RealmLimits.maximumBinarySize + 1)) {
       try await repository.save(data, type: .credentialJson, mimeType: nil)
     }
     #expect(storedRows().isEmpty)
@@ -161,7 +160,6 @@ struct MediaRepositoryTests {
 
   // MARK: Private
 
-  private static let databaseLimit = 16_777_200
   private static let firstDate = Date(timeIntervalSince1970: 1_750_000_000)
   private static let secondDate = Date(timeIntervalSince1970: 1_760_000_000)
   private static let pngSignature = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])

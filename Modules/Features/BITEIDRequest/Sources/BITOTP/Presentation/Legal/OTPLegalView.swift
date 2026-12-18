@@ -8,29 +8,27 @@ struct OTPLegalView: View {
   // MARK: Internal
 
   var body: some View {
-    InformationView2(
-      image: Assets.legal.swiftUIImage,
-      contents: [
-        .title(L10n.tkEidRequestOtpLegalTitle, identifier: "primaryText"),
-        .body(L10n.tkEidRequestOtpLegalBody, identifier: "secondaryText"),
-        .captionButton(L10n.tkEidRequestOtpLegalTermsLinkText, {
-          openLink(L10n.tkEidRequestOtpLegalTermsLinkValue)
-        }),
-        .captionButton(L10n.tkEidRequestOtpLegalPrivacyLinkText, {
-          openLink(L10n.tkEidRequestOtpLegalPrivacyLinkValue)
-        }),
-      ],
-      actions: [
-        .primary(L10n.tkEidRequestOtpLegalPrimaryButton, identifier: "primaryButton", { navigator in
-          navigator.navigate(to: OTPDestinations.email)
-        }),
-        .secondary(L10n.tkEidRequestOtpLegalSecondaryButton, { navigator in
-          navigator.dismiss()
-        }),
-      ])
-      .toolbar {
-        CloseButtonToolbar { navigator.dismiss() }
+    InformationView {
+      InformationHero(image: Assets.legal.swiftUIImage)
+    } content: {
+      InformationTitle(L10n.tkEidRequestOtpLegalTitle)
+      InformationBody(L10n.tkEidRequestOtpLegalBody)
+      InformationLink(L10n.tkEidRequestOtpLegalTermsLinkText) {
+        openLink(L10n.tkEidRequestOtpLegalTermsLinkValue)
       }
+      InformationLink(L10n.tkEidRequestOtpLegalPrivacyLinkText) {
+        openLink(L10n.tkEidRequestOtpLegalPrivacyLinkValue)
+      }
+    } actions: {
+      InformationButton(L10n.tkEidRequestOtpLegalPrimaryButton) {
+        navigator.navigate(to: OTPDestinations.email)
+      }
+      InformationButton(L10n.tkEidRequestOtpLegalSecondaryButton, identifier: InformationButton.secondaryButton) {
+        navigator.dismiss()
+      }
+      .buttonStyle(.secondary)
+    }
+    .closeButtonToolbar { navigator.dismiss() }
   }
 
   // MARK: Private

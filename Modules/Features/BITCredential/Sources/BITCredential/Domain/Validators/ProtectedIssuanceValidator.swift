@@ -23,11 +23,10 @@ struct ProtectedIssuanceValidator: ProtectedIssuanceValidatorProtocol {
       return
     }
 
-    guard let authorizationTrustStatement = metadataWrapper.selectedCredential.protectedIssuanceAuthorizationTrustStatement else {
-      throw GovernanceError.unauthorizedIssuance
-    }
-
-    try await validateAuthorizationTrustStatement(authorizationTrustStatement, issuerDid: issuerDid, vct: vcSchemaId)
+    try await validateAuthorizationTrustStatements(
+      metadataWrapper.selectedCredential.protectedIssuanceAuthorizationTrustStatements,
+      issuerDid: issuerDid,
+      vct: vcSchemaId)
   }
 
   // MARK: Private
@@ -35,15 +34,19 @@ struct ProtectedIssuanceValidator: ProtectedIssuanceValidatorProtocol {
   @Injected(\.trustStatementValidator) private var trustStatementValidator
   @Injected(\.trustStatementRepository) private var trustStatementRepository
 
-  private func validateAuthorizationTrustStatement(_ statement: ProtectedIssuanceAuthorizationTrustStatement, issuerDid: String, vct: String) async throws {
-    guard statement.payload.canIssue.vct == vct else {
-      throw GovernanceError.unauthorizedIssuance
+  private func validateAuthorizationTrustStatements(
+    _ statements: [ProtectedIssuanceAuthorizationTrustStatement],
+    issuerDid: String,
+    vct: String) async throws
+  {
+    for authorization in statements where authorization.payload.canIssue.vct == vct {
+      do {
+        try await trustStatementValidator.validate(authorization, for: issuerDid)
+        return
+      } catch {
+        continue
+      }
     }
-
-    do {
-      try await trustStatementValidator.validate(statement, for: issuerDid)
-    } catch TrustStatementValidatorError.validationFailed {
-      throw GovernanceError.unauthorizedIssuance
-    }
+    throw GovernanceError.unauthorizedIssuance
   }
 }

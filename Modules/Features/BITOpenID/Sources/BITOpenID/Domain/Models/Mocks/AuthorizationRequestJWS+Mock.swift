@@ -17,7 +17,7 @@ extension AuthorizationRequestJWS: Mockable {
     public static let missingVqPS = getData(fromFile: "authorization-request-jwt-missing-vqps", bundle: Bundle.module) ?? Data()
     public static let queryScopeMismatch = getData(fromFile: "authorization-request-jwt-query-scope-mismatch", bundle: Bundle.module) ?? Data()
     public static let duplicateTrustStatements = getData(fromFile: "authorization-request-jwt-duplicate-trust-statements", bundle: Bundle.module) ?? Data()
-    public static let verifiedAndUnverifiedQueryWithoutScope = getData(fromFile: "authorization-request-jwt-verified-and-unverified-query-without-scope", bundle: Bundle.module) ?? Data()
+    public static let matchingQueryData = getData(fromFile: "authorization-request-jwt-matching-query", bundle: Bundle.module) ?? Data()
     public static let withoutClientMetadataData = getData(fromFile: "authorization-request-jwt-no-client-metadata", bundle: Bundle.module) ?? Data()
     public static let unsupportedClientMetadata = getData(fromFile: "authorization-request-jwt-unsupported-client-metadata", bundle: Bundle.module) ?? Data()
     public static let withConstraintsData = getData(fromFile: "authorization-request-jwt-with-constraints", bundle: Bundle.module) ?? Data()
@@ -36,6 +36,9 @@ extension AuthorizationRequestJWS: Mockable {
     public static let identityTrustedWithoutVerifiedQuery: AuthorizationRequestJWS = createObject(header: jwsHeader, payload: identityTrustedWithoutVerifiedQueryPayload)
     public static let sampleWithoutIdentityTrustPayload: AuthorizationRequestJWS = createObject(header: jwsHeader, payload: withoutIdentityTrustPayload)
     public static let sampleWithProtectedClaims: AuthorizationRequestJWS = createObject(header: jwsHeader, payload: sampleWithProtectedClaimsPayload)
+    public static let inlineQueryWithMultipleStatements: AuthorizationRequestJWS = createObject(header: jwsHeader, payload: inlineQueryWithMultipleStatementsPayload)
+    public static let scopeWithMultipleStatements: AuthorizationRequestJWS = createObject(header: jwsHeader, payload: scopeWithMultipleStatementsPayload)
+    public static let multipleVerificationAuthorizations: AuthorizationRequestJWS = createObject(header: jwsHeader, payload: multipleVerificationAuthorizationsPayload)
     public static let clientIdDIDPrefix: AuthorizationRequestJWS = createObject(header: jwsHeader, payload: clientIdDidPrefixPayload)
 
     public static let verifierAttestationPrefix: AuthorizationRequestJWS = createObject(header: verifierAttestationJwsHeader, payload: proximityDcApiJWTRequest, rawJWS: rawJWSWithAttestationHeader)
@@ -44,15 +47,24 @@ extension AuthorizationRequestJWS: Mockable {
     public static let unsupportedResponseType: AuthorizationRequestJWS = createObject(header: jwsHeader, payload: unsupportedResponseTypePayload)
     public static let transactionData: AuthorizationRequestJWS = createObject(header: jwsHeader, payload: transactionDataPayload)
     public static let missingState: AuthorizationRequestJWS = createObject(header: jwsHeader, payload: missingStatePayload)
-    public static let missingStateDcApi: AuthorizationRequestJWS = createObject(header: jwsHeader, payload: missingStateDcApiPayload)
     public static let emptyNonce: AuthorizationRequestJWS = createObject(header: jwsHeader, payload: emptyNoncePayload)
     public static let clientIdMismatch: AuthorizationRequestJWS = createObject(header: jwsHeader, payload: clientIdMismatchPayload)
     public static let unsupportedAlgorithm: AuthorizationRequestJWS = createObject(header: JWSHeader(algorithm: JWTAlgorithm.ES384))
     public static let audienceIssuerMismatch: AuthorizationRequestJWS = createObject(header: jwsHeader, payload: audienceIssuerMismatchPayload)
     public static let noAudience: AuthorizationRequestJWS = createObject(header: jwsHeader, payload: noAudiencePayload)
 
+    // MARK: Internal
+
+    static let matchingQuery = loadRequest(fromFile: "authorization-request-jwt-matching-query")
+    static let mismatchingStatement = loadRequest(fromFile: "authorization-request-mismatching-statement")
+    static let invalidStatement = loadRequest(fromFile: "authorization-request-invalid-statement")
+    static let missingStateDcApi = loadRequest(fromFile: "authorization-request-jwt-missing-state-dc-api")
+
     // MARK: Private
 
+    private static let inlineQueryWithMultipleStatementsPayload: AuthorizationRequestJWT = Mocker.decode(fromFile: "authorization-request-jwt-inline-query-multiple-statements", dateFormatter: .secondsSince1970, bundle: Bundle.module)
+    private static let scopeWithMultipleStatementsPayload: AuthorizationRequestJWT = Mocker.decode(fromFile: "authorization-request-jwt-scope-multiple-statements", dateFormatter: .secondsSince1970, bundle: Bundle.module)
+    private static let multipleVerificationAuthorizationsPayload: AuthorizationRequestJWT = Mocker.decode(fromFile: "authorization-request-jwt-multiple-verification-authorizations", dateFormatter: .secondsSince1970, bundle: Bundle.module)
     private static let clientIdMismatchPayload: AuthorizationRequestJWT = Mocker.decode(fromFile: "authorization-request-jwt-client-id-mismatch", dateFormatter: .secondsSince1970, bundle: Bundle.module)
     private static let proximityDcApiJWTRequest: AuthorizationRequestJWT = Mocker.decode(fromFile: "authorization-request-dc-api-jwt-proximity", dateFormatter: .secondsSince1970, bundle: Bundle.module)
     private static let proximityDcApiRequest: AuthorizationRequestJWT = Mocker.decode(fromFile: "authorization-request-dc-api-proximity", dateFormatter: .secondsSince1970, bundle: Bundle.module)
@@ -65,7 +77,6 @@ extension AuthorizationRequestJWS: Mockable {
     private static let unsupportedResponseTypePayload: AuthorizationRequestJWT = decode(fromFile: "authorization-request-jwt-unsupported-response-type", dateFormatter: .secondsSince1970, bundle: Bundle.module)
     private static let transactionDataPayload: AuthorizationRequestJWT = decode(fromFile: "authorization-request-jwt-with-transaction-data", dateFormatter: .secondsSince1970, bundle: Bundle.module)
     private static let missingStatePayload: AuthorizationRequestJWT = decode(fromFile: "authorization-request-jwt-missing-state", dateFormatter: .secondsSince1970, bundle: Bundle.module)
-    private static let missingStateDcApiPayload: AuthorizationRequestJWT = decode(fromFile: "authorization-request-jwt-missing-state-dc-api", dateFormatter: .secondsSince1970, bundle: Bundle.module)
     private static let emptyNoncePayload: AuthorizationRequestJWT = decode(fromFile: "authorization-request-jwt-empty-nonce", dateFormatter: .secondsSince1970, bundle: Bundle.module)
     private static let audienceIssuerMismatchPayload: AuthorizationRequestJWT = decode(fromFile: "authorization-request-jwt-audience-mismatch", dateFormatter: .secondsSince1970, bundle: Bundle.module)
     private static let noAudiencePayload: AuthorizationRequestJWT = decode(fromFile: "authorization-request-jwt-no-audience", dateFormatter: .secondsSince1970, bundle: Bundle.module)
@@ -92,6 +103,15 @@ extension AuthorizationRequestJWS: Mockable {
       -> AuthorizationRequestJWS
     {
       JWS(payload: payload, rawPayload: "{\"iss\":\"issuer\"}", rawJWS: rawJWS, header: header)
+    }
+
+    private static func loadRequest(fromFile filename: String) -> AuthorizationRequestJWS {
+      let rawPayload = getString(fromFile: filename, ofType: "json", bundle: .module)
+      return JWS(
+        payload: Mocker.decode(fromData: Data(rawPayload.utf8), dateFormatter: .secondsSince1970),
+        rawPayload: rawPayload,
+        rawJWS: "rawJWS",
+        header: jwsHeader)
     }
 
     private static func compactJWS(header: String) -> String {

@@ -20,13 +20,13 @@ public struct BundleItem: Codable, Equatable, Hashable, Identifiable, Sendable {
     self.keyBinding = keyBinding
   }
 
-  init(_ entity: BundleItemEntity) {
+  init(_ entity: BatchItemEntity, status: CredentialStatus) {
     self.init(
       id: entity.id,
-      payload: entity.payload,
-      status: CredentialStatus(entity.status),
-      presented: entity.presented,
-      keyBinding: entity.keyBinding.flatMap(KeyBinding.init))
+      payload: entity.payload ?? Data(),
+      status: status,
+      presented: entity.presentationCount > 0,
+      keyBinding: entity.keyBinding.map(KeyBinding.init))
   }
 
   // MARK: Public

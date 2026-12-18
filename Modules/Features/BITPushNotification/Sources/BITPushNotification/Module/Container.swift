@@ -56,7 +56,7 @@ extension Container {
 @MainActor
 extension Container {
 
-  var pushPermissionViewModel: ParameterFactory<(() -> Void, (Error) -> Void), PushPermissionViewModel> {
+  var pushPermissionViewModel: ParameterFactory<(() async -> Void, (Error) -> Void), PushPermissionViewModel> {
     self { PushPermissionViewModel(onGrantedAction: $0, onErrorAction: $1) }
   }
 }

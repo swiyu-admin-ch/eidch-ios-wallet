@@ -29,7 +29,7 @@ struct VcSdJwtCredentialConfigurationSupportedTests {
     #expect(config.vctMetadataUriIntegrity == "vctMetadataUriIntegrity")
     #expect(config.credentialRefreshDisabled)
 
-    #expect(config.protectedIssuanceAuthorizationTrustStatement != nil)
+    #expect(config.protectedIssuanceAuthorizationTrustStatements.count == 1)
 
     #expect(config.credentialMetadata?.display != nil)
     #expect(config.proofTypesSupported.count == 1)

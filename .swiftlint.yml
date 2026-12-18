@@ -88,6 +88,14 @@ custom_rules:
     message: "Service implementations must be declared in the Domain layer"
     severity: error
 
+  no_l10n_in_domain:
+    name: "Domain must not import BITL10n"
+    included: ".*/Domain/.*\\.swift$"
+    excluded: ".*/Tests/.*"
+    regex: "\\bimport\\s+BITL10n\\b"
+    message: "Domain code must not depend on localized strings; localize in Presentation."
+    severity: error
+
   views_must_not_reference_usecases:
     name: "Views must not reference UseCases"
     included: ".*View\\.swift$"

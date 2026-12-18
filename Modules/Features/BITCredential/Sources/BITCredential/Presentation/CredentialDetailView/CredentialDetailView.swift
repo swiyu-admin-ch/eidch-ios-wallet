@@ -38,8 +38,8 @@ struct CredentialDetailView: View {
       .loadingOverlay(isPresented: viewModel.isLoading)
       .navigationBar(.secondaryScroll, scrollEdgeAppearance: .secondary)
       .toast($viewModel.toast, position: .top)
-      .navigationCheckpoint(CredentialDetailCheckpoints.refreshedCredential) { refreshedCredential in
-        viewModel.handleCredentialRefreshed(refreshedCredential)
+      .navigationCheckpoint(CredentialDetailCheckpoints.refreshedCredential) { _ in
+        Task { await viewModel.handleCredentialRefreshed() }
       }
       .navigationCheckpoint(NonComplianceCheckpoints.reportSubmitted) { submitted in
         viewModel.handleNonComplianceReport(submitted: submitted)
@@ -50,10 +50,7 @@ struct CredentialDetailView: View {
       .toolbar {
         navigationToolbar
       }
-      .navigationReturnToCheckpoint(
-        trigger: $viewModel.isCredentialDeleted,
-        checkpoint: Checkpoints.home,
-        value: HomeCheckpointsState.deletedCredential)
+      .navigationDismiss(trigger: $viewModel.isCredentialDeleted, sending: .deletedCredential)
       .task {
         await viewModel.onAppear()
         isNavigationBarAccessibilityHidden = false
@@ -265,10 +262,13 @@ extension CredentialDetailView {
       .groupedRowBackground()
     }
 
-    if let destination = viewModel.destination {
+    if viewModel.isIssuerReportAvailable {
       SectionView {
         ButtonCell(icon: ThemingAssets.flag.swiftUIImage, title: L10n.credentialReportIssuerButton, role: .destructive) {
-          navigator.navigate(to: CredentialDestinations.external(destination))
+          Task {
+            guard let destination = await viewModel.issuerReport() else { return }
+            navigator.navigate(to: CredentialDestinations.external(destination))
+          }
         }
         .accessibilityIdentifier(AccessibilityIdentifier.reportIssuerButton.rawValue)
       }

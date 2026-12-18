@@ -12,7 +12,7 @@ final class CredentialDetailUpdateViewModel: ViewModel {
 
   init(credential: CredentialProtocol) {
     self.credential = credential
-    issuerDisplay = credential.issuerDisplays.findDisplayWithFallback()
+    issuerDisplay = credential.issuerDisplays.findActorDisplayWithFallback()
     isLoading = false
     isSkeletonPresented = true
     errorCode = nil
@@ -43,7 +43,7 @@ final class CredentialDetailUpdateViewModel: ViewModel {
   }
 
   var issuanceDateSectionTitle: String {
-    isRefreshed ? L10n.credentialLastUpdateSectionTitle : L10n.credentialIssuanceDateSectionTitle
+    isRefreshed ? L10n.credentialLastUpdateSectionTitle : L10n.credentialIssuanceSectionTitle
   }
 
   var issuanceDateCellTitle: String {

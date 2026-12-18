@@ -7,4 +7,5 @@ public enum MimeType: String, CaseIterable, Sendable {
   case jpeg = "image/jpeg"
   case json = "application/json"
   case jwt = "application/jwt"
+  case sdJwt = "application/sd-jwt"
 }

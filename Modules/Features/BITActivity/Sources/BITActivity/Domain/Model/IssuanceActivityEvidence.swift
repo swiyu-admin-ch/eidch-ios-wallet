@@ -1,5 +1,3 @@
-import BITCredentialShared
-import BITEntities
 import Foundation
 
 public struct IssuanceActivityEvidence: Codable, Hashable, Sendable {
@@ -22,15 +20,14 @@ public struct IssuanceActivityEvidence: Codable, Hashable, Sendable {
     self.issuedCredential = issuedCredential
   }
 
-  init(_ entity: CredentialActivityEntity) {
-    let rawCredentialData = entity.rawCredentialData.map(RawCredentialData.init)
+  init(_ record: IssuanceActivityRecord) {
     self.init(
-      issuerDid: entity.issuer,
-      issuerUrl: entity.credential.first?.issuerUrl,
-      createdAt: entity.createdAt,
-      signedMetadataJwt: rawCredentialData?.rawOIDMetadata.flatMap(Self.utf8String),
-      ocaBundle: rawCredentialData?.rawOcaBundle.flatMap(Self.utf8String),
-      issuedCredential: entity.bundleItem?.payload.flatMap(Self.utf8String))
+      issuerDid: record.issuerDid,
+      issuerUrl: record.issuerUrl,
+      createdAt: record.createdAt,
+      signedMetadataJwt: record.signedMetadataJwt,
+      ocaBundle: record.ocaBundle,
+      issuedCredential: record.displayedItemPayload.flatMap { String(data: $0, encoding: .utf8) })
   }
 
   // MARK: Public
@@ -41,10 +38,4 @@ public struct IssuanceActivityEvidence: Codable, Hashable, Sendable {
   public let signedMetadataJwt: String?
   public let ocaBundle: String?
   public let issuedCredential: String?
-
-  // MARK: Private
-
-  private static func utf8String(_ data: Data) -> String? {
-    String(data: data, encoding: .utf8)
-  }
 }

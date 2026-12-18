@@ -78,18 +78,16 @@ final class ConfirmNewPinCodeViewModel: ViewModel, Vibrating {
   }
 
   private func handleError(_ error: Error) {
-    var displayCode = ""
-    if !(error is PinCodeError) {
-      displayCode = log(error).displayCode
-    }
+    var displayCode = error is PinCodeError ? "" : log(error).displayCode
     if attemptsLeft <= 0 {
       router.context.newPinCodeDelegate?.didFail(displayCode: displayCode)
       router.pop()
       return
     }
 
+    displayCode = displayCode.isEmpty ? "" : " (\(displayCode))"
     withAnimation {
-      errorMessage = L10n.settingsGeneralSecurityPrivacyChangePasswordNewPasswordErrorNote(attemptsLeft, displayCode)
+      errorMessage = L10n.tkGlobalPasswordInputErrorIncorrect(attemptsLeft, displayCode)
     }
   }
 

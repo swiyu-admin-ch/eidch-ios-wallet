@@ -12,12 +12,15 @@ struct SetupView: View {
 
   var body: some View {
     LoadingView(
-      primary: L10n.tkEidRequestAttestationPrimary,
-      secondary: L10n.tkEidRequestAttestationSecondary,
+      primary: L10n.eidRequestAttestationTitle,
+      secondary: L10n.eidRequestAttestationBody,
       action: LoadingView.Action(
         action: { viewModel.cancelInitialization(navigator) },
         buttonText: L10n.tkGlobalCancel),
       progressViewStyle: .infinite)
+      .onDisappear {
+        viewModel.onDisappear()
+      }
       .navigate(to: $viewModel.destination)
       .task {
         await viewModel.fetchAttestations()

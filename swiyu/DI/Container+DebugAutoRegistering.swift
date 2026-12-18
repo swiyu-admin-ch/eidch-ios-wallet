@@ -5,9 +5,9 @@ import Foundation
 import UIKit
 @testable import BITAppAuth
 @testable import BITCredential
-@testable import BITDataStore
 @testable import BITEIDRequest
 @testable import BITEIDRequestShared
+@testable import BITEntities
 @testable import BITHome
 @testable import BITInvitation
 @testable import BITJWT

@@ -10,7 +10,6 @@ targetTemplates:
       - package: BITQRCode
       - package: BITVault
       - package: BITNetworking
-      - package: BITDataStore
       - package: BITSettings
       - package: BITBackup
       - package: BITMedia

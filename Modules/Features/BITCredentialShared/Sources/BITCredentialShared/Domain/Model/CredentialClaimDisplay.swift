@@ -13,14 +13,6 @@ public struct CredentialClaimDisplay: Codable, Hashable, Equatable, DisplayLocal
     self.value = value
   }
 
-  public init(_ entity: CredentialClaimDisplayEntity) {
-    self.init(
-      id: entity.id,
-      locale: entity.locale,
-      name: entity.name,
-      value: entity.value)
-  }
-
   public init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     id = try container.decode(UUID.self, forKey: .id)

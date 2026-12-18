@@ -35,7 +35,7 @@ struct AttestationServiceRepository: AttestationServiceRepositoryProtocol {
       let response = try await networkService.request(AttestationServiceEndpoint.clientAttestation(requestBody))
       let clientAttestationResponse = try JSONDecoder().decode(ClientAttestationResponse.self, from: response.data)
 
-      return try jwsDecoder.decode(ClientAttestationJWT.self, from: Data(clientAttestationResponse.clientAttestation.utf8))
+      return try await jwsDecoder.decodeVerified(ClientAttestationJWT.self, from: Data(clientAttestationResponse.clientAttestation.utf8))
     } catch let error as NetworkError where error.status == .badRequest {
       throw AttestationServiceRepositoryError.invalidClientAttestation
     } catch {
@@ -61,7 +61,7 @@ struct AttestationServiceRepository: AttestationServiceRepositoryProtocol {
             proofOfPossession: proofOfPossession.rawJWS),
         ])
 
-      return try decodeKeyAttestation(keyAttestationResponse.keyAttestation)
+      return try await decodeKeyAttestation(keyAttestationResponse.keyAttestation)
     } catch {
       throw mapError(error)
     }
@@ -97,7 +97,7 @@ struct AttestationServiceRepository: AttestationServiceRepositoryProtocol {
           throw AttestationServiceRepositoryError.invalidKeyAttestation
         }
 
-        keyAttestations[keyAttestation.id] = try decodeKeyAttestation(keyAttestation.response)
+        keyAttestations[keyAttestation.id] = try await decodeKeyAttestation(keyAttestation.response)
       }
 
       guard keyAttestations.count == requestBody.keys.count else {
@@ -129,8 +129,8 @@ struct AttestationServiceRepository: AttestationServiceRepositoryProtocol {
   @Injected(\.attestationChallengeRepository) private var attestationChallengeRepository: AttestationChallengeRepositoryProtocol
   @Injected(\.didResolverHelper) private var didResolverHelper: DidResolverHelperProtocol
 
-  private func decodeKeyAttestation(_ keyAttestation: String) throws -> KeyAttestation {
-    try jwsDecoder.decode(KeyAttestationJWT.self, from: Data(keyAttestation.utf8))
+  private func decodeKeyAttestation(_ keyAttestation: String) async throws -> KeyAttestation {
+    try await jwsDecoder.decodeVerified(KeyAttestationJWT.self, from: Data(keyAttestation.utf8))
   }
 
   private func mapError(_ error: Error) -> Error {

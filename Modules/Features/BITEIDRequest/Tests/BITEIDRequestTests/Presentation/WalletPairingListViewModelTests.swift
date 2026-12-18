@@ -1,6 +1,7 @@
 import BITCore
 import FactoryKit
 import XCTest
+@testable import BITAppInfo
 @testable import BITCredentialShared
 @testable import BITEIDRequest
 @testable import BITEIDRequestShared
@@ -38,6 +39,7 @@ class WalletPairingListViewModelTests: XCTestCase {
     XCTAssertTrue(walletPairingPollingManager.delegate === viewModel)
     XCTAssertFalse(viewModel.isBackButtonHidden)
     XCTAssertNil(viewModel.destination)
+    XCTAssertEqual(viewModel.currentDevice, mockDeviceModel)
   }
 
   // MARK: - Pair Device Tests
@@ -83,6 +85,34 @@ class WalletPairingListViewModelTests: XCTestCase {
 
     XCTAssertEqual(viewModel.currentDevicePairingState, .loading)
     XCTAssertTrue(walletPairingPollingManager.startPollingForPairingIdCalled)
+  }
+
+  func testPairDevice_currentDevice_announcesFetchingDevice() async {
+    setupSuccessfulStatusResponse()
+
+    await viewModel.pairDevice(.current)
+
+    XCTAssertEqual(accessibilityFeedback.startAnnouncingCallsCount, 1)
+    XCTAssertEqual(accessibilityFeedback.startAnnouncingReceivedMessage, L10n.eidRequestWalletPairingFetchingDeviceAlt)
+    XCTAssertFalse(accessibilityFeedback.stopAnnouncingCalled)
+  }
+
+  func testPairDevice_currentDevicePairWalletThrows_stopsAnnouncingFetchingDevice() async {
+    pairWalletUseCase.executeForThrowableError = TestingError.error
+
+    await viewModel.pairDevice(.current)
+
+    XCTAssertEqual(accessibilityFeedback.startAnnouncingCallsCount, 1)
+    XCTAssertEqual(accessibilityFeedback.stopAnnouncingCallsCount, 1)
+  }
+
+  func testPairDevice_currentDeviceSaveWalletPairingIdThrows_stopsAnnouncingFetchingDevice() async {
+    saveWalletPairingIdUseCase.callAsFunctionForRequestCaseThrowableError = TestingError.error
+
+    await viewModel.pairDevice(.current)
+
+    XCTAssertEqual(accessibilityFeedback.startAnnouncingCallsCount, 1)
+    XCTAssertEqual(accessibilityFeedback.stopAnnouncingCallsCount, 1)
   }
 
   func testPairDevice_currentDevicePairWalletThrows_failure() async {
@@ -137,6 +167,12 @@ class WalletPairingListViewModelTests: XCTestCase {
     viewModel.close()
 
     XCTAssertTrue(walletPairingPollingManager.stopPollingCalled)
+  }
+
+  func testStopPolling_stopsAnnouncingFetchingDevice() {
+    viewModel.stopPolling()
+
+    XCTAssertTrue(accessibilityFeedback.stopAnnouncingCalled)
   }
 
   // MARK: - Toast Tests
@@ -452,6 +488,7 @@ class WalletPairingListViewModelTests: XCTestCase {
 
   func testPollingManagerDidUpdateState_acceptedState_updateCurrentDevice() {
     setupSuccessfulStatusResponse()
+    viewModel.currentDevicePairingState = .loading
 
     let pollingState = WalletPairingPollingManager.State.state(.accepted)
 
@@ -459,6 +496,7 @@ class WalletPairingListViewModelTests: XCTestCase {
 
     XCTAssertEqual(walletPairingPollingManager.stopPollingCallsCount, 1)
     XCTAssertEqual(viewModel.toast?.message, L10n.tkEidRequestWalletPairingNotificationSuccess)
+    XCTAssertTrue(accessibilityFeedback.stopAnnouncingCalled)
 
     // Verify paired state with formatted date
     if case .paired(let dateString) = viewModel.currentDevicePairingState {
@@ -569,10 +607,12 @@ class WalletPairingListViewModelTests: XCTestCase {
 
   private let mockCaseId = "testCaseId"
   private let mockPairingId = "testPairingId"
+  private let mockDeviceModel = "iPhone 16"
   private let mockWalletPairingId = "walletPairingId"
 
   private var context: EIDRequestContext!
   private var viewModel: WalletPairingListViewModel!
+  private var accessibilityFeedback: WalletPairingAccessibilityFeedbackProtocolSpy!
   private var fetchEIDRequestStatusUseCase: FetchEIDRequestStatusUseCaseProtocolSpy!
   private var fetchEIDRequestCaseUseCase: FetchEIDRequestCaseUseCaseProtocolSpy!
   private var pairWalletUseCase: PairWalletUseCaseProtocolSpy!
@@ -612,8 +652,16 @@ class WalletPairingListViewModelTests: XCTestCase {
     let walletPairingPollingManager = WalletPairingPollingProtocolSpy()
     self.walletPairingPollingManager = walletPairingPollingManager
 
+    let accessibilityFeedback = WalletPairingAccessibilityFeedbackProtocolSpy()
+    self.accessibilityFeedback = accessibilityFeedback
+
+    let deviceInfoProvider = DeviceInfoProviderProtocolSpy()
+    deviceInfoProvider.modelDescription = mockDeviceModel
+
+    Container.shared.deviceInfoProvider.register { deviceInfoProvider }
     Container.shared.pairWalletUseCase.register { pairWalletUseCase }
     Container.shared.saveWalletPairingIdUseCase.register { saveWalletPairingIdUseCase }
+    Container.shared.walletPairingAccessibilityFeedback.register { accessibilityFeedback }
     Container.shared.walletPairingDateFormatter.register { walletPairingDateFormatter }
     Container.shared.walletPairingPollingManager.register { walletPairingPollingManager }
     Container.shared.eidRequestContext.register { context }

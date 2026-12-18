@@ -13,7 +13,7 @@ extension BluetoothPermissionStatus {
     switch self {
     case .authorized,
          .goToSettings:
-      L10n.tkGlobalTothesettings
+      L10n.globalSettingsButton
     case .requestPermission:
       L10n.tkGlobalContinue
     }

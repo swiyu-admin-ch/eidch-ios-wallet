@@ -16,6 +16,7 @@ struct ClientIdentifierTests {
     #expect(identifier.raw == didMock)
     #expect(identifier.clientId == didMock)
     #expect(identifier.prefix == .decentralizedIdentifier)
+    #expect(!identifier.isVerifierAttestation)
   }
 
   @Test
@@ -27,6 +28,7 @@ struct ClientIdentifierTests {
     #expect(identifier.raw == clientId)
     #expect(identifier.clientId == didMock)
     #expect(identifier.prefix == .decentralizedIdentifier)
+    #expect(!identifier.isVerifierAttestation)
   }
 
   @Test
@@ -38,6 +40,7 @@ struct ClientIdentifierTests {
     #expect(identifier.raw == clientId)
     #expect(identifier.clientId == "test app")
     #expect(identifier.prefix == .verifierAttestation)
+    #expect(identifier.isVerifierAttestation)
   }
 
   @Test(arguments: [

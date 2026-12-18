@@ -23,15 +23,19 @@ struct InvitationErrorView: View {
   // MARK: Internal
 
   var body: some View {
-    ErrorView(dataset: dataset, onClose: onClose)
-      .safeAreaInset(edge: .bottom) {
-        DefaultInformationFooterView(
-          primaryButtonLabel: L10n.tkGlobalClose,
-          primaryButtonAction: close)
+    ErrorView(dataset: dataset, onClose: {
+      onClose()
+      return true
+    })
+    .safeAreaInset(edge: .bottom) {
+      ButtonSheet {
+        InformationButton(L10n.tkGlobalClose, action: close)
+          .buttonStyle(.primary)
       }
-      .onDisappear {
-        onClose()
-      }
+    }
+    .onDisappear {
+      onClose()
+    }
   }
 
   // MARK: Private

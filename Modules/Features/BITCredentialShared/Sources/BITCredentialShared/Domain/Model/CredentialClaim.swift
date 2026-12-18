@@ -55,19 +55,6 @@ public struct CredentialClaim: Codable, ClusterItem, Sendable {
       displays: displays)
   }
 
-  public init(_ entity: CredentialClaimEntity) {
-    let displays = Array(entity.displays.map({ CredentialClaimDisplay($0) }))
-    self.init(
-      id: entity.id,
-      path: ClaimsPathPointer(entity.path) ?? [],
-      value: entity.value,
-      valueType: entity.valueType,
-      valueDisplayInfo: entity.valueDisplayInfo,
-      order: Int(entity.order),
-      isSensitive: entity.isSensitive,
-      displays: displays)
-  }
-
   // MARK: Public
 
   public var id: UUID

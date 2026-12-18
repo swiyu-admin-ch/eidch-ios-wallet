@@ -23,8 +23,8 @@ struct DocumentSelectionView: View {
       Section {
         HeaderCell(
           image: Assets.idCard.swiftUIImage,
-          title: L10n.eidRequestDocumentSelectionInfoCardCellTitle,
-          bodyText: L10n.eidRequestDocumentSelectionInfoCardCellBody)
+          title: L10n.eidRequestDocumentSelectionTitle,
+          bodyText: L10n.eidRequestDocumentSelectionBody)
       }
 
       switch residenceStatus {
@@ -44,7 +44,7 @@ struct DocumentSelectionView: View {
     }
     .defaultEidRequestToolbar()
     .navigate(to: $viewModel.destination)
-    .navigationTitle(L10n.eidRequestDocumentSelectionTitle)
+    .navigationTitle(screenTitle)
   }
 
   // MARK: Private
@@ -52,6 +52,13 @@ struct DocumentSelectionView: View {
   @State private var viewModel: DocumentSelectionViewModel
 
   private let residenceStatus: ResidenceStatus
+
+  private var screenTitle: String {
+    switch residenceStatus {
+    case .swissCitizen: L10n.eidRequestDocumentSelectionSwitzerlandScreenTitle
+    case .residencePermit: L10n.eidRequestDocumentSelectionResidentScreenTitle
+    }
+  }
 
   @ViewBuilder private var swissDocumentSections: some View {
     Section {
@@ -68,23 +75,23 @@ struct DocumentSelectionView: View {
     Section {
       DocumentSelectionCell(
         image: Assets.swissIDCard.swiftUIImage,
-        name: L10n.eidRequestDocumentSelectionIdentityCardCellTitle,
-        note: L10n.eidRequestDocumentSelectionIdentityCardCellBody)
+        name: L10n.eidRequestDocumentSelectionIdCardCellTitle,
+        note: L10n.eidRequestDocumentSelectionIdCardCellBody)
       {
         viewModel.didSelect(.identityCard)
       }
     } header: {
-      SectionTitle(L10n.eidRequestDocumentSelectionAlsoPossibleSectionTitle)
+      SectionTitle(L10n.eidRequestDocumentSelectionOtherSectionTitle)
     }
   }
 
   private var residencePermitSection: some View {
     Section {
-      DocumentSelectionCell(image: Assets.foreignerEueftaPermit.swiftUIImage, name: L10n.eidRequestDocumentSelectionEuEftaResidentPermitCellTitle) {
+      DocumentSelectionCell(image: Assets.foreignerEueftaPermit.swiftUIImage, name: L10n.eidRequestDocumentSelectionEuEftaCellTitle) {
         viewModel.didSelect(.euEftaResidentPermit)
       }
 
-      DocumentSelectionCell(image: Assets.foreignerNonEueftaPermit.swiftUIImage, name: L10n.eidRequestDocumentSelectionNonEuEftaResidentPermit) {
+      DocumentSelectionCell(image: Assets.foreignerNonEueftaPermit.swiftUIImage, name: L10n.eidRequestDocumentSelectionNonEuEftaCellTitle) {
         viewModel.didSelect(.nonEuEftaResidentPermit)
       }
 

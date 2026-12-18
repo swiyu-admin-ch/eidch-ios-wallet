@@ -27,9 +27,5 @@ extension EIDRequestCaseEntity {
     createdAt = requestCase.createdAt
     filesSubmitted = requestCase.filesSubmitted
     pushId = requestCase.pushId
-
-    if let credential = requestCase.deferredCredential, credential.id != self.credential?.id {
-      self.credential = CredentialEntity(deferredCredential: credential)
-    }
   }
 }

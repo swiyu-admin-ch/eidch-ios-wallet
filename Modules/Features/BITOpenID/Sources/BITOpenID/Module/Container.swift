@@ -34,10 +34,6 @@ extension Container {
     self { AuthorizationRequestService() }
   }
 
-  public var authorizationRequestValidator: Factory<AuthorizationRequestValidatorProtocol> {
-    self { AuthorizationRequestValidator() }
-  }
-
   public var preferredKeyBindingAlgorithmsOrdered: Factory<[JWTAlgorithm]> {
     self { [.ES256] }
   }
@@ -59,7 +55,7 @@ extension Container {
   }
 
   public var isBatchIssuanceEnabled: Factory<Bool> {
-    self { false }
+    self { true }
   }
 
   public var actorIdentityValidator: Factory<ActorIdentityValidatorProtocol> {
@@ -83,6 +79,10 @@ extension Container {
   }
 
   // MARK: Internal
+
+  var authorizationRequestValidator: Factory<AuthorizationRequestValidatorProtocol> {
+    self { AuthorizationRequestValidator() }
+  }
 
   var oAuthErrorParser: Factory<OAuthErrorParserProtocol> {
     self { OAuthErrorParser() }

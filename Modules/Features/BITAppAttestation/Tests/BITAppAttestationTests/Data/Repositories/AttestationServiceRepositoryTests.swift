@@ -115,6 +115,26 @@ struct AttestationServiceRepositoryTests {
     let response = try await repository.fetchClientAttestation(mockClientAttestationRequestBody)
 
     #expect(response.payload == expectedResponse.payload)
+    #expect(jwsDecoderMock.decodeVerifiedCallsCount == 1)
+    #expect(jwsDecoderMock.decodeCallsCount == 0)
+  }
+
+  @Test
+  func fetchClientAttestation_signatureInvalid_throwsSignatureError() async throws {
+    let jwsDecoderMock = JWSDecoderMock(
+      jwt: ClientAttestationJWT.Mock.sampleJWT,
+      rawPayload: "rawPayload",
+      throwingError: JWSSignatureValidatorError.invalidSignature)
+    Container.shared.jwsDecoder.register { jwsDecoderMock }
+
+    let repository = AttestationServiceRepository()
+
+    mockResponse(code: 200, data: ClientAttestationResponse.Mock.sampleData)
+
+    await #expect(throws: JWSSignatureValidatorError.invalidSignature) {
+      _ = try await repository.fetchClientAttestation(mockClientAttestationRequestBody)
+    }
+    #expect(jwsDecoderMock.decodeVerifiedCallsCount == 1)
   }
 
   @Test
@@ -176,6 +196,8 @@ struct AttestationServiceRepositoryTests {
     #expect(receivedArguments?.challenge == mockChallenge)
     #expect(attestationChallengeRepository.fetchFromReceivedEndpoint.map { URL(target: $0) } == URL(target: AttestationServiceEndpoint.challenge))
     #expect(receivedArguments?.clientAttestation == mockClientAttestation)
+    #expect(jwsDecoderMock.decodeVerifiedCallsCount == 1)
+    #expect(jwsDecoderMock.decodeCallsCount == 0)
   }
 
   @Test
@@ -280,6 +302,8 @@ struct AttestationServiceRepositoryTests {
     #expect(receivedArguments?.challenge == mockChallenge)
     #expect(attestationChallengeRepository.fetchFromReceivedEndpoint.map { URL(target: $0) } == URL(target: AttestationServiceEndpoint.challenge))
     #expect(receivedArguments?.clientAttestation == mockClientAttestation)
+    #expect(jwsDecoderMock.decodeVerifiedCallsCount == 2)
+    #expect(jwsDecoderMock.decodeCallsCount == 0)
   }
 
   @Test

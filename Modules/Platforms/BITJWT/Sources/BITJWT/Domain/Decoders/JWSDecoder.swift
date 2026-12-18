@@ -1,4 +1,5 @@
 import BITCore
+import FactoryKit
 import Foundation
 import JWSETKit
 
@@ -6,6 +7,7 @@ import JWSETKit
 
 public protocol JWSDecoderProtocol: Sendable {
   func decode<T: JWT>(_ type: T.Type, from data: Data) throws -> JWS<T>
+  func decodeVerified<T: JWT>(_ type: T.Type, from data: Data) async throws -> JWS<T>
 }
 
 // MARK: - JWSDecoderError
@@ -55,26 +57,39 @@ public struct JWSDecoder: JWSDecoderProtocol {
 
   public func decode<T: JWT>(_ type: T.Type, from data: Data) throws -> JWS<T> {
     try withAppError(wrappingAs: JWSDecoderError.decodingFailed) {
-      let jws = try JSONWebSignaturePlain(from: data)
-      let payload: T = try decodePayload(from: jws.payload.encoded)
-      let rawPayload = String(decoding: jws.payload.encoded, as: UTF8.self)
-      let header = try JWSHeader(from: jws)
+      try decodePayload(type, from: data)
+    }
+  }
 
-      #warning("To be deleted when contraction on dc+sd-jwt happens")
-      if let acceptedTypes = payload.acceptedTypes {
-        guard let headerType = header.type, acceptedTypes.contains(headerType) else {
-          throw JWSDecoderError.invalidType
-        }
-      }
-      return try JWS(
-        payload: payload,
-        rawPayload: rawPayload,
-        rawJWS: String(jws),
-        header: header)
+  public func decodeVerified<T: JWT>(_ type: T.Type, from data: Data) async throws -> JWS<T> {
+    try await withAppError(wrappingAs: JWSDecoderError.decodingFailed) {
+      try await signatureValidator.validate(String(decoding: data, as: UTF8.self))
+      return try decodePayload(type, from: data)
     }
   }
 
   // MARK: Private
+
+  @Injected(\.jwsSignatureValidator) private var signatureValidator: JWSSignatureValidatorProtocol
+
+  private func decodePayload<T: JWT>(_ type: T.Type, from data: Data) throws -> JWS<T> {
+    let jws = try JSONWebSignaturePlain(from: data)
+    let payload: T = try decodePayload(from: jws.payload.encoded)
+    let rawPayload = String(decoding: jws.payload.encoded, as: UTF8.self)
+    let header = try JWSHeader(from: jws)
+
+    #warning("To be deleted when contraction on dc+sd-jwt happens")
+    if let acceptedTypes = payload.acceptedTypes {
+      guard let headerType = header.type, acceptedTypes.contains(headerType) else {
+        throw JWSDecoderError.invalidType
+      }
+    }
+    return try JWS(
+      payload: payload,
+      rawPayload: rawPayload,
+      rawJWS: String(jws),
+      header: header)
+  }
 
   private func decodePayload<T: Decodable>(from data: Data) throws -> T {
     let decoder = JSONDecoder(dateDecodingStrategy: dateDecodingStrategy)

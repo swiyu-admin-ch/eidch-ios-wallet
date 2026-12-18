@@ -48,7 +48,7 @@ class ActivityHistorySettingsViewModel: ViewModel {
       case .confirmHistoryDisabling:
         try confirmHistoryDisabling()
       case .confirmDeletion:
-        try confirmDeletion()
+        try await confirmDeletion()
       case .clearToast:
         clearToast()
       }
@@ -81,9 +81,9 @@ class ActivityHistorySettingsViewModel: ViewModel {
     try setActivityHistoryEnabledUseCase(false)
   }
 
-  private func confirmDeletion() throws {
+  private func confirmDeletion() async throws {
     isConfirmDeletionAlertPresented = false
-    try deleteAllActivitiesUseCase()
+    try await deleteAllActivitiesUseCase()
     toast = Toast(L10n.tkSettingsActivityHistoryDeletionSuccessMessage)
   }
 

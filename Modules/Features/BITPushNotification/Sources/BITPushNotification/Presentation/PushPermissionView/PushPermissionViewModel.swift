@@ -9,7 +9,7 @@ final class PushPermissionViewModel {
 
   // MARK: Lifecycle
 
-  init(onGrantedAction: @escaping () -> Void, onErrorAction: @escaping (Error) -> Void) {
+  init(onGrantedAction: @escaping () async -> Void, onErrorAction: @escaping (Error) -> Void) {
     self.onGrantedAction = onGrantedAction
     self.onErrorAction = onErrorAction
   }
@@ -28,7 +28,7 @@ final class PushPermissionViewModel {
   func requestPermission() async {
     do {
       if try await requestPushPermissionUseCase() {
-        return onGrantedAction()
+        return await onGrantedAction()
       }
 
       await refreshPermissionStatus()
@@ -40,7 +40,7 @@ final class PushPermissionViewModel {
   // MARK: Private
 
   private let onErrorAction: (Error) -> Void
-  private let onGrantedAction: () -> Void
+  private let onGrantedAction: () async -> Void
 
   @ObservationIgnored @Injected(\.requestPushPermissionUseCase) private var requestPushPermissionUseCase: RequestPushPermissionUseCaseProtocol
   @ObservationIgnored @Injected(\.getPushPermissionStatusUseCase) private var getPushPermissionStatusUseCase: GetPushPermissionStatusUseCaseProtocol

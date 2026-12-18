@@ -17,7 +17,7 @@ public struct MockAnyCredentialConfigurationSupported: CredentialIssuerMetadata.
 
   public var scope: String?
 
-  public var protectedIssuanceAuthorizationTrustStatement: ProtectedIssuanceAuthorizationTrustStatement?
+  public var protectedIssuanceAuthorizationTrustStatements = [ProtectedIssuanceAuthorizationTrustStatement]()
 
   public var cryptographicBindingMethodsSupported: [CredentialIssuerMetadata.CryptographicBindingMethod]?
 

@@ -29,9 +29,6 @@ final class IssuanceTypeViewModelTests: XCTestCase {
     Container.shared.getCredentialRefreshThresholdUseCase.register { getCredentialRefreshThresholdUseCaseSpy }
     self.getCredentialRefreshThresholdUseCaseSpy = getCredentialRefreshThresholdUseCaseSpy
 
-    let getCredentialUseCaseSpy = GetCredentialUseCaseProtocolSpy()
-    self.getCredentialUseCaseSpy = getCredentialUseCaseSpy
-    Container.shared.getCredentialUseCase.register { getCredentialUseCaseSpy }
     let refreshCredentialUseCaseSpy = RefreshVerifiableCredentialUseCaseProtocolSpy()
     self.refreshCredentialUseCaseSpy = refreshCredentialUseCaseSpy
     Container.shared.refreshCredentialUseCase.register { refreshCredentialUseCaseSpy }
@@ -57,7 +54,7 @@ final class IssuanceTypeViewModelTests: XCTestCase {
     }
 
     XCTAssertEqual(issuanceDate.sectionTitle, L10n.credentialIssuanceSectionTitle)
-    XCTAssertEqual(issuanceDate.cellTitle, L10n.credentialIssuanceDateCellTitle)
+    XCTAssertEqual(issuanceDate.cellTitle, L10n.credentialIssuedOnCellTitle)
     XCTAssertEqual(issuanceDate.value, "04.02.2026 | 15:07")
     XCTAssertEqual(getCredentialIssuanceSummaryUseCaseSpy.callAsFunctionForReceivedCredentialId, VerifiableCredential.Mock.sample.id)
   }
@@ -115,8 +112,9 @@ final class IssuanceTypeViewModelTests: XCTestCase {
 
   func testRefreshBatchCredential_success_refreshesCredentialAndSummary() async {
     let credential = VerifiableCredential.Mock.sample
-    getCredentialUseCaseSpy.callAsFunctionIdReturnValue = credential
-    refreshCredentialUseCaseSpy.callAsFunctionReturnValue = credential
+    var refreshedCredential = credential
+    refreshedCredential.refreshedAt = refreshedAtMock
+    refreshCredentialUseCaseSpy.callAsFunctionCredentialIdReturnValue = refreshedCredential
     getCredentialIssuanceSummaryUseCaseSpy.callAsFunctionForReturnValue = CredentialIssuanceSummary(
       issuedAt: issuedAtMock,
       available: 5,
@@ -126,9 +124,9 @@ final class IssuanceTypeViewModelTests: XCTestCase {
 
     XCTAssertEqual(viewModel.notificationState, .success)
     XCTAssertFalse(viewModel.isRefreshing)
-    XCTAssertEqual(getCredentialUseCaseSpy.callAsFunctionIdReceivedId, credential.id)
-    XCTAssertEqual(refreshCredentialUseCaseSpy.callAsFunctionCallsCount, 1)
-    XCTAssertEqual(refreshCredentialUseCaseSpy.callAsFunctionReceivedCredential, credential)
+    XCTAssertEqual(refreshCredentialUseCaseSpy.callAsFunctionCredentialIdCallsCount, 1)
+    XCTAssertEqual(refreshCredentialUseCaseSpy.callAsFunctionCredentialIdReceivedCredentialId, credential.id)
+    XCTAssertFalse(refreshCredentialUseCaseSpy.callAsFunctionUserInitiatedCalled)
 
     guard case .result(.batch(let batchViewModel), _) = viewModel.state else {
       return XCTFail("Expected batch issuance type")
@@ -137,40 +135,21 @@ final class IssuanceTypeViewModelTests: XCTestCase {
     XCTAssertEqual(batchViewModel.available, 5)
   }
 
-  func testRefreshBatchCredential_withNonVerifiableCredential_setsFailureNotification() async {
-    getCredentialUseCaseSpy.callAsFunctionIdReturnValue = DeferredCredential.Mock.sample
+  func testRefreshBatchCredential_credentialReturnedUnchanged_setsFailureNotification() async {
+    refreshCredentialUseCaseSpy.callAsFunctionCredentialIdReturnValue = VerifiableCredential.Mock.sample
 
     await viewModel.refreshBatchCredential()
 
     guard case .failure(let errorEvent) = viewModel.notificationState else {
       return XCTFail("Expected failure state")
     }
-    XCTAssertEqual(errorEvent.error() as? IssuanceTypeViewModelError, .invalidCredential)
+    XCTAssertEqual(errorEvent.error() as? IssuanceTypeViewModelError, .credentialNotRefreshed)
     XCTAssertFalse(viewModel.isRefreshing)
-    XCTAssertEqual(refreshCredentialUseCaseSpy.callAsFunctionCallsCount, 0)
     XCTAssertEqual(getCredentialIssuanceSummaryUseCaseSpy.callAsFunctionForCallsCount, 0)
-    XCTAssertEqual(analyticsSpy.logErrorEventCallsCount, 1)
-    XCTAssertEqual(analyticsSpy.logErrorEventReceivedErrorEvent?.error() as? IssuanceTypeViewModelError, .invalidCredential)
-  }
-
-  func testRefreshBatchCredential_getCredentialFails_setsFailureNotification() async {
-    getCredentialUseCaseSpy.callAsFunctionIdThrowableError = TestingError.error
-
-    await viewModel.refreshBatchCredential()
-
-    guard case .failure(let errorEvent) = viewModel.notificationState else {
-      return XCTFail("Expected failure state")
-    }
-    XCTAssertEqual(errorEvent.error() as? TestingError, .error)
-    XCTAssertFalse(viewModel.isRefreshing)
-    XCTAssertEqual(refreshCredentialUseCaseSpy.callAsFunctionCallsCount, 0)
-    XCTAssertEqual(analyticsSpy.logErrorEventCallsCount, 1)
-    XCTAssertEqual(analyticsSpy.logErrorEventReceivedErrorEvent?.error() as? TestingError, .error)
   }
 
   func testRefreshBatchCredential_refreshFails_setsFailureNotification() async {
-    getCredentialUseCaseSpy.callAsFunctionIdReturnValue = VerifiableCredential.Mock.sample
-    refreshCredentialUseCaseSpy.callAsFunctionThrowableError = TestingError.error
+    refreshCredentialUseCaseSpy.callAsFunctionCredentialIdThrowableError = TestingError.error
 
     await viewModel.refreshBatchCredential()
 
@@ -185,9 +164,9 @@ final class IssuanceTypeViewModelTests: XCTestCase {
   }
 
   func testRefreshBatchCredential_summaryFails_setsFailureNotification() async {
-    let credential = VerifiableCredential.Mock.sample
-    getCredentialUseCaseSpy.callAsFunctionIdReturnValue = credential
-    refreshCredentialUseCaseSpy.callAsFunctionReturnValue = credential
+    var refreshedCredential = VerifiableCredential.Mock.sample
+    refreshedCredential.refreshedAt = refreshedAtMock
+    refreshCredentialUseCaseSpy.callAsFunctionCredentialIdReturnValue = refreshedCredential
     getCredentialIssuanceSummaryUseCaseSpy.callAsFunctionForThrowableError = TestingError.error
 
     await viewModel.refreshBatchCredential()
@@ -197,7 +176,7 @@ final class IssuanceTypeViewModelTests: XCTestCase {
     }
     XCTAssertEqual(errorEvent.error() as? TestingError, .error)
     XCTAssertFalse(viewModel.isRefreshing)
-    XCTAssertEqual(refreshCredentialUseCaseSpy.callAsFunctionCallsCount, 1)
+    XCTAssertEqual(refreshCredentialUseCaseSpy.callAsFunctionCredentialIdCallsCount, 1)
     XCTAssertEqual(analyticsSpy.logErrorEventCallsCount, 1)
     XCTAssertEqual(analyticsSpy.logErrorEventReceivedErrorEvent?.error() as? TestingError, .error)
   }
@@ -206,7 +185,6 @@ final class IssuanceTypeViewModelTests: XCTestCase {
 
   private var getCredentialIssuanceSummaryUseCaseSpy: GetCredentialIssuanceSummaryUseCaseProtocolSpy!
   private var getCredentialRefreshThresholdUseCaseSpy: GetCredentialRefreshThresholdUseCaseProtocolSpy!
-  private var getCredentialUseCaseSpy: GetCredentialUseCaseProtocolSpy!
   private var refreshCredentialUseCaseSpy: RefreshVerifiableCredentialUseCaseProtocolSpy!
   private var analyticsSpy: AnalyticsProtocolSpy!
   private var viewModel: IssuanceTypeViewModel!

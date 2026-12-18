@@ -13,6 +13,7 @@ public struct CodeField: View {
     errorMessage: String?,
     accessibilityLabel: String,
     keyboardType: UIKeyboardType = .numberPad,
+    maxLength: Int? = nil,
     isFocused: FocusState<Bool>.Binding)
   {
     self.placeholder = placeholder
@@ -20,14 +21,16 @@ public struct CodeField: View {
     self.errorMessage = errorMessage
     self.accessibilityLabel = accessibilityLabel
     self.keyboardType = keyboardType
+    self.maxLength = maxLength.flatMap { $0 > 0 ? $0 : nil }
     self.isFocused = isFocused
+    _fieldText = State(initialValue: text.wrappedValue)
   }
 
   // MARK: Public
 
   public var body: some View {
     VStack(alignment: .leading, spacing: .x2) {
-      TextField(placeholder, text: $text)
+      TextField(placeholder, text: $fieldText)
         .font(.custom.body)
         .foregroundStyle(ThemingAssets.Label.primary.swiftUIColor)
         .keyboardType(keyboardType)
@@ -37,6 +40,14 @@ public struct CodeField: View {
         .focused(isFocused)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityIdentifier(AccessibilityIdentifier.codeField.rawValue)
+        .onChange(of: fieldText) { _, newValue in
+          handleFieldTextChange(newValue)
+        }
+        .onChange(of: text) { _, newValue in
+          if fieldText != newValue {
+            fieldText = newValue
+          }
+        }
 
       if let errorMessage {
         Text(errorMessage)
@@ -57,9 +68,24 @@ public struct CodeField: View {
 
   @Binding private var text: String
 
+  @State private var fieldText: String
+
   private let placeholder: String
   private let errorMessage: String?
   private let accessibilityLabel: String
   private let keyboardType: UIKeyboardType
+  private let maxLength: Int?
   private let isFocused: FocusState<Bool>.Binding
+
+  private func handleFieldTextChange(_ newValue: String) {
+    // The binding can reject an edit without changing `text`. Clamp the local
+    // value too so the limit is still reflected in the field.
+    let limitedValue = maxLength.map { String(newValue.prefix($0)) } ?? newValue
+    if fieldText != limitedValue {
+      fieldText = limitedValue
+    }
+    if text != limitedValue {
+      text = limitedValue
+    }
+  }
 }

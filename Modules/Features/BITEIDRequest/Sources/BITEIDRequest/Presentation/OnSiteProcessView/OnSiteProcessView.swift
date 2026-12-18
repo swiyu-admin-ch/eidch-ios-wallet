@@ -22,8 +22,8 @@ struct OnSiteProcessView: View {
       Section {
         HeaderCell(
           image: Assets.persons.swiftUIImage,
-          title: L10n.eidRequestOnSiteProcessInfoCardCellTitle,
-          bodyText: L10n.eidRequestOnSiteProcessInfoCardCellBody)
+          title: L10n.eidRequestOnSiteInfoCardCellTitle,
+          bodyText: L10n.eidRequestOnSiteInfoCardCellBody)
       }
 
       Section {
@@ -39,7 +39,7 @@ struct OnSiteProcessView: View {
           }
         }
       } header: {
-        SectionTitle(L10n.eidRequestOnSiteProcessHowItWorksSectionTitle)
+        SectionTitle(L10n.eidRequestOnSiteSectionTitle)
       }
     }
     .safeAreaInset(edge: .bottom) {
@@ -47,13 +47,7 @@ struct OnSiteProcessView: View {
         VStack(spacing: .x2) {
           openRequestFormButton
 
-          if viewModel.isPassportBypassEnabled {
-            secondaryButton(L10n.eidRequestOnSiteProcessUsePassportButton, identifier: .usePassportButton) {
-              viewModel.continueWithPassport()
-            }
-          }
-
-          secondaryButton(L10n.eidRequestNoChipDocumentResidentPermitSkipButton, identifier: .notNowButton) {
+          secondaryButton(L10n.eidRequestOnSiteSkipButton, identifier: .notNowButton) {
             navigator.dismiss()
           }
         }
@@ -61,14 +55,13 @@ struct OnSiteProcessView: View {
     }
     .defaultEidRequestToolbar()
     .navigate(to: $viewModel.destination)
-    .navigationTitle(L10n.eidRequestOnSiteProcessTitle)
+    .navigationTitle(L10n.eidRequestOnSiteScreenTitle)
   }
 
   // MARK: Private
 
   private enum AccessibilityIdentifier: String {
     case openRequestFormButton
-    case usePassportButton
     case notNowButton
   }
 
@@ -109,18 +102,18 @@ struct OnSiteProcessView: View {
 
     var title: String {
       switch self {
-      case .fillForm: L10n.eidRequestOnSiteProcessFillFormCellTitle
-      case .bookAppointment: L10n.eidRequestOnSiteProcessBookAppointmentCellTitle
-      case .visitOffice: L10n.eidRequestOnSiteProcessVisitOfficeCellTitle
-      case .receiveEid: L10n.eidRequestOnSiteProcessReceiveEidCellTitle
+      case .fillForm: L10n.eidRequestOnSiteFillFormCellTitle
+      case .bookAppointment: L10n.eidRequestOnSiteBookAppointmentCellTitle
+      case .visitOffice: L10n.eidRequestOnSiteVisitOfficeCellTitle
+      case .receiveEid: L10n.eidRequestOnSiteReceiveEidCellTitle
       }
     }
 
     var detail: String? {
       switch self {
-      case .fillForm: L10n.eidRequestOnSiteProcessFillFormCellBody
-      case .bookAppointment: L10n.eidRequestOnSiteProcessBookAppointmentCellBody
-      case .visitOffice: L10n.eidRequestOnSiteProcessVisitOfficeCellBody
+      case .fillForm: L10n.eidRequestOnSiteFillFormCellBody
+      case .bookAppointment: L10n.eidRequestOnSiteBookAppointmentCellBody
+      case .visitOffice: L10n.eidRequestOnSiteVisitOfficeCellBody
       case .receiveEid: nil
       }
     }
@@ -134,7 +127,7 @@ struct OnSiteProcessView: View {
     Button {
       openOnsiteRequest()
     } label: {
-      Label(L10n.eidRequestOnSiteProcessOnSiteRequestButton, systemImage: "arrow.up.right")
+      Label(L10n.eidRequestOnSiteRequestButton, systemImage: "arrow.up.right")
         .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity)
     }
@@ -156,7 +149,7 @@ struct OnSiteProcessView: View {
   }
 
   private func openOnsiteRequest() {
-    guard let url = URL(string: L10n.eidRequestOnSiteProcessOnSiteRequestLinkValue) else { return }
+    guard let url = URL(string: L10n.eidRequestOnSiteRequestLinkValue) else { return }
     openURL(url)
   }
 }
@@ -164,11 +157,5 @@ struct OnSiteProcessView: View {
 #Preview {
   NavigationStack {
     OnSiteProcessView(documentSelection: .euEftaResidentPermit)
-  }
-}
-
-#Preview("Passport bypass") {
-  NavigationStack {
-    OnSiteProcessView(documentSelection: .identityCard)
   }
 }

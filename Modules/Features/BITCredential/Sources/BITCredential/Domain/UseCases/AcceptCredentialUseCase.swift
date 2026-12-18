@@ -1,7 +1,7 @@
 import BITActivity
 import BITCredentialShared
-import BITNonCompliance
 import FactoryKit
+import Foundation
 import Spyable
 
 // MARK: - AcceptCredentialUseCaseProtocol
@@ -9,7 +9,7 @@ import Spyable
 @Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol AcceptCredentialUseCaseProtocol: Sendable {
   @discardableResult
-  func callAsFunction(_ credential: VerifiableCredential, actorCompliance: ActorCompliance) async throws -> VerifiableCredential
+  func callAsFunction(_ credential: VerifiableCredential, complianceStatement: Data?) async throws -> VerifiableCredential
 }
 
 // MARK: - AcceptCredentialUseCase
@@ -18,17 +18,19 @@ struct AcceptCredentialUseCase: AcceptCredentialUseCaseProtocol {
 
   // MARK: Internal
 
-  func callAsFunction(_ credential: VerifiableCredential, actorCompliance: ActorCompliance) async throws -> VerifiableCredential {
-    var credentialCopy = credential
-    credentialCopy.progressionState = .accepted
-    let updatedCredential = try await credentialRepository.update(verifiableCredential: credentialCopy)
-    let activity = Activity(credential: credentialCopy, actorCompliance: actorCompliance)
-    try? activityService.create(activity, credentialId: credentialCopy.id)
-    return updatedCredential
+  func callAsFunction(_ credential: VerifiableCredential, complianceStatement: Data?) async throws -> VerifiableCredential {
+    try await credentialRepository.accept(
+      credentialId: credential.id,
+      recordsHistory: isActivityHistoryEnabled(),
+      complianceStatement: complianceStatement)
   }
 
   // MARK: Private
 
   @Injected(\.credentialRepository) private var credentialRepository
-  @Injected(\.activityService) private var activityService
+
+  private func isActivityHistoryEnabled() -> Bool {
+    let getActivityHistoryEnabledSubject = Container.shared.getActivityHistoryEnabledSubjectUseCase()
+    return getActivityHistoryEnabledSubject().value
+  }
 }

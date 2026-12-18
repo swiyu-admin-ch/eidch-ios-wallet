@@ -1,9 +1,10 @@
 import BITCore
-import BITDataStore
+import BITCredentialShared
 import BITEntities
 import Combine
 import FactoryKit
 import Foundation
+import RealmSwift
 
 // MARK: - ActivityRepository
 
@@ -15,42 +16,53 @@ struct ActivityRepository: ActivityRepositoryProtocol, @unchecked Sendable {
 
   let activityHistoryEnabledSubject = CurrentValueSubject<Bool, Never>(UserDefaults.standard.bool(forKey: activityHistoryEnabledKey))
 
-  func create(_ activity: Activity, credentialId: UUID) throws -> UUID {
-    try createImages(from: activity.actorDisplays)
-    let entity = CredentialActivityEntity(activity)
-    try database.save(entity)
-    let credential = try getCredential(for: credentialId)
-    try database.write {
-      snapshot(credential, into: entity)
-      credential.activities.append(entity)
+  func getAll(for credentialId: UUID, limit: Int) async throws -> [ActivityRecord] {
+    guard let credential = try database.get(CredentialEntity.self, forPrimaryKey: credentialId) else {
+      throw ActivityRepositoryError.credentialNotFound
     }
-    return entity.id
+    let batchIds = Array(credential.batches.map(\.id))
+    let issuances = try Array(database.get(IssuanceEntity.self).filter("batch.id IN %@", batchIds)).compactMap(ActivityRecord.init)
+    let presentations = credential.presentations.map(ActivityRecord.init)
+
+    let records = (issuances + presentations).sorted { $0.createdAt > $1.createdAt }
+    return Array(records.prefix(limit))
   }
 
-  func getDetail(_ id: UUID) throws -> ActivityDetail {
-    let entity = try getEntity(id)
-    return try activityDetailFactory(entity)
+  func getDetail(_ id: UUID) async throws -> ActivityDetailRecord {
+    if let issuance = try database.get(IssuanceEntity.self, forPrimaryKey: id) {
+      return try .issuance(IssuanceActivityRecord(issuance))
+    }
+    if let presentation = try database.get(PresentationEntity.self, forPrimaryKey: id) {
+      return .presentation(PresentationActivityRecord(presentation))
+    }
+    throw ActivityRepositoryError.activityNotFound
   }
 
-  func getAll(for credentialId: UUID, limit: Int = Int.max) throws -> [ActivityListItem] {
-    let credential = try getCredential(for: credentialId)
-    return credential.activities
-      .sorted(by: \.createdAt, ascending: false)
-      .prefix(limit)
-      .map(activityListItemFactory.callAsFunction)
+  func delete(_ id: UUID) async throws {
+    if let issuance = try database.get(IssuanceEntity.self, forPrimaryKey: id) {
+      let candidates = OrphanCandidates(issuance)
+      try database.write { realm in
+        realm.delete(issuance)
+        candidates.deleteOrphans(in: realm)
+      }
+      return
+    }
+    guard let presentation = try database.get(PresentationEntity.self, forPrimaryKey: id) else {
+      throw ActivityRepositoryError.activityNotFound
+    }
+    let candidates = OrphanCandidates(presentation)
+    try database.write { realm in
+      realm.delete(presentation)
+      candidates.deleteOrphans(in: realm)
+    }
   }
 
-  func delete(_ id: UUID) throws {
-    let entity = try getEntity(id)
-    let candidates = OrphanCandidates(entity)
-    try database.delete(entity)
-    try databaseCleaner.deleteOrphans(among: candidates)
-  }
-
-  func deleteAll() throws {
-    let activities = try database.get(CredentialActivityEntity.self)
-    try database.delete(activities)
-    try databaseCleaner.deleteAllOrphans()
+  func deleteAll() async throws {
+    try database.write { realm in
+      realm.delete(realm.objects(IssuanceEntity.self))
+      realm.delete(realm.objects(PresentationEntity.self))
+      OrphanCandidates.deleteActivityMediaOrphans(in: realm)
+    }
   }
 
   func isActivityHistoryEnabled() throws -> Bool {
@@ -67,40 +79,6 @@ struct ActivityRepository: ActivityRepositoryProtocol, @unchecked Sendable {
   private static let activityHistoryEnabledKey = "isActivityHistoryEnabled"
 
   @Injected(\.dataStore) private var database
-  @Injected(\.databaseCleaner) private var databaseCleaner
-  @Injected(\.activityListItemFactory) private var activityListItemFactory
-  @Injected(\.activityDetailFactory) private var activityDetailFactory
-
-  private func getCredential(for credentialId: UUID) throws -> CredentialEntity {
-    guard let credential = try database.get(CredentialEntity.self, forPrimaryKey: credentialId) else {
-      throw ActivityRepositoryError.credentialNotFound
-    }
-    return credential
-  }
-
-  private func snapshot(_ credential: CredentialEntity, into entity: CredentialActivityEntity) {
-    entity.credentialRendering = credential.credentialRendering
-    entity.rawCredentialData = credential.rawCredentialData
-    entity.issuer = credential.verifiableCredential?.issuer ?? ""
-  }
-
-  private func getEntity(_ id: UUID) throws -> CredentialActivityEntity {
-    let results = try database.get(CredentialActivityEntity.self, forPrimaryKey: id)
-    guard let entity = results else { throw ActivityRepositoryError.activityNotFound }
-    return entity
-  }
-
-  private func createImages(from actorDisplays: [ActivityActorDisplay]) throws {
-    for display in actorDisplays {
-      guard let data = display.image else { continue }
-
-      let image = ImageEntity(data)
-
-      if try database.get(ImageEntity.self, forPrimaryKey: image.contentHash) != nil { continue }
-
-      try database.save(image)
-    }
-  }
 }
 
 // MARK: - ActivityRepositoryError
@@ -108,11 +86,100 @@ struct ActivityRepository: ActivityRepositoryProtocol, @unchecked Sendable {
 enum ActivityRepositoryError: String, AppError {
   case credentialNotFound = "AC000"
   case activityNotFound = "AC001"
+  case batchNotFound = "AC003"
 
   var failureReason: String? {
     switch self {
     case .credentialNotFound: "Credential was not found in database"
     case .activityNotFound: "Credential activity was not found in database"
+    case .batchNotFound: "Batch of the issuance activity was not found in database"
     }
+  }
+}
+
+// MARK: - ActivityRecord
+
+extension ActivityRecord {
+
+  fileprivate init?(_ issuance: IssuanceEntity) {
+    guard let batch = issuance.batch else { return nil }
+    self.init(id: issuance.id, type: .issuance, createdAt: issuance.createdAt, actor: .issuer(batchId: batch.id))
+  }
+
+  fileprivate init(_ presentation: PresentationEntity) {
+    self.init(
+      id: presentation.id,
+      type: ActivityType(presentation.state),
+      createdAt: presentation.createdAt,
+      actor: .verifier(requestObject: presentation.media.data(of: .authorizationRequest)))
+  }
+}
+
+// MARK: - IssuanceActivityRecord
+
+extension IssuanceActivityRecord {
+
+  fileprivate init(_ issuance: IssuanceEntity) throws {
+    guard let batch = issuance.batch else { throw ActivityRepositoryError.batchNotFound }
+    let credential = batch.credential.first
+    let item = batch.displayItem
+    self.init(
+      id: issuance.id,
+      createdAt: issuance.createdAt,
+      batchId: batch.id,
+      displayedItemId: item?.id,
+      displayedItemPayload: item?.payload,
+      status: batch.status(of: issuance.statusListState, at: issuance.createdAt),
+      issuerDid: credential?.issuerDid ?? "",
+      issuerUrl: credential?.issuerUrl,
+      signedMetadataJwt: batch.media.signedMetadataJwt,
+      ocaBundle: batch.media.data(of: .ocaBundle).flatMap { String(data: $0, encoding: .utf8) },
+      complianceStatement: batch.media.data(of: .nonComplianceTrustListStatement))
+  }
+}
+
+// MARK: - PresentationActivityRecord
+
+extension PresentationActivityRecord {
+
+  fileprivate init(_ presentation: PresentationEntity) {
+    let presented = presentation.batchItems.first
+    self.init(
+      id: presentation.id,
+      type: ActivityType(presentation.state),
+      createdAt: presentation.createdAt,
+      verifierDid: presentation.verifierDid,
+      requestObject: presentation.media.data(of: .authorizationRequest),
+      presentedItemId: presented?.batchItem?.id,
+      status: presented.flatMap { presentedItem in
+        presentedItem.batchItem?.batch.first.map { $0.status(of: presentedItem.statusListState, at: presentation.createdAt) }
+      } ?? .unknown,
+      issuerDid: presented?.batchItem?.batch.first?.credential.first?.issuerDid,
+      complianceStatement: presentation.media.data(of: .nonComplianceTrustListStatement))
+  }
+}
+
+// MARK: - ActivityType
+
+extension ActivityType {
+  fileprivate init(_ state: PresentationEntity.State) {
+    self = switch state {
+    case .accepted: .presentationAccepted
+    case .declined: .presentationDeclined
+    }
+  }
+}
+
+// MARK: - MediaEntity
+
+extension List<MediaEntity> {
+
+  fileprivate var signedMetadataJwt: String? {
+    guard let metadata = first(where: { $0.type == .issuerMetadata }), metadata.mimeType == MimeType.jwt.rawValue else { return nil }
+    return String(data: metadata.data, encoding: .utf8)
+  }
+
+  fileprivate func data(of type: MediaEntity.MediaType) -> Data? {
+    first { $0.type == type }?.data
   }
 }

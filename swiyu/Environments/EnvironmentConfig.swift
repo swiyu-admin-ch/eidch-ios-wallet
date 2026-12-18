@@ -12,10 +12,10 @@ struct EnvironmentFeatureFlags: Sendable {
   let isVersionEnforcementEnabled: Bool
   let isProximityEnabled: Bool
   let isBatchIssuanceEnabled: Bool
-  let isLottieViewerEnabled: Bool
   let isOTPSkipEnabled: Bool
   let isOTPDebugToggleEnabled: Bool
   let isBackupEnabled: Bool
+  let isVcMigrationTestingEnabled: Bool
 }
 
 // MARK: - EnvironmentBaseURLs

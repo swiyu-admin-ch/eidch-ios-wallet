@@ -1,46 +1,45 @@
-// swiftlint:disable implicitly_unwrapped_optional
 import FactoryKit
-import Spyable
-import XCTest
+import FactoryTesting
+import Foundation
+import Testing
 @testable import BITActivity
 @testable import BITTestingCore
 
-final class DeleteActivityUseCaseTests: XCTestCase {
+@Suite(.container)
+struct DeleteActivityUseCaseTests {
 
-  // MARK: Internal
+  // MARK: Lifecycle
 
-  override func setUp() {
-    Container.shared.reset()
-    registerMocks()
+  init() {
+    let repository = ActivityRepositoryProtocolSpy()
+    Container.shared.activityRepository.register { repository }
+    self.repository = repository
     useCase = DeleteActivityUseCase()
   }
 
-  func testCallAsFunction_success_passesArguments() throws {
-    try useCase(activityIdMock)
+  // MARK: Internal
 
-    XCTAssertEqual(repositorySpy.deleteCallsCount, 1)
-    XCTAssertEqual(repositorySpy.deleteReceivedId, activityIdMock)
+  @Test
+  func callAsFunction_deletesTheActivity() async throws {
+    let id = UUID()
+
+    try await useCase(id)
+
+    #expect(repository.deleteCallsCount == 1)
+    #expect(repository.deleteReceivedId == id)
   }
 
-  func testCallAsFunction_repositoryError_throwsError() throws {
-    repositorySpy.deleteThrowableError = TestingError.error
+  @Test
+  func callAsFunction_repositoryFails_throws() async {
+    repository.deleteThrowableError = TestingError.error
 
-    XCTAssertThrowsError(try useCase(activityIdMock)) { error in
-      XCTAssertEqual(error as? TestingError, .error)
+    await #expect(throws: TestingError.error) {
+      try await useCase(UUID())
     }
   }
 
   // MARK: Private
 
-  private var activityIdMock = UUID()
-
-  private var repositorySpy: ActivityRepositoryProtocolSpy!
-
-  private var useCase: DeleteActivityUseCase!
-
-  private func registerMocks() {
-    let repositorySpy = ActivityRepositoryProtocolSpy()
-    self.repositorySpy = repositorySpy
-    Container.shared.activityRepository.register { repositorySpy }
-  }
+  private let repository: ActivityRepositoryProtocolSpy
+  private let useCase: DeleteActivityUseCase
 }

@@ -2,6 +2,7 @@ import BITAnyCredentialFormat
 import BITCore
 import BITCredentialShared
 import BITJWT
+import BITNetworking
 import BITOpenID
 import BITSdJWT
 import FactoryKit
@@ -27,18 +28,31 @@ struct RefreshDeferredCredentialUseCase: RefreshDeferredCredentialUseCaseProtoco
       return
     }
 
+    let metadataJws: JWS<CredentialIssuerMetadataJWT>
+    let anyCredentialResult: FetchAnyCredentialResult.Credentials
     do {
-      let (metadataJws, anyCredentialResult) = try await fetchDeferredCredentialService(for: deferredCredential)
-      switch anyCredentialResult {
-      case .credential(let credentials):
-        try await generateCredential(from: credentials, deferredCredential: deferredCredential, metadataJws: metadataJws)
-      case .deferred(let deferredCredentialContext):
-        try await updateDeferredCredential(deferredCredential, metadataJws: metadataJws, context: deferredCredentialContext)
-      }
-    } catch OpenID4VCIRepositoryError.invalidCredential {
+      (metadataJws, anyCredentialResult) = try await fetchDeferredCredentialService(for: deferredCredential)
+    } catch OpenID4VCIRepositoryError.invalidCredential, OpenID4VCIRepositoryError.invalidTransactionId {
       return try await updateState(for: deferredCredential, to: .invalid)
+    } catch let error as NetworkError where error.status == .noConnection || error.status == .timeout {
+      return try await updateState(for: deferredCredential, to: .inProgress)
     } catch {
       return try await updateState(for: deferredCredential, to: .issuanceFailed)
+    }
+
+    switch anyCredentialResult {
+    case .credential(let credentials):
+      do {
+        try await generateCredential(from: credentials, deferredCredential: deferredCredential, metadataJws: metadataJws)
+      } catch {
+        try await updateState(for: deferredCredential, to: .walletError)
+      }
+    case .deferred(let deferredCredentialContext):
+      do {
+        try await updateDeferredCredential(deferredCredential, metadataJws: metadataJws, context: deferredCredentialContext)
+      } catch {
+        try await updateState(for: deferredCredential, to: .inProgress)
+      }
     }
   }
 
@@ -62,7 +76,6 @@ struct RefreshDeferredCredentialUseCase: RefreshDeferredCredentialUseCaseProtoco
   @Injected(\.credentialGenerator) private var credentialGenerator: CredentialGeneratorProtocol
   @Injected(\.checkAndUpdateCredentialStatusUseCase) private var checkAndUpdateCredentialStatusUseCase: CheckAndUpdateCredentialStatusUseCaseProtocol
   @Injected(\.mapCredentialsToKeyBindingsUseCase) private var mapCredentialsToKeyBindingsUseCase: MapCredentialsToKeyBindingsUseCaseProtocol
-  @Injected(\.jwsSignatureValidator) private var jwsSignatureValidator: JWSSignatureValidatorProtocol
   @Injected(\.actorIdentityValidator) private var actorIdentityValidator
   @Injected(\.protectedIssuanceValidator) private var protectedIssuanceValidator: ProtectedIssuanceValidatorProtocol
 
@@ -72,7 +85,7 @@ struct RefreshDeferredCredentialUseCase: RefreshDeferredCredentialUseCaseProtoco
     }
 
     let interval = TimeInterval(credential.pollingInterval)
-    return Date() >= polledAt.addingTimeInterval(interval)
+    return Container.shared.currentDate() >= polledAt.addingTimeInterval(interval)
   }
 
   private func generateCredential(
@@ -90,7 +103,9 @@ struct RefreshDeferredCredentialUseCase: RefreshDeferredCredentialUseCaseProtoco
     let anyCredential = firstCredentialWithKeyBinding.credential
     try actorIdentityValidator.validate(issuerDid: anyCredential.issuer, metadataJws: metadataJws)
 
-    try await validateCredentials(credentials)
+    guard credentials.allSatisfy({ $0 is VcSdJWS }) else {
+      throw FetchAnyVerifiableCredentialError.validationFailed
+    }
 
     let metadataWrapper = try createMetadataWrapper(for: deferredCredential, metadataJws: metadataJws)
     try await protectedIssuanceValidator(issuerDid: anyCredential.issuer, vcSchemaId: anyCredential.vcSchemaId, metadataWrapper: metadataWrapper)
@@ -105,28 +120,8 @@ struct RefreshDeferredCredentialUseCase: RefreshDeferredCredentialUseCaseProtoco
 
     credential.progressionState = .unaccepted
 
-    let savedCredential = try await credentialRepository.create(verifiableCredential: credential)
-    try await credentialRepository.delete(deferredCredential.id, deleteKeyPairs: false)
+    let savedCredential = try await credentialRepository.markDeferredAsIssued(id: deferredCredential.id, with: credential)
     _ = try? await checkAndUpdateCredentialStatusUseCase(for: savedCredential)
-  }
-
-  private func validateCredentials(_ credentials: [AnyCredential]) async throws {
-    let vcSdJwsCredentials = try credentials.map {
-      guard let vcSdJWS = $0 as? VcSdJWS else {
-        throw FetchAnyVerifiableCredentialError.validationFailed
-      }
-      return vcSdJWS
-    }
-
-    try await withThrowingTaskGroup(of: Void.self) { group in
-      for credential in vcSdJwsCredentials {
-        group.addTask {
-          try await jwsSignatureValidator.validate(credential)
-        }
-      }
-
-      try await group.waitForAll()
-    }
   }
 
   private func mapBatchCredentialsToKeyBindings(_ credentials: [AnyCredential], deferredKeyBindings: [KeyBinding]) throws -> [CredentialWithKeyBinding] {
@@ -145,10 +140,7 @@ struct RefreshDeferredCredentialUseCase: RefreshDeferredCredentialUseCaseProtoco
     context: DeferredCredentialContext) async throws
   {
     guard deferredCredential.transactionId == context.transactionId else {
-      var invalidCredential = deferredCredential
-      invalidCredential.progressionState = .invalid
-
-      try await credentialRepository.update(deferredCredential: invalidCredential)
+      try await credentialRepository.updateProgressionState(.invalid, deferredCredentialId: deferredCredential.id)
       return
     }
 
@@ -167,11 +159,11 @@ struct RefreshDeferredCredentialUseCase: RefreshDeferredCredentialUseCaseProtoco
       rawVcSchema: rawVcSchema,
       metadataWrapper: metadataWrapper,
       authentication: authentication)
-    credential.polledAt = Date()
+    credential.polledAt = Container.shared.currentDate()
     credential.pollingInterval = context.interval
     credential.id = deferredCredential.id
 
-    try await credentialRepository.update(deferredCredential: credential)
+    try await credentialRepository.updatePendingDeferred(credential)
   }
 
   private func createMetadataWrapper(for deferredCredential: DeferredCredential, metadataJws: JWS<CredentialIssuerMetadataJWT>) throws -> CredentialIssuerMetadataWrapper {
@@ -183,10 +175,7 @@ struct RefreshDeferredCredentialUseCase: RefreshDeferredCredentialUseCaseProtoco
   }
 
   private func updateState(for deferredCredential: DeferredCredential, to state: DeferredCredential.ProgressionState) async throws {
-    var credential = deferredCredential
-    credential.progressionState = state
-
-    try await credentialRepository.update(deferredCredential: credential)
+    try await credentialRepository.updateProgressionState(state, deferredCredentialId: deferredCredential.id)
   }
 }
 

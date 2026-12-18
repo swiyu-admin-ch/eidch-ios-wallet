@@ -89,6 +89,22 @@ struct DeferredCredentialViewModelTests {
   }
 
   @Test
+  func walletError_looksLikeIssuanceFailed() {
+    var walletError = DeferredCredential.Mock.sample
+    walletError.progressionState = .walletError
+    var issuanceFailed = DeferredCredential.Mock.sample
+    issuanceFailed.progressionState = .issuanceFailed
+
+    let viewModel = DeferredCredentialViewModel(credential: walletError)
+    let issuanceFailedViewModel = DeferredCredentialViewModel(credential: issuanceFailed)
+
+    #expect(viewModel.statusText == issuanceFailedViewModel.statusText)
+    #expect(viewModel.statusTextAlt == issuanceFailedViewModel.statusTextAlt)
+    #expect(viewModel.statusImage == Assets.statusRejected.swiftUIImage)
+    #expect(viewModel.statusBadgeStyle == .error)
+  }
+
+  @Test
   func statusBadgeType_isPlainWithStatusStyle() {
     let viewModel = DeferredCredentialViewModel(credential: .Mock.sample)
 

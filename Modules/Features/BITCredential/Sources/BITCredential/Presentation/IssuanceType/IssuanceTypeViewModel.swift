@@ -71,11 +71,10 @@ final class IssuanceTypeViewModel: ViewModel {
     defer { isRefreshing = false }
 
     do {
-      guard let credential = try await getCredentialUseCase(id: credentialId) as? VerifiableCredential else {
-        throw IssuanceTypeViewModelError.invalidCredential
+      let refreshedCredential = try await refreshCredentialUseCase(credentialId: credentialId)
+      guard refreshedCredential.refreshedAt != refreshedAt else {
+        throw IssuanceTypeViewModelError.credentialNotRefreshed
       }
-
-      _ = try await refreshCredentialUseCase(credential)
       try await prepareCredentialIssuanceSummaryState()
 
       notificationState = .success
@@ -88,10 +87,10 @@ final class IssuanceTypeViewModel: ViewModel {
   // MARK: Private
 
   private let credentialId: UUID
+  private var refreshedAt: Date?
 
   @ObservationIgnored @Injected(\.getCredentialIssuanceSummaryUseCase) private var getCredentialIssuanceSummaryUseCase: GetCredentialIssuanceSummaryUseCaseProtocol
   @ObservationIgnored @Injected(\.getCredentialRefreshThresholdUseCase) private var getCredentialRefreshThresholdUseCase: GetCredentialRefreshThresholdUseCaseProtocol
-  @ObservationIgnored @Injected(\.getCredentialUseCase) private var getCredentialUseCase: GetCredentialUseCaseProtocol
   @ObservationIgnored @Injected(\.refreshCredentialUseCase) private var refreshCredentialUseCase: RefreshVerifiableCredentialUseCaseProtocol
 
   private func issuanceDate(from summary: CredentialIssuanceSummary) -> IssuanceDate {
@@ -103,7 +102,7 @@ final class IssuanceTypeViewModel: ViewModel {
     } else {
       IssuanceDate(
         sectionTitle: L10n.credentialIssuanceSectionTitle,
-        cellTitle: L10n.credentialIssuanceDateCellTitle,
+        cellTitle: L10n.credentialIssuedOnCellTitle,
         value: summary.issuedAt.formatted(.numericDateAndTime))
     }
   }
@@ -121,6 +120,7 @@ final class IssuanceTypeViewModel: ViewModel {
 
   private func prepareCredentialIssuanceSummaryState() async throws {
     let summary = try await getCredentialIssuanceSummaryUseCase(for: credentialId)
+    refreshedAt = summary.refreshedAt
     state = .result(type: type(from: summary), issuanceDate: issuanceDate(from: summary))
   }
 }
@@ -128,11 +128,11 @@ final class IssuanceTypeViewModel: ViewModel {
 // MARK: - IssuanceTypeViewModelError
 
 enum IssuanceTypeViewModelError: String, AppError {
-  case invalidCredential = "IT000"
+  case credentialNotRefreshed = "IT001"
 
   var failureReason: String? {
     switch self {
-    case .invalidCredential: "Other credential type than verifiable credential received in issuance type view"
+    case .credentialNotRefreshed: "Credential was returned unchanged by the refresh, so it was not refreshed"
     }
   }
 }

@@ -39,6 +39,10 @@ struct EIDRequestDestinationView: View {
       DocumentSelectionView(residenceStatus: residenceStatus)
     case .chipSymbolConfirmation(let documentSelection):
       ChipSymbolConfirmationView(documentSelection: documentSelection)
+    case .swissPassportDocumentSection(let documentSelection):
+      SwissPassportDocumentSectionView(documentSelection: documentSelection)
+    case .onSiteProcessIntroduction(let documentSelection):
+      OnSiteProcessIntroductionView(documentSelection: documentSelection)
     case .onSiteProcess(let documentSelection):
       OnSiteProcessView(documentSelection: documentSelection)
     case .mrzMockData:

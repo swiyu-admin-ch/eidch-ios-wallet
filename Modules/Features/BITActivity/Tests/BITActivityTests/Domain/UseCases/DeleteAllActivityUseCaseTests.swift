@@ -1,43 +1,42 @@
-// swiftlint:disable implicitly_unwrapped_optional
 import FactoryKit
-import Spyable
-import XCTest
+import FactoryTesting
+import Foundation
+import Testing
 @testable import BITActivity
 @testable import BITTestingCore
 
-final class DeleteAllActivityUseCaseTests: XCTestCase {
+@Suite(.container)
+struct DeleteAllActivityUseCaseTests {
 
-  // MARK: Internal
+  // MARK: Lifecycle
 
-  override func setUp() {
-    Container.shared.reset()
-    registerMocks()
+  init() {
+    let repository = ActivityRepositoryProtocolSpy()
+    Container.shared.activityRepository.register { repository }
+    self.repository = repository
     useCase = DeleteAllActivitiesUseCase()
   }
 
-  func testCallAsFunction_success_callsCount() throws {
-    try useCase()
+  // MARK: Internal
 
-    XCTAssertEqual(repositorySpy.deleteAllCallsCount, 1)
+  @Test
+  func callAsFunction_deletesEveryActivity() async throws {
+    try await useCase()
+
+    #expect(repository.deleteAllCallsCount == 1)
   }
 
-  func testCallAsFunction_repositoryError_throwsError() throws {
-    repositorySpy.deleteAllThrowableError = TestingError.error
+  @Test
+  func callAsFunction_repositoryFails_throws() async {
+    repository.deleteAllThrowableError = TestingError.error
 
-    XCTAssertThrowsError(try useCase()) { error in
-      XCTAssertEqual(error as? TestingError, .error)
+    await #expect(throws: TestingError.error) {
+      try await useCase()
     }
   }
 
   // MARK: Private
 
-  private var repositorySpy: ActivityRepositoryProtocolSpy!
-
-  private var useCase: DeleteAllActivitiesUseCase!
-
-  private func registerMocks() {
-    let repositorySpy = ActivityRepositoryProtocolSpy()
-    self.repositorySpy = repositorySpy
-    Container.shared.activityRepository.register { repositorySpy }
-  }
+  private let repository: ActivityRepositoryProtocolSpy
+  private let useCase: DeleteAllActivitiesUseCase
 }

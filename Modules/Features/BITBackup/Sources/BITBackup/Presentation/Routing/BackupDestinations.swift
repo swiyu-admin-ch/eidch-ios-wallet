@@ -10,7 +10,7 @@ public enum BackupDestinations: Hashable {
   case recoveryKey
   case showRecoveryKey
   case recoveryKeyConfirmation
-  case creation
+  case creation(recoveryKey: String)
 
   // MARK: Public
 
@@ -18,8 +18,9 @@ public enum BackupDestinations: Hashable {
     switch (lhs, rhs) {
     case (.passwordConfirmation(let lhsViewModel, let lhsMessage, _, _), .passwordConfirmation(let rhsViewModel, let rhsMessage, _, _)):
       lhsViewModel === rhsViewModel && lhsMessage == rhsMessage
-    case (.creation, .creation),
-         (.recoveryKey, .recoveryKey),
+    case (.creation(let lhsKey), .creation(let rhsKey)):
+      lhsKey == rhsKey
+    case (.recoveryKey, .recoveryKey),
          (.recoveryKeyConfirmation, .recoveryKeyConfirmation),
          (.showRecoveryKey, .showRecoveryKey):
       true
@@ -40,8 +41,9 @@ public enum BackupDestinations: Hashable {
       hasher.combine("showRecoveryKey")
     case .recoveryKeyConfirmation:
       hasher.combine("recoveryKeyConfirmation")
-    case .creation:
+    case .creation(let recoveryKey):
       hasher.combine("creation")
+      hasher.combine(recoveryKey)
     }
   }
 }
@@ -68,8 +70,8 @@ extension BackupDestinations: NavigationDestination {
       BackupRecoveryKeyView(mode: .viewOnly)
     case .recoveryKeyConfirmation:
       BackupRecoveryKeyConfirmationView()
-    case .creation:
-      BackupCreationView()
+    case .creation(let recoveryKey):
+      BackupCreationView(recoveryKey: recoveryKey)
     }
   }
 }

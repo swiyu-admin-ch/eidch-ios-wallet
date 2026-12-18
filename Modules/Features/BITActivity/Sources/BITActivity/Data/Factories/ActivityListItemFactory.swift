@@ -1,5 +1,4 @@
-import BITEntities
-import FactoryKit
+import BITCredentialShared
 import Foundation
 import Spyable
 
@@ -7,24 +6,17 @@ import Spyable
 
 @Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol ActivityListItemFactoryProtocol: Sendable {
-  func callAsFunction(_ entity: CredentialActivityEntity) -> ActivityListItem
+  func callAsFunction(_ record: ActivityRecord, actorDisplays: [ActivityActorDisplay]) -> ActivityListItem
 }
 
 // MARK: - ActivityListItemFactory
 
 struct ActivityListItemFactory: ActivityListItemFactoryProtocol {
-
-  // MARK: Internal
-
-  func callAsFunction(_ entity: CredentialActivityEntity) -> ActivityListItem {
+  func callAsFunction(_ record: ActivityRecord, actorDisplays: [ActivityActorDisplay]) -> ActivityListItem {
     ActivityListItem(
-      id: entity.id,
-      type: ActivityType(rawValue: entity.type) ?? .issuance,
-      createdAt: entity.createdAt,
-      actorDisplay: entity.actorDisplays.findDisplayWithFallback().map(displayFactory.callAsFunction))
+      id: record.id,
+      type: record.type,
+      createdAt: record.createdAt,
+      actorDisplay: actorDisplays.findActorDisplayWithFallback())
   }
-
-  // MARK: Private
-
-  @Injected(\.activityActorDisplayFactory) private var displayFactory
 }

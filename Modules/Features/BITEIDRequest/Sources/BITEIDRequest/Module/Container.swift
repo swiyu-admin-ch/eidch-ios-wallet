@@ -32,8 +32,12 @@ extension Container {
     self { CameraAccessibilityFeedback() }
   }
 
+  var walletPairingAccessibilityFeedback: Factory<WalletPairingAccessibilityFeedbackProtocol> {
+    self { WalletPairingAccessibilityFeedback() }
+  }
+
   var cameraOffDebounceDuration: Factory<Duration> {
-    self { .seconds(2) }
+    self { .seconds(4) }
   }
 
   var recordDocumentViewModel: Factory<RecordDocumentViewModel> {
@@ -90,6 +94,14 @@ extension Container {
 
   var chipSymbolConfirmationViewModel: ParameterFactory<DocumentSelection, ChipSymbolConfirmationViewModel> {
     self { ChipSymbolConfirmationViewModel(documentSelection: $0) }
+  }
+
+  var onSiteProcessIntroductionViewModel: ParameterFactory<DocumentSelection, OnSiteProcessIntroductionViewModel> {
+    self { OnSiteProcessIntroductionViewModel(documentSelection: $0) }
+  }
+
+  var swissPassportDocumentSectionViewModel: ParameterFactory<DocumentSelection, SwissPassportDocumentSectionViewModel> {
+    self { SwissPassportDocumentSectionViewModel(documentSelection: $0) }
   }
 
   var onSiteProcessViewModel: ParameterFactory<DocumentSelection, OnSiteProcessViewModel> {
@@ -245,6 +257,10 @@ extension Container {
   var scanDelay: Factory<UInt64> {
     self { 1_500_000_000 }
       .context(.test) { 10 }
+  }
+
+  var sdkInitializationTimeout: Factory<UInt64> {
+    self { 10_000_000_000 }
   }
 
   var submitEIDRequestFileUseCase: Factory<SubmitEIDRequestFileUseCaseProtocol> {

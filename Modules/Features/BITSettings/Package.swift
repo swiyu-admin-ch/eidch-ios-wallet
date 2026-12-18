@@ -26,7 +26,6 @@ let package = Package(
     .package(url: "https://github.com/hmlongco/Factory", exact: "3.4.0"),
     .package(url: "https://github.com/hmlongco/Navigator", exact: "2.0.2"),
     .package(url: "https://github.com/Matejkob/swift-spyable", exact: "0.9.0"),
-    .package(url: "https://github.com/airbnb/lottie-ios", exact: "4.5.1"),
   ],
   targets: [
     .target(
@@ -44,7 +43,6 @@ let package = Package(
         .product(name: "FactoryKit", package: "Factory"),
         .product(name: "Spyable", package: "swift-spyable"),
         .product(name: "NavigatorUI", package: "Navigator"),
-        .product(name: "Lottie", package: "lottie-ios"),
       ],
       resources: [.process("Resources")]),
     .testTarget(

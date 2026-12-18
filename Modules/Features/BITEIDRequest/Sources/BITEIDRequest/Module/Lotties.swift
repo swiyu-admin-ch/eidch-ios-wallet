@@ -9,7 +9,9 @@ import Foundation
 @MainActor
 enum Lotties {
   static let confirmIdentity = LottieView(animationFile: "confirm-identity-light", darkModeFile: "confirm-identity-dark", in: BundleToken.bundle)
-  static let readPassNfc = LottieView(animationFile: "read-pass-nfc-light", darkModeFile: "read-pass-nfc-dark", in: BundleToken.bundle)
+  static let nfcReadId = LottieView(animationFile: "nfc-read-id-light", darkModeFile: "nfc-read-id-dark", in: BundleToken.bundle)
+  static let nfcReadPass = LottieView(animationFile: "nfc-read-pass-light", darkModeFile: "nfc-read-pass-dark", in: BundleToken.bundle)
+  static let nfcReadPermit = LottieView(animationFile: "nfc-read-permit-light", darkModeFile: "nfc-read-permit-dark", in: BundleToken.bundle)
   static let recordDoc = LottieView(animationFile: "record-doc-light", darkModeFile: "record-doc-dark", in: BundleToken.bundle)
   static let recordPass = LottieView(animationFile: "record-pass-light", darkModeFile: "record-pass-dark", in: BundleToken.bundle)
   static let scanDocBack = LottieView(animationFile: "scan-doc-back-light", darkModeFile: "scan-doc-back-dark", in: BundleToken.bundle)

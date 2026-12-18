@@ -15,7 +15,10 @@ public protocol RequestPushPermissionUseCaseProtocol: Sendable {
 struct RequestPushPermissionUseCase: RequestPushPermissionUseCaseProtocol {
   func callAsFunction() async throws -> Bool {
     defer {
-      NotificationCenter.default.post(name: .permissionAlertFinished, object: nil)
+      Task {
+        try? await Task.sleep(for: .seconds(1))
+        NotificationCenter.default.post(name: .permissionAlertFinished, object: nil)
+      }
     }
 
     NotificationCenter.default.post(name: .permissionAlertPresented, object: nil)

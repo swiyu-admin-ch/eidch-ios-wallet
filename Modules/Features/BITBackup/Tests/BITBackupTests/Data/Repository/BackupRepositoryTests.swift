@@ -1,5 +1,4 @@
 import BITCore
-import BITDataStore
 import BITEntities
 import FactoryKit
 import FactoryTesting
@@ -142,6 +141,20 @@ struct BackupRepositoryTests {
     #expect(entity.lastCreatedAt == Self.dateMock)
     #expect(entity.id == id)
     #expect(realm.objects(BackupMetadataEntity.self).count == 1)
+  }
+
+  @Test
+  func updateLastCreatedAt_repositoryThrows_throws() {
+    Container.shared.realmDataStoreConfiguration.register {
+      Realm.Configuration(fileURL: FileManager.default.temporaryDirectory)
+    }
+
+    #expect {
+      try repository.updateLastCreatedAt()
+    } throws: { error in
+      guard case BackupError.metadataUpdateFailed = error else { return false }
+      return true
+    }
   }
 
   // MARK: Private

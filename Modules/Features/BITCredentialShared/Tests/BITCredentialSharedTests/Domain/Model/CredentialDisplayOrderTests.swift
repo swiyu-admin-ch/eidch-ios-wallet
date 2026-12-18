@@ -49,7 +49,7 @@ struct CredentialDisplayOrderTests {
     #expect(credential.displayOrder == .inProgress)
   }
 
-  @Test(arguments: [DeferredCredential.ProgressionState.invalid, .issuanceFailed])
+  @Test(arguments: [DeferredCredential.ProgressionState.invalid, .issuanceFailed, .walletError])
   func displayOrder_failedDeferredCredential_isRejected(state: DeferredCredential.ProgressionState) {
     let credential = makeDeferred(progressionState: state)
 
@@ -86,7 +86,6 @@ struct CredentialDisplayOrderTests {
     DeferredCredential(
       transactionId: "transactionId",
       progressionState: progressionState,
-      endpoint: "https://endpoint",
       format: .vcSdJwt,
       issuerUrl: issuerUrl,
       authentication: CredentialAuthentication(accessToken: "accessToken"))

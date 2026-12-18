@@ -28,7 +28,7 @@ struct SwissProfileStatusEvaluatorTests {
   func callAsFunction_matchingProfile_returnsProfileStatus() async {
     let result = await evaluator(credentialMock)
 
-    #expect(result == .deprecated)
+    #expect(result?.kind == .deprecated)
 
     #expect(swissProfileLifecycleRepository.fetchSwissProfilesCallsCount == 1)
     #expect(swissProfileLifecycleRepository.fetchSwissProfilesReceivedType == .verifiableCredential)
@@ -42,7 +42,7 @@ struct SwissProfileStatusEvaluatorTests {
   func callAsFunction_anyCredential_returnsProfileStatus() async {
     let result = await evaluator(anyCredential: anyCredentialMock)
 
-    #expect(result == .deprecated)
+    #expect(result?.kind == .deprecated)
 
     #expect(swissProfileLifecycleRepository.fetchSwissProfilesCallsCount == 1)
     #expect(swissProfileLifecycleRepository.fetchSwissProfilesReceivedType == .verifiableCredential)
@@ -52,12 +52,12 @@ struct SwissProfileStatusEvaluatorTests {
 
   @Test
   func callAsFunction_multipleProfiles_returnsCorrectProfileStatus() async {
-    let olderProfile = SwissProfile(type: .verifiableCredential, status: .endOfLife, version: "0.1")
+    let olderProfile = SwissProfile(type: .verifiableCredential, version: "0.1", status: SwissProfile.Status(kind: .endOfLife))
     swissProfileLifecycleRepository.fetchSwissProfilesReturnValue = [olderProfile, profileMock]
 
     let result = await evaluator(credentialMock)
 
-    #expect(result == .deprecated)
+    #expect(result?.kind == .deprecated)
   }
 
   @Test
@@ -66,7 +66,7 @@ struct SwissProfileStatusEvaluatorTests {
 
     let result = await evaluator(credentialMock)
 
-    #expect(result == .current)
+    #expect(result?.kind == .current)
   }
 
   @Test
@@ -75,7 +75,7 @@ struct SwissProfileStatusEvaluatorTests {
 
     let result = await evaluator(credentialMock)
 
-    #expect(result == .current)
+    #expect(result?.kind == .current)
   }
 
   @Test
@@ -84,7 +84,7 @@ struct SwissProfileStatusEvaluatorTests {
 
     let result = await evaluator(credentialMock)
 
-    #expect(result == .current)
+    #expect(result?.kind == .current)
   }
 
   @Test
@@ -148,7 +148,7 @@ struct SwissProfileStatusEvaluatorTests {
   private static let rawProfileMock = "\(SwissProfile.ProfileType.verifiableCredential.rawValue):\(versionMock)"
 
   private let credentialMock = VerifiableCredential.Mock.sample
-  private let profileMock = SwissProfile(type: .verifiableCredential, status: .deprecated, version: versionMock)
+  private let profileMock = SwissProfile(type: .verifiableCredential, version: versionMock, status: SwissProfile.Status(kind: .deprecated))
   private let anyCredentialMock = MockAnyCredential(swissProfileVersion: rawProfileMock)
 
   private var evaluator: SwissProfileStatusEvaluator!

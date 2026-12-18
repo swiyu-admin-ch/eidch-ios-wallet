@@ -133,6 +133,37 @@ final class SubmitEIDRequestFilesViewModelTests: XCTestCase {
     XCTAssertTrue(failedFiles.contains { $0.file.id == mockFileId3 })
   }
 
+  func testSubmit_validCaseId_fetchesRequestStatus() async {
+    await viewModel.submit()
+
+    XCTAssertEqual(fetchEIDRequestStatusUseCase.executeForCallsCount, 1)
+    XCTAssertEqual(fetchEIDRequestStatusUseCase.executeForReceivedCaseId, mockCaseId)
+  }
+
+  func testSubmit_stateNotAutoVerification_routeToTimeout() async {
+    fetchEIDRequestStatusUseCase.executeForReturnValue = .Mock.createSample(state: .expired)
+
+    await viewModel.submit()
+
+    XCTAssertEqual(viewModel.destination, .timeout)
+    XCTAssertFalse(getEIDRequestFilesUseCase.executeCaseIdCalled)
+    XCTAssertFalse(submitEIDRequestFileUseCase.executeCaseIdFileAuthJwtCalled)
+    XCTAssertFalse(submitEIDRequestUseCase.callAsFunctionCaseIdAuthJwtFilesCalled)
+  }
+
+  func testSubmit_fetchStatusThrowsError_routeToError() async {
+    fetchEIDRequestStatusUseCase.executeForThrowableError = TestingError.error
+
+    await viewModel.submit()
+
+    guard case .error(.retry) = viewModel.destination else {
+      return XCTFail("viewModel.destination should be .error(.retry)")
+    }
+    XCTAssertFalse(getEIDRequestFilesUseCase.executeCaseIdCalled)
+    XCTAssertFalse(submitEIDRequestFileUseCase.executeCaseIdFileAuthJwtCalled)
+    XCTAssertFalse(submitEIDRequestUseCase.callAsFunctionCaseIdAuthJwtFilesCalled)
+  }
+
   func testSubmit_validCaseId_callsGetEIDRequestFiles() async {
     await viewModel.submit()
 
@@ -187,17 +218,43 @@ final class SubmitEIDRequestFilesViewModelTests: XCTestCase {
     XCTAssertEqual(submitEIDRequestFileUseCase.executeCaseIdFileAuthJwtReceivedArguments?.file.id, mockFile1.id)
   }
 
-  func testSubmit_duplicateFileNames_submitsLargestFile() async {
-    let smallerFile = EIDRequestCaseFile(fileName: "duplicate.jpg", mime: .jpg, data: Data([0x01]), category: .documentScan)
-    let largerFile = EIDRequestCaseFile(fileName: "duplicate.jpg", mime: .jpg, data: Data([0x01, 0x02]), category: .documentScan)
-    registerSIDFiles(allowedFiles: ["duplicate.jpg"])
-    getEIDRequestFilesUseCase.executeCaseIdReturnValue = [smallerFile, largerFile]
+  func testSubmit_resultFilesWithNonDocumentScanCategory_areNotSubmitted() async {
+    let resultJson = EIDRequestCaseFile.Mock.sample(name: EIDRequestCaseFile.resultJsonFileName, category: .nfcScan)
+    let resultXml = EIDRequestCaseFile.Mock.sample(name: EIDRequestCaseFile.resultXmlFileName, category: .other)
+    registerSIDFiles(allowedFiles: [mockFile1.fileName, resultJson.fileName, resultXml.fileName])
+    getEIDRequestFilesUseCase.executeCaseIdReturnValue = [mockFile1, resultJson, resultXml]
 
     viewModel = SubmitEIDRequestFilesViewModel()
     await viewModel.submit()
 
     XCTAssertEqual(submitEIDRequestFileUseCase.executeCaseIdFileAuthJwtCallsCount, 1)
-    XCTAssertEqual(submitEIDRequestFileUseCase.executeCaseIdFileAuthJwtReceivedArguments?.file.id, largerFile.id)
+    XCTAssertEqual(submitEIDRequestFileUseCase.executeCaseIdFileAuthJwtReceivedArguments?.file.id, mockFile1.id)
+  }
+
+  func testSubmit_resultFilesWithDocumentScanCategory_areSubmitted() async {
+    let resultJson = EIDRequestCaseFile.Mock.sample(name: EIDRequestCaseFile.resultJsonFileName, category: .documentScan)
+    let resultXml = EIDRequestCaseFile.Mock.sample(name: EIDRequestCaseFile.resultXmlFileName, category: .documentScan)
+    registerSIDFiles(allowedFiles: [resultJson.fileName, resultXml.fileName])
+    getEIDRequestFilesUseCase.executeCaseIdReturnValue = [resultJson, resultXml]
+
+    viewModel = SubmitEIDRequestFilesViewModel()
+    await viewModel.submit()
+
+    XCTAssertEqual(submitEIDRequestFileUseCase.executeCaseIdFileAuthJwtCallsCount, 2)
+    XCTAssertEqual(Set(viewModel.fileUploads.keys), [resultJson.id, resultXml.id])
+  }
+
+  func testSubmit_duplicateFileNames_submitsNewestFile() async {
+    let olderFile = EIDRequestCaseFile(fileName: "duplicate.jpg", mime: .jpg, data: Data([0x01]), category: .documentScan)
+    let newerFile = EIDRequestCaseFile(fileName: "duplicate.jpg", mime: .jpg, data: Data([0x02]), category: .documentScan, createdAt: Date().addingTimeInterval(1))
+    registerSIDFiles(allowedFiles: ["duplicate.jpg"])
+    getEIDRequestFilesUseCase.executeCaseIdReturnValue = [olderFile, newerFile]
+
+    viewModel = SubmitEIDRequestFilesViewModel()
+    await viewModel.submit()
+
+    XCTAssertEqual(submitEIDRequestFileUseCase.executeCaseIdFileAuthJwtCallsCount, 1)
+    XCTAssertEqual(submitEIDRequestFileUseCase.executeCaseIdFileAuthJwtReceivedArguments?.file.id, newerFile.id)
   }
 
   func testSubmit_getFilesThrowsError_doesNotSubmit() async {
@@ -286,6 +343,7 @@ final class SubmitEIDRequestFilesViewModelTests: XCTestCase {
   private var submitEIDRequestFileUseCase: SubmitEIDRequestFileUseCaseProtocolSpy!
   private var submitEIDRequestUseCase: SubmitEIDRequestUseCaseProtocolSpy!
   private var deleteEIDRequestCaseFileUseCase: DeleteEIDRequestCaseFileUseCaseProtocolSpy!
+  private var fetchEIDRequestStatusUseCase: FetchEIDRequestStatusUseCaseProtocolSpy!
 
   private var viewModel: SubmitEIDRequestFilesViewModel!
 
@@ -320,12 +378,16 @@ final class SubmitEIDRequestFilesViewModelTests: XCTestCase {
     let submitEIDRequestUseCase = SubmitEIDRequestUseCaseProtocolSpy()
     self.submitEIDRequestUseCase = submitEIDRequestUseCase
 
+    let fetchEIDRequestStatusUseCase = FetchEIDRequestStatusUseCaseProtocolSpy()
+    self.fetchEIDRequestStatusUseCase = fetchEIDRequestStatusUseCase
+
     Container.shared.eidRequestContext.register { context }
     registerSIDFiles(allowedFiles: [mockFile1.fileName, mockFile2.fileName, mockFile3.fileName])
     Container.shared.getEIDRequestCaseFilesUseCase.register { getEIDRequestFilesUseCase }
     Container.shared.submitEIDRequestFileUseCase.register { submitEIDRequestFileUseCase }
     Container.shared.submitEIDRequestUseCase.register { submitEIDRequestUseCase }
     Container.shared.deleteEIDRequestCaseFileUseCase.register { deleteEIDRequestCaseFileUseCase }
+    Container.shared.fetchEIDRequestStatusUseCase.register { fetchEIDRequestStatusUseCase }
   }
 
   /// The view model resolves these at construction, so tests must register their values before creating a new view model.
@@ -336,6 +398,7 @@ final class SubmitEIDRequestFilesViewModelTests: XCTestCase {
 
   private func success() {
     getEIDRequestFilesUseCase.executeCaseIdReturnValue = [mockFile1, mockFile2]
+    fetchEIDRequestStatusUseCase.executeForReturnValue = .Mock.sampleAutoVerification
     context.caseId = mockCaseId
     context.autoVerificationResponse = mockAutoVerificationResponse
   }

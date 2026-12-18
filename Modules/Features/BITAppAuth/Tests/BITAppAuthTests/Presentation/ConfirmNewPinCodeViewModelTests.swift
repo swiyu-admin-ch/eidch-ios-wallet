@@ -1,4 +1,5 @@
 // swiftlint:disable implicitly_unwrapped_optional
+import BITL10n
 import FactoryKit
 import Spyable
 import Testing
@@ -54,7 +55,7 @@ struct ConfirmNewPinCodeViewModelTests {
     viewModel.submit()
 
     #expect(!viewModel.pinCode.isEmpty)
-    #expect(viewModel.errorMessage != nil)
+    #expect(viewModel.errorMessage == L10n.tkGlobalPasswordInputErrorIncorrect(2, ""))
     #expect(!router.popCountCalled)
     #expect(viewModel.attempts == 1)
     #expect(!updatePinCodeUseCase.callAsFunctionWithAndCalled)
@@ -69,7 +70,7 @@ struct ConfirmNewPinCodeViewModelTests {
     viewModel.submit()
 
     #expect(!viewModel.pinCode.isEmpty)
-    #expect(viewModel.errorMessage != nil)
+    #expect(viewModel.errorMessage == L10n.tkGlobalPasswordInputErrorIncorrect(2, ""))
     #expect(!router.popCountCalled)
     #expect(viewModel.attempts == 1)
     #expect(!updatePinCodeUseCase.callAsFunctionWithAndCalled)
@@ -96,14 +97,15 @@ struct ConfirmNewPinCodeViewModelTests {
   }
 
   @Test
-  mutating func submit_missingUniquePassphrase_logsAndShowsError() {
+  mutating func submit_missingUniquePassphrase_logsAndShowsError() throws {
     router.context.uniquePassphrase = nil
     viewModel.pinCode = pinCode
 
     viewModel.submit()
 
     #expect(!viewModel.pinCode.isEmpty)
-    #expect(viewModel.errorMessage?.contains(AuthError.missingUniquePassphrase.code) == true)
+    let event = try #require(analytics.logErrorEventReceivedErrorEvent as? AppErrorEvent)
+    #expect(viewModel.errorMessage?.hasSuffix(" (\(event.displayCode))") == true)
     #expect(!router.popCountCalled)
     #expect(viewModel.attempts == 1)
     #expect(!updatePinCodeUseCase.callAsFunctionWithAndCalled)

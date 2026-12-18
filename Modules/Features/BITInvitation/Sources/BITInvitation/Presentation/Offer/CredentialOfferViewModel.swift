@@ -28,8 +28,8 @@ final class CredentialOfferViewModel: ViewModel {
     case decline
   }
 
-  let credential: VerifiableCredential
-  var actorCompliance: ActorCompliance?
+  private(set) var credential: VerifiableCredential
+  var actorComplianceResult: ActorComplianceResult?
 
   var state = State.loading
   var credentialViewModel: VerifiableCredentialViewModel?
@@ -44,10 +44,17 @@ final class CredentialOfferViewModel: ViewModel {
     isNonComplianceReportEnabled
   }
 
+  var actorCompliance: ActorCompliance? {
+    actorComplianceResult?.compliance
+  }
+
   func onAppear() async {
     do {
-      if actorCompliance == nil {
-        actorCompliance = try await checkIdentityTrustAndActorComplianceUseCase(for: credential)
+      if credential.clusters.isEmpty, let credentialWithClaims = try await getCredentialDetailUseCase(id: credential.id) as? VerifiableCredential {
+        credential = credentialWithClaims
+      }
+      if actorComplianceResult == nil {
+        actorComplianceResult = try await checkIdentityTrustAndActorComplianceUseCase(for: credential)
       }
       state = .result
     } catch {
@@ -60,9 +67,9 @@ final class CredentialOfferViewModel: ViewModel {
   }
 
   func confirmAccept() async {
-    guard let actorCompliance else { return }
+    guard let actorComplianceResult else { return }
     do {
-      try await acceptCredentialUseCase(credential, actorCompliance: actorCompliance)
+      try await acceptCredentialUseCase(credential, complianceStatement: actorComplianceResult.statement)
       isOfferAccepted = true
     } catch {
       handleError(error)
@@ -74,11 +81,12 @@ final class CredentialOfferViewModel: ViewModel {
   }
 
   func confirmDeclineAndReportIssuer() async {
+    let evidence = NonComplianceIssuerEvidence(credential: credential)
     await declineOffer {
       destination = .external(.declinedOfferReport(
-        evidence: NonComplianceIssuerEvidence(credential: credential),
+        evidence: evidence,
         actor: credential.issuerDisplays
-          .findDisplayWithFallback()
+          .findActorDisplayWithFallback()
           .map { NonComplianceActorDisplay(name: $0.name, image: $0.image) }))
     }
   }
@@ -107,6 +115,7 @@ final class CredentialOfferViewModel: ViewModel {
   @ObservationIgnored @Injected(\.acceptCredentialUseCase) private var acceptCredentialUseCase: AcceptCredentialUseCaseProtocol
   @ObservationIgnored @Injected(\.checkIdentityTrustAndActorComplianceUseCase) private var checkIdentityTrustAndActorComplianceUseCase: CheckIdentityTrustAndActorComplianceUseCaseProtocol
   @ObservationIgnored @Injected(\.isNonComplianceReportEnabled) private var isNonComplianceReportEnabled: Bool
+  @ObservationIgnored @Injected(\.getCredentialDetailUseCase) private var getCredentialDetailUseCase: GetCredentialDetailUseCaseProtocol
 
   private func declineOffer(onSuccess: () -> Void) async {
     do {

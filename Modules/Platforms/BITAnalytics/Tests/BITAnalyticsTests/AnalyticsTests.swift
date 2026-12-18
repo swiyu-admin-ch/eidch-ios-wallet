@@ -35,10 +35,10 @@ class AnalyticsTests: XCTestCase {
     analytics.register(provider)
     await analytics.applyUserPrivacyPolicy(true)
 
-    analytics.log(event: AnalyticsEvent.HelloWorld(parameter1: "Poke"))
+    analytics.log(event: MockEvent(parameter1: "Poke"))
     XCTAssertEqual(provider.logCounter, 1)
 
-    analytics.log(event: AnalyticsEvent.HelloWorld(parameter1: "Poke"))
+    analytics.log(event: MockEvent(parameter1: "Poke"))
     XCTAssertEqual(provider.logCounter, 2)
   }
 
@@ -48,11 +48,11 @@ class AnalyticsTests: XCTestCase {
     let analytics = initAnalytics([mockProvider, otherMockProvider])
     await analytics.applyUserPrivacyPolicy(true)
 
-    analytics.log(event: AnalyticsEvent.HelloWorld(parameter1: "Poke"))
+    analytics.log(event: MockEvent(parameter1: "Poke"))
     XCTAssertEqual(mockProvider.logCounter, 1)
     XCTAssertEqual(otherMockProvider.logCounter, 1)
 
-    analytics.log(event: AnalyticsEvent.HelloWorld(parameter1: "Poke"))
+    analytics.log(event: MockEvent(parameter1: "Poke"))
     XCTAssertEqual(mockProvider.logCounter, 2)
     XCTAssertEqual(otherMockProvider.logCounter, 2)
   }
@@ -75,7 +75,7 @@ class AnalyticsTests: XCTestCase {
     await analytics.applyUserPrivacyPolicy(true)
     await analytics.applyUserPrivacyPolicy(false)
 
-    analytics.log(event: AnalyticsEvent.HelloWorld(parameter1: "Poke"))
+    analytics.log(event: MockEvent(parameter1: "Poke"))
 
     XCTAssertEqual(provider.logCounter, 0)
   }

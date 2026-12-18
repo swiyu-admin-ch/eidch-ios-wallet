@@ -151,7 +151,7 @@ extension IssuanceTypeView {
             Text(
               batchViewModel.isBatchPrivacyWarningVisible ?
                 L10n.tkCredentialIssuanceTypeRenewUsagesHint :
-                L10n.tkCredentialIssuanceTypeRefreshHint(batchViewModel.refreshThreshold))
+                L10n.tkCredentialIssuanceTypeRefreshHint)
               .font(.custom.caption1)
               .foregroundColor(ThemingAssets.Label.secondary.swiftUIColor)
           }
@@ -172,6 +172,7 @@ extension IssuanceTypeView {
         SectionTitle(L10n.tkCredentialIssuanceTypeUsageDetailsTitle)
       }
       .textCase(nil)
+      .groupedRowBackground()
     }
 
     @ViewBuilder
@@ -234,7 +235,7 @@ extension IssuanceTypeView {
 #Preview("Single") {
   let issuanceDate = IssuanceTypeViewModel.IssuanceDate(
     sectionTitle: L10n.credentialIssuanceSectionTitle,
-    cellTitle: L10n.credentialIssuanceDateCellTitle,
+    cellTitle: L10n.credentialIssuedOnCellTitle,
     value: "04.02.2026 | 15:07")
 
   NavigationStack {

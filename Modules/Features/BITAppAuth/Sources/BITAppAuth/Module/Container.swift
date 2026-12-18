@@ -97,10 +97,6 @@ extension Container {
     self { 325_000_000 }
   }
 
-  public var pinCodeObserverDelay: Factory<CGFloat> {
-    self { 0.1 }
-  }
-
   public var loginRequiredIntervalThreshold: Factory<TimeInterval> {
     self { 5 }
   }

@@ -1,3 +1,4 @@
+// swiftlint:disable:next no_l10n_in_domain
 import BITL10n
 import Spyable
 import UIKit

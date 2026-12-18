@@ -4,7 +4,7 @@ import FactoryKit
 import Foundation
 import XCTest
 @testable import BITAppAuth
-@testable import BITDataStore
+@testable import BITEntities
 @testable import BITLocalAuthentication
 
 // MARK: - LoginBiometricUseCaseTests

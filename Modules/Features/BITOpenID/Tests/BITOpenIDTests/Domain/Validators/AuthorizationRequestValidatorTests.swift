@@ -2,33 +2,30 @@
 import BITAppAttestation
 import BITCrypto
 import FactoryKit
+import FactoryTesting
 import Foundation
 import Testing
 @testable import BITJWT
 @testable import BITOpenID
 @testable import BITTestingCore
 
-@Suite(.serialized)
+@Suite(.container)
 struct AuthorizationRequestValidatorTests {
 
   // MARK: Lifecycle
 
   init() {
-    Container.shared.reset()
-
     let jwsValidatorMock = JWSValidatorMock<AuthorizationRequestJWT>()
     let didResolverSpy = DidResolverHelperProtocolSpy()
-    let trustStatementValidatorSpy = TrustStatementValidatorProtocolSpy<VerificationQueryPublicStatementJWT>()
-    let jwsSignatureValidatorMock = JWSSignatureValidatorMock<AuthorizationRequestJWT>()
+    let jwsSignatureValidatorMock = JWSSignatureValidatorProtocolSpy()
 
     self.jwsValidatorMock = jwsValidatorMock
     self.didResolverSpy = didResolverSpy
-    self.trustStatementValidatorSpy = trustStatementValidatorSpy
     self.jwsSignatureValidatorMock = jwsSignatureValidatorMock
 
     Container.shared.jwsValidator.register { jwsValidatorMock }
+    Container.shared.jwsSignatureValidator.register { jwsSignatureValidatorMock }
     Container.shared.didResolverHelper.register { didResolverSpy }
-    Container.shared.trustStatementValidator.register { trustStatementValidatorSpy }
     Container.shared.trustEnvironmentDidRegex.register { #/^did:example:.*/# }
 
     validator = AuthorizationRequestValidator()
@@ -49,22 +46,22 @@ struct AuthorizationRequestValidatorTests {
     AuthorizationRequestJWS.Mock.sample,
     AuthorizationRequestJWS.Mock.clientIdDIDPrefix,
     AuthorizationRequestJWS.Mock.noAudience,
+    AuthorizationRequestJWS.Mock.sampleWithoutVerifiedQuery,
   ])
   func validate_validCases_validates(jws: AuthorizationRequestJWS) async throws {
     try await validator.validate(jws, transport: .network)
 
-    #expect(jwsValidatorMock.validateActivationBufferCallsCount == 1)
-    #expect(trustStatementValidatorSpy.validateForCallsCount == 1)
+    #expect(jwsValidatorMock.validateDateActivationBufferCallsCount == 1)
+    #expect(jwsValidatorMock.validateDateActivationBufferReceivedJws?.rawJWS == jws.rawJWS)
   }
 
   @Test
-  func validate_validJwsWithoutVerifiedQuery_validates() async throws {
-    let jws = AuthorizationRequestJWS.Mock.sampleWithoutVerifiedQuery
+  func validate_expired_throwsError() async {
+    jwsValidatorMock.validateDateThrowableError = JWSValidatorError.expired
 
-    try await validator.validate(jws, transport: .network)
-
-    #expect(jwsValidatorMock.validateActivationBufferCallsCount == 1)
-    #expect(trustStatementValidatorSpy.validateForCallsCount == 0)
+    await #expect(throws: JWSValidatorError.expired) {
+      try await validator.validate(AuthorizationRequestJWS.Mock.sample, transport: .network)
+    }
   }
 
   @Test(arguments: [
@@ -72,7 +69,6 @@ struct AuthorizationRequestValidatorTests {
     ValidationCase(build: { AuthorizationRequestJWS.Mock.clientIdMismatch }, expected: .invalidClientId),
     ValidationCase(build: { AuthorizationRequestJWS.Mock.unsupportedResponseType }, expected: .invalidResponseType),
     ValidationCase(build: { AuthorizationRequestJWS.Mock.transactionData }, expected: .transactionDataNotSupported),
-    ValidationCase(build: { AuthorizationRequestJWS.Mock.missingState }, expected: .invalidState),
     ValidationCase(build: { AuthorizationRequestJWS.Mock.audienceIssuerMismatch }, expected: .invalidAudience),
   ])
   func validate_knownValidationErrors(testCase: ValidationCase) async {
@@ -88,13 +84,6 @@ struct AuthorizationRequestValidatorTests {
     await #expect(throws: AuthorizationRequestValidationError.invalidNonce) {
       try await validator.validate(AuthorizationRequestJWS.Mock.emptyNonce, transport: .network)
     }
-  }
-
-  @Test
-  func validate_missingStateWithDcApiResponseMode_validates() async throws {
-    try await validator.validate(AuthorizationRequestJWS.Mock.missingStateDcApi, transport: .network)
-
-    #expect(jwsValidatorMock.validateActivationBufferCallsCount == 1)
   }
 
   @Test
@@ -126,7 +115,7 @@ struct AuthorizationRequestValidatorTests {
 
   @Test
   func validate_jwsValidatorThrows_rethrowsError() async {
-    jwsValidatorMock.validateThrowableError = TestingError.error
+    jwsValidatorMock.validateDateThrowableError = TestingError.error
 
     await #expect(throws: TestingError.error) {
       try await validator.validate(AuthorizationRequestJWS.Mock.sample, transport: .network)
@@ -148,8 +137,11 @@ struct AuthorizationRequestValidatorTests {
 
     try await validator.validate(AuthorizationRequestJWS.Mock.verifierAttestationPrefix, transport: .proximity)
 
-    #expect(jwsSignatureValidatorMock.validateWithJwkCallsCount == 1)
-    #expect(jwsSignatureValidatorMock.validateWithJwkReceivedJwk == attestationBoundJwk)
+    #expect(jwsSignatureValidatorMock.validateWithCallsCount == 1)
+    #expect(jwsSignatureValidatorMock.validateWithReceivedArguments?.rawJWS == AuthorizationRequestJWS.Mock.verifierAttestationPrefix.rawJWS)
+    #expect(jwsSignatureValidatorMock.validateWithReceivedArguments?.jwk == attestationBoundJwk)
+    #expect(jwsValidatorMock.validateDateActivationBufferCallsCount == 1)
+    #expect(jwsValidatorMock.validateActivationBufferCallsCount == 0)
   }
 
   @Test
@@ -160,7 +152,7 @@ struct AuthorizationRequestValidatorTests {
       try await validator.validate(AuthorizationRequestJWS.Mock.verifierAttestationPrefix, transport: .proximity)
     }
     // Outer JWS signature is verified using the bound key even before the trust check.
-    #expect(jwsSignatureValidatorMock.validateWithJwkCallsCount == 1)
+    #expect(jwsSignatureValidatorMock.validateWithCallsCount == 1)
   }
 
   @Test
@@ -193,7 +185,7 @@ struct AuthorizationRequestValidatorTests {
   @Test
   func validate_verifierAttestationAuthorizationRequestSignatureInvalid_throwsInvalidVerifierAttestation() async {
     let validator = configureVerifierAttestation()
-    jwsSignatureValidatorMock.validateWithJwkThrowableError = JWSSignatureValidatorError.invalidSignature
+    jwsSignatureValidatorMock.validateWithThrowableError = JWSSignatureValidatorError.invalidSignature
 
     await #expect(throws: JWSSignatureValidatorError.invalidSignature) {
       try await validator.validate(AuthorizationRequestJWS.Mock.verifierAttestationPrefix, transport: .proximity)
@@ -201,9 +193,9 @@ struct AuthorizationRequestValidatorTests {
   }
 
   @Test
-  func validate_verifierAttestationInnerSignatureInvalid_rethrowsError() async {
+  func validate_verifierAttestationDateValidationThrows_rethrowsError() async {
     let validator = configureVerifierAttestation()
-    jwsValidatorMock.validateThrowableError = TestingError.error
+    jwsValidatorMock.validateDateThrowableError = TestingError.error
 
     await #expect(throws: TestingError.error) {
       try await validator.validate(AuthorizationRequestJWS.Mock.verifierAttestationPrefix, transport: .proximity)
@@ -232,8 +224,7 @@ struct AuthorizationRequestValidatorTests {
   private var validator: AuthorizationRequestValidator
   private var jwsValidatorMock: JWSValidatorMock<AuthorizationRequestJWT>
   private var didResolverSpy: DidResolverHelperProtocolSpy
-  private var trustStatementValidatorSpy: TrustStatementValidatorProtocolSpy<VerificationQueryPublicStatementJWT>
-  private var jwsSignatureValidatorMock: JWSSignatureValidatorMock<AuthorizationRequestJWT>
+  private var jwsSignatureValidatorMock: JWSSignatureValidatorProtocolSpy
 
   private var attestationBoundJwk: JWK {
     JWK.Mock.validSample

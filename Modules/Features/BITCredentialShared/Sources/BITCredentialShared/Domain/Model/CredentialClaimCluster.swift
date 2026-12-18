@@ -35,20 +35,6 @@ public struct CredentialClaimCluster: Codable, ClusterItem, Sendable {
     preferredDisplay = displays.findDisplayWithFallback()
   }
 
-  public init(_ entity: CredentialClaimClusterEntity) {
-    let claims = Array(entity.claims.map(CredentialClaim.init))
-    let childClusters = Array(entity.childClusters.map(CredentialClaimCluster.init))
-    let displays = Array(entity.displays.map(ClusterDisplay.init))
-    self.init(
-      id: entity.id,
-      path: ClaimsPathPointer(entity.path) ?? [],
-      order: Int(entity.order),
-      isSensitive: entity.isSensitive,
-      claims: claims,
-      childClusters: childClusters,
-      displays: displays)
-  }
-
   public init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     let id = try container.decode(UUID.self, forKey: .id)

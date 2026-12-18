@@ -4,35 +4,48 @@ import UIKit
 // MARK: - GLViewWrapper
 
 struct GLViewWrapper: UIViewRepresentable {
-  let getGLView: @MainActor (Int, Int) -> UIView
-  let orientation: UIDeviceOrientation
 
-  init(_ getGLView: @escaping @MainActor (Int, Int) -> UIView, orientation: UIDeviceOrientation = .portrait) {
+  // MARK: Lifecycle
+
+  init(
+    _ getGLView: @escaping @MainActor (Int, Int) -> UIView,
+    orientation: UIDeviceOrientation = .portrait,
+    viewDidLoad: (@MainActor () -> Void)? = nil)
+  {
     self.getGLView = getGLView
     self.orientation = orientation
+    self.viewDidLoad = viewDidLoad
   }
 
   // MARK: Internal
 
+  let getGLView: @MainActor (Int, Int) -> UIView
+  let viewDidLoad: (@MainActor () -> Void)?
+
   func makeUIView(context _: Context) -> ContainerView {
-    ContainerView(getGLView: getGLView, orientation: orientation)
+    ContainerView(getGLView: getGLView, orientation: orientation, viewDidLoad: viewDidLoad)
   }
 
   func updateUIView(_ uiView: ContainerView, context _: Context) {
     uiView.updateGLViewClosure(getGLView)
     uiView.updateOrientation(orientation)
   }
+
+  // MARK: Private
+
+  private let orientation: UIDeviceOrientation
 }
 
 // MARK: - ContainerView
 
-class ContainerView: UIView {
+final class ContainerView: UIView {
 
   // MARK: Lifecycle
 
-  init(getGLView: @escaping @MainActor (Int, Int) -> UIView, orientation: UIDeviceOrientation) {
+  init(getGLView: @escaping @MainActor (Int, Int) -> UIView, orientation: UIDeviceOrientation, viewDidLoad: (@MainActor () -> Void)?) {
     self.getGLView = getGLView
     self.orientation = orientation
+    self.viewDidLoad = viewDidLoad
     super.init(frame: .zero)
   }
 
@@ -51,13 +64,9 @@ class ContainerView: UIView {
 
     guard width > 0, height > 0 else { return }
 
-    let shouldReplaceGLView: Bool = if let glViewSize {
-      glView == nil || glViewSize.0 != width || glViewSize.1 != height
-    } else {
-      true
-    }
+    let shouldReplaceGLView = glViewSize.map { $0.0 != width || $0.1 != height } ?? true
 
-    if shouldReplaceGLView {
+    if glView == nil || shouldReplaceGLView {
       replaceGLView(width: width, height: height)
       glViewSize = (width, height)
     }
@@ -81,6 +90,7 @@ class ContainerView: UIView {
   private var glView: UIView?
   private var glViewSize: (Int, Int)?
   private var orientation: UIDeviceOrientation
+  private var viewDidLoad: (@MainActor () -> Void)?
 
   private func replaceGLView(width: Int, height: Int) {
     glView?.removeFromSuperview()
@@ -89,6 +99,11 @@ class ContainerView: UIView {
     newGLView.autoresizingMask = []
     addSubview(newGLView)
     glView = newGLView
+
+    if let viewDidLoad {
+      self.viewDidLoad = nil
+      DispatchQueue.main.async { viewDidLoad() }
+    }
   }
 
   private func applyOrientationTransform() {

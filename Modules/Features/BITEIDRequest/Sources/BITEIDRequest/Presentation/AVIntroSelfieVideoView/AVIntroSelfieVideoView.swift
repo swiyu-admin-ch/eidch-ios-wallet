@@ -1,5 +1,6 @@
 import BITL10n
 import BITTheming
+import NavigatorUI
 import SwiftUI
 
 struct AVIntroSelfieVideoView: View {
@@ -7,23 +8,24 @@ struct AVIntroSelfieVideoView: View {
   // MARK: Internal
 
   var body: some View {
-    InformationView2(
-      lottie: Lotties.confirmIdentity,
-      contents: [
-        .title(L10n.tkEidRequestAutoVerificationIntroSelfieVideoPrimary),
-        .anyView { ScanInstructionsView(instructions) },
-      ],
-      actions: [
-        .primary(L10n.tkGlobalContinue, { navigator in
-          navigator.navigate(to: EIDRequestDestinations.recordSelfie)
-        }),
-      ])
-      .navigationBarBackButtonHidden()
-      .defaultEidRequestToolbar()
-      .navigationCheckpoint(EIDRequestCheckpoints.recordSelfieInformation)
+    InformationView {
+      InformationHero(lottie: Lotties.confirmIdentity)
+    } content: {
+      InformationTitle(L10n.tkEidRequestAutoVerificationIntroSelfieVideoPrimary)
+      ScanInstructionsView(instructions)
+    } actions: {
+      InformationButton(L10n.tkGlobalContinue) {
+        navigator.navigate(to: EIDRequestDestinations.recordSelfie)
+      }
+    }
+    .navigationBarBackButtonHidden()
+    .defaultEidRequestToolbar()
+    .navigationCheckpoint(EIDRequestCheckpoints.recordSelfieInformation)
   }
 
   // MARK: Private
+
+  @Environment(\.navigator) private var navigator
 
   private let instructions = [
     L10n.tkEidRequestAutoVerificationIntroSelfieVideoBackgroundBody,

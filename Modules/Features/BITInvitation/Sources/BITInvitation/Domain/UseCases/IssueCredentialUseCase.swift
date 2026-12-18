@@ -23,7 +23,7 @@ struct IssueCredentialUseCase: IssueCredentialUseCaseProtocol {
     let credential = try await fetchCredentialUseCase(context: context, transactionCode: transactionCode)
 
     if let verifiableCredential = credential as? VerifiableCredential {
-      return .credential(verifiableCredential)
+      return await .credential(credentialRenderer.renderWithClaimsOrCard(verifiableCredential))
     }
 
     if let deferredCredential = credential as? DeferredCredential {
@@ -38,4 +38,5 @@ struct IssueCredentialUseCase: IssueCredentialUseCaseProtocol {
 
   @Injected(\.fetchCredentialUseCase) private var fetchCredentialUseCase
   @Injected(\.credentialRepository) private var credentialRepository
+  @Injected(\.credentialRenderer) private var credentialRenderer
 }

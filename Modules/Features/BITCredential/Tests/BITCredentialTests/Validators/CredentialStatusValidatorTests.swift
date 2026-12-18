@@ -31,61 +31,58 @@ struct CredentialStatusValidatorTests {
   func callAsFunction_argumentsPassed() async throws {
     _ = try await validator(credentialMock)
 
-    #expect(selectCredentialBundleItemUseCase.callAsFunctionCallsCount == 1)
-    #expect(selectCredentialBundleItemUseCase.callAsFunctionReceivedCredential == credentialMock)
-
     #expect(createAnyCredentialUseCase.executeFromFormatCallsCount == 1)
-    #expect(createAnyCredentialUseCase.executeFromFormatReceivedArguments?.payload == credentialMock.bundleItems.first?.payload)
+    #expect(createAnyCredentialUseCase.executeFromFormatReceivedArguments?.payload == credentialMock.displayBundleItem?.payload)
     #expect(createAnyCredentialUseCase.executeFromFormatReceivedArguments?.format == credentialMock.format)
 
-    #expect(statusValidator.validateIssuerCallsCount == 1)
-    #expect(statusValidator.validateIssuerReceivedArguments?.anyStatus.type == Self.statusMock.type)
-    #expect(statusValidator.validateIssuerReceivedArguments?.issuer == Self.issuerMock)
+    #expect(statusValidator.validateStatusesIssuerCallsCount == 1)
+    #expect(statusValidator.validateStatusesIssuerReceivedArguments?.statuses.map(\.type) == [Self.statusMock.type])
+    #expect(statusValidator.validateStatusesIssuerReceivedArguments?.issuer == Self.issuerMock)
   }
 
   @Test
   func callAsFunction_valid_returnsValid() async throws {
-    statusValidator.validateIssuerReturnValue = .valid
+    statusValidator.validateStatusesIssuerReturnValue = [.valid]
 
     let result = try await validator(credentialMock)
 
-    #expect(result == .valid)
+    #expect(result == [itemId: .valid])
   }
 
   @Test
   func callAsFunction_suspended_returnsSuspended() async throws {
-    statusValidator.validateIssuerReturnValue = .suspended
+    statusValidator.validateStatusesIssuerReturnValue = [.suspended]
 
     let result = try await validator(credentialMock)
 
-    #expect(result == .suspended)
+    #expect(result == [itemId: .suspended])
   }
 
   @Test
   func callAsFunction_revoked_returnsRevoked() async throws {
-    statusValidator.validateIssuerReturnValue = .revoked
+    statusValidator.validateStatusesIssuerReturnValue = [.revoked]
 
     let result = try await validator(credentialMock)
 
-    #expect(result == .revoked)
+    #expect(result == [itemId: .revoked])
   }
 
   @Test
   func callAsFunction_unsupported_returnsUnsupported() async throws {
-    statusValidator.validateIssuerReturnValue = .unsupported
+    statusValidator.validateStatusesIssuerReturnValue = [.unsupported]
 
     let result = try await validator(credentialMock)
 
-    #expect(result == .unsupported)
+    #expect(result == [itemId: .unsupported])
   }
 
   @Test
   func callAsFunction_unknownValidatorStatus_returnsUnknown() async throws {
-    statusValidator.validateIssuerReturnValue = .unknown
+    statusValidator.validateStatusesIssuerReturnValue = [.unknown]
 
     let result = try await validator(credentialMock)
 
-    #expect(result == .unknown)
+    #expect(result == [itemId: .unknown])
   }
 
   @Test
@@ -94,8 +91,8 @@ struct CredentialStatusValidatorTests {
 
     let result = try await validator(credentialMock)
 
-    #expect(result == .unknown)
-    #expect(!statusValidator.validateIssuerCalled)
+    #expect(result == [itemId: .unknown])
+    #expect(!statusValidator.validateStatusesIssuerCalled)
   }
 
   @Test
@@ -105,7 +102,7 @@ struct CredentialStatusValidatorTests {
 
     let result = try await validator(credentialMock)
 
-    #expect(result == .unknown)
+    #expect(result == [itemId: .unknown])
   }
 
   @Test
@@ -114,7 +111,7 @@ struct CredentialStatusValidatorTests {
 
     let result = try await validator(credentialMock)
 
-    #expect(result == .valid)
+    #expect(result == [itemId: .valid])
   }
 
   @Test
@@ -123,8 +120,8 @@ struct CredentialStatusValidatorTests {
 
     let result = try await validator(credentialMock)
 
-    #expect(result == .expired)
-    #expect(!statusValidator.validateIssuerCalled)
+    #expect(result == [itemId: .expired])
+    #expect(!statusValidator.validateStatusesIssuerCalled)
   }
 
   @Test
@@ -133,7 +130,7 @@ struct CredentialStatusValidatorTests {
 
     let result = try await validator(credentialMock)
 
-    #expect(result == .valid)
+    #expect(result == [itemId: .valid])
   }
 
   @Test
@@ -142,17 +139,17 @@ struct CredentialStatusValidatorTests {
 
     let result = try await validator(credentialMock)
 
-    #expect(result == .notYetValid)
+    #expect(result == [itemId: .notYetValid])
   }
 
   @Test
   func callAsFunction_notYetValidAndRevoked_returnsRevoked() async throws {
     createAnyCredentialUseCase.executeFromFormatReturnValue = mockAnyCredential(validFrom: Self.testDate.addingTimeInterval(Self.buffer) + 1)
-    statusValidator.validateIssuerReturnValue = .revoked
+    statusValidator.validateStatusesIssuerReturnValue = [.revoked]
 
     let result = try await validator(credentialMock)
 
-    #expect(result == .revoked)
+    #expect(result == [itemId: .revoked])
   }
 
   @Test
@@ -164,7 +161,7 @@ struct CredentialStatusValidatorTests {
 
     let result = try await validator(credentialMock)
 
-    #expect(result == .valid)
+    #expect(result == [itemId: .valid])
   }
 
   @Test
@@ -176,7 +173,7 @@ struct CredentialStatusValidatorTests {
 
     let result = try await validator(credentialMock)
 
-    #expect(result == .businessExpired)
+    #expect(result == [itemId: .businessExpired])
   }
 
   @Test
@@ -184,21 +181,128 @@ struct CredentialStatusValidatorTests {
     let startOfDay = Self.testDate.startOfDayInUTC
     Container.shared.currentDate.register { startOfDay.addingTimeInterval(.days(1) + 1) }
     createAnyCredentialUseCase.executeFromFormatReturnValue = VcSdJWS.Mock.create(expiryDate: startOfDay.businessFormatted)
-    statusValidator.validateIssuerReturnValue = .revoked
+    statusValidator.validateStatusesIssuerReturnValue = [.revoked]
     validator = CredentialStatusValidator()
 
     let result = try await validator(credentialMock)
 
-    #expect(result == .revoked)
+    #expect(result == [itemId: .revoked])
   }
 
   @Test
-  func callAsFunction_selectBundleItemThrows_rethrowsError() async {
-    selectCredentialBundleItemUseCase.callAsFunctionThrowableError = TestingError.error
+  func callAsFunction_expiredAndRevoked_returnsExpiredWithoutCheckingTheStatusList() async throws {
+    createAnyCredentialUseCase.executeFromFormatReturnValue = mockAnyCredential(validUntil: Self.testDate.addingTimeInterval(-1))
+    statusValidator.validateStatusesIssuerReturnValue = [.revoked]
 
-    await #expect(throws: TestingError.self) {
-      _ = try await validator(credentialMock)
+    let result = try await validator(credentialMock)
+
+    #expect(result == [itemId: .expired])
+    #expect(statusValidator.validateStatusesIssuerCalled == false)
+  }
+
+  @Test
+  mutating func validUntil_isTheExpClaimNotTheEarlierExpiryDate() async throws {
+    let startOfDay = Self.testDate.startOfDayInUTC
+    createAnyCredentialUseCase.executeFromFormatReturnValue = VcSdJWS.Mock.create(
+      expiredAt: startOfDay.addingTimeInterval(.days(10)),
+      expiryDate: startOfDay.businessFormatted)
+    validator = CredentialStatusValidator()
+
+    let validUntil = try await validator.validUntil(of: credentialMock)
+
+    #expect(validUntil == startOfDay.addingTimeInterval(.days(10)))
+  }
+
+  @Test
+  func callAsFunction_noBundleItem_throwsMissingBundleItem() async {
+    var credential = credentialMock
+    credential.bundleItems = []
+
+    await #expect(throws: CredentialStatusValidatorError.missingBundleItem) {
+      _ = try await validator(credential)
     }
+  }
+
+  @Test
+  func callAsFunction_severalItems_checksEveryItemInOneValidatorCall() async throws {
+    let credential = makeCredential(itemCount: 3)
+    statusValidator.validateStatusesIssuerReturnValue = [.revoked, .valid, .suspended]
+
+    let result = try await validator(credential)
+
+    #expect(createAnyCredentialUseCase.executeFromFormatCallsCount == 3)
+    #expect(statusValidator.validateStatusesIssuerCallsCount == 1)
+    #expect(statusValidator.validateStatusesIssuerReceivedArguments?.statuses.count == 3)
+    #expect(result == [
+      credential.bundleItems[0].id: .revoked,
+      credential.bundleItems[1].id: .valid,
+      credential.bundleItems[2].id: .suspended,
+    ])
+  }
+
+  @Test
+  func callAsFunction_noDisplayedItem_stillChecksEveryItem() async throws {
+    var credential = makeCredential(itemCount: 2)
+    credential.nextPresentableBundleItemId = nil
+    credential.displayBundleItemId = nil
+    statusValidator.validateStatusesIssuerReturnValue = [.valid, .revoked]
+
+    let result = try await validator(credential)
+
+    #expect(result == [credential.bundleItems[0].id: .valid, credential.bundleItems[1].id: .revoked])
+  }
+
+  @Test
+  func callAsFunction_expiredItemInTheBatch_isExpiredWithoutCheckingItsStatusList() async throws {
+    let credential = makeCredential(itemCount: 2)
+    let expiredCredential = mockAnyCredential(validUntil: Self.testDate.addingTimeInterval(-1))
+    let validCredential = mockAnyCredential()
+    let expiredPayload = credential.bundleItems[0].payload
+    createAnyCredentialUseCase.executeFromFormatClosure = { payload, _ in
+      payload == expiredPayload ? expiredCredential : validCredential
+    }
+    statusValidator.validateStatusesIssuerReturnValue = [.revoked]
+
+    let result = try await validator(credential)
+
+    #expect(statusValidator.validateStatusesIssuerReceivedArguments?.statuses.count == 1)
+    #expect(result == [credential.bundleItems[0].id: .expired, credential.bundleItems[1].id: .revoked])
+  }
+
+  @Test
+  func callAsFunction_itemsOfDifferentIssuers_checksEachIssuerSeparately() async throws {
+    let credential = makeCredential(itemCount: 2)
+    let firstCredential = mockAnyCredential(issuer: "first")
+    let secondCredential = mockAnyCredential(issuer: "second")
+    let firstPayload = credential.bundleItems[0].payload
+    createAnyCredentialUseCase.executeFromFormatClosure = { payload, _ in
+      payload == firstPayload ? firstCredential : secondCredential
+    }
+    statusValidator.validateStatusesIssuerClosure = { _, issuer in
+      issuer == "first" ? [.valid] : [.revoked]
+    }
+
+    let result = try await validator(credential)
+
+    #expect(statusValidator.validateStatusesIssuerCallsCount == 2)
+    #expect(result == [credential.bundleItems[0].id: .valid, credential.bundleItems[1].id: .revoked])
+  }
+
+  @Test
+  func callAsFunction_oneUnreadableItem_isUnknownAndTheOthersAreStillChecked() async throws {
+    let credential = makeCredential(itemCount: 2)
+    let unreadablePayload = credential.bundleItems[0].payload
+    let readableCredential = mockAnyCredential()
+    createAnyCredentialUseCase.executeFromFormatClosure = { payload, _ in
+      guard payload != unreadablePayload else { throw TestingError.error }
+      return readableCredential
+    }
+    statusValidator.validateStatusesIssuerReturnValue = [.revoked]
+
+    let result = try await validator(credential)
+
+    #expect(statusValidator.validateStatusesIssuerReceivedArguments?.statuses.count == 1)
+    #expect(result == [credential.bundleItems[0].id: .unknown, credential.bundleItems[1].id: .revoked])
   }
 
   @Test
@@ -219,13 +323,13 @@ struct CredentialStatusValidatorTests {
   private static let statusMock = AnyStatusSpy()
 
   private let credentialMock = VerifiableCredential.Mock.sample
+  private let itemId = VerifiableCredential.Mock.sample.bundleItems[0].id
   private var anyCredentialMock: AnyCredentialSpy!
   private let sdJwtCredentialMock = VcSdJWS.Mock.sample
 
   private var validator: CredentialStatusValidator!
 
   private var createAnyCredentialUseCase: CreateAnyCredentialUseCaseProtocolSpy!
-  private var selectCredentialBundleItemUseCase: SelectCredentialBundleItemUseCaseProtocolSpy!
   private var statusValidator: AnyStatusCheckValidatorProtocolSpy!
 
   private mutating func registerMocks() {
@@ -233,15 +337,12 @@ struct CredentialStatusValidatorTests {
     anyCredentialMock = mockAnyCredential(status: Self.statusMock)
 
     let createAnyCredentialUseCase = CreateAnyCredentialUseCaseProtocolSpy()
-    let selectCredentialBundleItemUseCase = SelectCredentialBundleItemUseCaseProtocolSpy()
     let statusValidator = AnyStatusCheckValidatorProtocolSpy()
 
     self.createAnyCredentialUseCase = createAnyCredentialUseCase
-    self.selectCredentialBundleItemUseCase = selectCredentialBundleItemUseCase
     self.statusValidator = statusValidator
 
     Container.shared.createAnyCredentialUseCase.register { createAnyCredentialUseCase }
-    Container.shared.selectCredentialBundleItemUseCase.register { selectCredentialBundleItemUseCase }
     Container.shared.statusValidators.register { [.tokenStatusList: statusValidator] }
 
     Container.shared.dateBuffer.register { Self.buffer }
@@ -257,12 +358,16 @@ struct CredentialStatusValidatorTests {
     return credential
   }
 
+  private func makeCredential(itemCount: Int) -> VerifiableCredential {
+    var credential = credentialMock
+    credential.bundleItems = (0..<itemCount).map { BundleItem(payload: Data("item-\($0)".utf8)) }
+    credential.nextPresentableBundleItemId = credential.bundleItems.first?.id
+    return credential
+  }
+
   private func createSuccessState() {
-    selectCredentialBundleItemUseCase.callAsFunctionClosure = {
-      $0.bundleItems.first!
-    }
     createAnyCredentialUseCase.executeFromFormatReturnValue = anyCredentialMock
-    statusValidator.validateIssuerReturnValue = .valid
+    statusValidator.validateStatusesIssuerReturnValue = [.valid]
   }
 }
 

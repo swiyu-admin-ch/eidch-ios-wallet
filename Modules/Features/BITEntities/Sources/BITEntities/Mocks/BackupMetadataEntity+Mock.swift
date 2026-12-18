@@ -1,5 +1,5 @@
 #if DEBUG
-import BITDataStore
+import BITEntities
 import Foundation
 import RealmSwift
 @testable import BITCore

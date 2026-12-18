@@ -30,6 +30,7 @@ let package = Package(
       dependencies: [
         .product(name: "BITOpenID", package: "BITOpenID"),
         .product(name: "BITCore", package: "BITCore"),
+        .product(name: "BITCrypto", package: "BITCrypto"),
         .product(name: "BITVault", package: "BITVault"),
         .product(name: "BITL10n", package: "BITL10n"),
         .product(name: "BITTheming", package: "BITTheming"),

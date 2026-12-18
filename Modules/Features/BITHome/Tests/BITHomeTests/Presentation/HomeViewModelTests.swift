@@ -516,7 +516,7 @@ final class HomeViewModelTests: XCTestCase {
     XCTAssertEqual(refreshCredentialsUseCase?.callAsFunctionCallsCount, 1)
     XCTAssertEqual(getEIDRequestCaseListUseCase?.callAsFunctionCallsCount, 2)
     XCTAssertEqual(updateEIDRequestCaseStatusUseCase?.executeCallsCount, 1)
-    XCTAssertEqual(updatePushTokenUseCase?.callAsFunctionCallsCount, 1)
+    XCTAssertFalse(updatePushTokenUseCase.callAsFunctionCalled)
     XCTAssertEqual(getNoticesUseCase.callAsFunctionCallsCount, 1)
   }
 

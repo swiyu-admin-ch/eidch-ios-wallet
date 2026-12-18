@@ -99,6 +99,8 @@ fastlane/lint_output
 fastlane/*.log
 fastlane/profile.plist
 
+.evidence/
+
 # Code Injection
 #
 # After new code Injection tools there's a generated folder /iOSInjectionProject

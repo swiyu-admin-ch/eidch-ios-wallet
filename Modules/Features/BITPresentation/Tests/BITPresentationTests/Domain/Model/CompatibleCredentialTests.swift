@@ -163,6 +163,35 @@ final class CompatibleCredentialTests: XCTestCase {
     result.assertNestedClusters(cluster1Paths: [], cluster2Paths: [Self.nestedPath131])
   }
 
+  func testPresentedItem_isThePresentableItemOfTheCredential() {
+    let credential = CompatibleCredential(credential: VerifiableCredential.Mock.sample, presentingPaths: [])
+
+    XCTAssertNotNil(credential.presentedItem)
+    XCTAssertEqual(credential.presentedItem, VerifiableCredential.Mock.sample.presentableBundleItem)
+  }
+
+  func testRendered_keepsThePresentedItem() {
+    let credential = CompatibleCredential(credential: VerifiableCredential.Mock.sample, presentingPaths: [])
+    var reselected = VerifiableCredential.Mock.sample
+    reselected.nextPresentableBundleItemId = UUID()
+
+    let rendered = credential.rendered(as: reselected)
+
+    XCTAssertEqual(rendered.presentedItem, credential.presentedItem)
+  }
+
+  func testRequestedClaimClusters_withIndex_returnsSelectedClaim() {
+    let element = Self.path1 + [.index(1)]
+    let credential = CompatibleCredential(
+      credential: .Mock.simpleTypedCluster,
+      requestedPaths: [element],
+      presentingPaths: [element])
+
+    let claims = credential.requestedClaimClusters.flatMap(\.claims)
+
+    XCTAssertEqual(claims.map(\.path), [element])
+  }
+
   // MARK: Private
 
   private static let path1: ClaimsPathPointer = [.string("path1")]
@@ -174,6 +203,12 @@ final class CompatibleCredentialTests: XCTestCase {
   private static let nestedPath13: ClaimsPathPointer = [.string("path1"), .string("path3")]
   private static let nestedPath131: ClaimsPathPointer = [.string("path1"), .string("path3"), .string("path1")]
   private static let nestedPath132: ClaimsPathPointer = [.string("path1"), .string("path3"), .string("path2")]
+}
+
+extension CompatibleCredential {
+  init(credential: VerifiableCredential, presentingPaths: [ClaimsPathPointer], dcqlQueryId: String? = nil) {
+    self.init(credential: credential, requestedPaths: [], presentingPaths: presentingPaths, dcqlQueryId: dcqlQueryId)
+  }
 }
 
 extension [CredentialClaimCluster] {

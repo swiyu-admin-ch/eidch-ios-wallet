@@ -24,7 +24,7 @@ struct InvitationProcessingView: View {
       .navigate(to: $viewModel.destination)
       .navigationReturnToCheckpoint(trigger: $viewModel.isBackToScannerTriggered, checkpoint: InvitationCheckpoints.scanner)
       .navigationDismiss(trigger: $viewModel.isNavigationCloseTriggered)
-      .navigationReturnToCheckpoint(trigger: $viewModel.isDeferredCredentialSaved, checkpoint: Checkpoints.home, value: HomeCheckpointsState.acceptCredential)
+      .navigationDismiss(trigger: $viewModel.isDeferredCredentialSaved, sending: .acceptCredential)
       .task {
         await viewModel.onAppear()
       }

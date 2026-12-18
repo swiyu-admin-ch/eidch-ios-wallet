@@ -20,7 +20,7 @@ struct PrepareCredentialIssuanceUseCaseTests {
     didResolverHelper.getDidFromReturnValue = Self.issuerDid
     let protectedIssuanceValidator = ProtectedIssuanceValidatorProtocolSpy()
     let checkIdentityTrustAndActorComplianceUseCase = CheckIdentityTrustAndActorComplianceUseCaseProtocolSpy()
-    checkIdentityTrustAndActorComplianceUseCase.callAsFunctionForReturnValue = Self.actorCompliance
+    checkIdentityTrustAndActorComplianceUseCase.callAsFunctionForReturnValue = Self.actorComplianceResult
 
     self.fetchMetadataUseCase = fetchMetadataUseCase
     self.didResolverHelper = didResolverHelper
@@ -84,7 +84,7 @@ struct PrepareCredentialIssuanceUseCaseTests {
   private static let offer = CredentialOffer.Mock.sample
   private static let metadataJws = CredentialIssuerMetadataJWT.Mock.sampleNoBatch
   private static let issuerDid = "did:example:issuer"
-  private static let actorCompliance = ActorCompliance.compliant
+  private static let actorComplianceResult = ActorComplianceResult(compliance: .compliant)
 
   private let useCase: PrepareCredentialIssuanceUseCase
   private let fetchMetadataUseCase: FetchMetadataUseCaseProtocolSpy

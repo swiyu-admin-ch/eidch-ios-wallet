@@ -40,6 +40,9 @@ let package = Package(
       dependencies: [
         "BITSdJWT",
         "BITAnalytics",
+        .product(name: "BITCrypto", package: "BITCrypto"),
+        .product(name: "FactoryKit", package: "Factory"),
+        .product(name: "FactoryTesting", package: "Factory"),
         .product(name: "BITTestingCore", package: "BITCore"),
         .product(name: "BITClaimsPathPointer", package: "BITClaimsPathPointer"),
       ]),

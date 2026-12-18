@@ -1,10 +1,10 @@
 import BITCore
 import BITCredentialShared
-import BITDataStore
 import BITEntities
 import BITVault
 import FactoryKit
 import Foundation
+import RealmSwift
 import Spyable
 
 // MARK: - CredentialRepositoryProtocol
@@ -20,21 +20,41 @@ public protocol CredentialRepositoryProtocol: Sendable {
 
   // MARK: Verifiable Credential
 
-  @discardableResult
-  func update(verifiableCredential: VerifiableCredential) async throws -> VerifiableCredential
   func getAllVerifiableCredentials() async throws -> [VerifiableCredential]
   func getAllAcceptedVerifiableCredentials() async throws -> [VerifiableCredential]
 
   @discardableResult
   func create(verifiableCredential: VerifiableCredential) async throws -> VerifiableCredential
 
+  @discardableResult
+  func accept(credentialId: UUID, recordsHistory: Bool, complianceStatement: Data?) async throws -> VerifiableCredential
+
+  @discardableResult
+  func updateStatuses(_ statuses: [UUID: CredentialStatus], credentialId: UUID) async throws -> VerifiableCredential
+
+  @discardableResult
+  func recordExpiry(at validUntil: Date, bundleItemId: UUID, credentialId: UUID) async throws -> VerifiableCredential
+
+  func recordRefreshAttempt(credentialId: UUID, at date: Date) async throws
+
+  @discardableResult
+  func applyRefresh(_ credential: VerifiableCredential) async throws -> VerifiableCredential
+
+  func releaseOlderBatchKeys(credentialId: UUID) async throws
+
   // MARK: Deferred Credential
 
-  @discardableResult
-  func create(deferredCredential: DeferredCredential) async throws -> DeferredCredential
+  func create(deferredCredential: DeferredCredential) async throws
+
+  func create(deferredCredential: DeferredCredential, linkedToEIDRequestCaseWithId caseId: String) async throws
+
+  func updatePendingDeferred(_ credential: DeferredCredential) async throws
+
+  func updateProgressionState(_ state: DeferredCredential.ProgressionState, deferredCredentialId: UUID) async throws
 
   @discardableResult
-  func update(deferredCredential: DeferredCredential) async throws -> DeferredCredential
+  func markDeferredAsIssued(id deferredCredentialId: UUID, with issuedCredential: VerifiableCredential) async throws -> VerifiableCredential
+
   func getAllDeferredCredentials() async throws -> [DeferredCredential]
 }
 
@@ -49,11 +69,15 @@ extension CredentialRepositoryProtocol {
 enum CredentialRepositoryError: String, AppError {
   case notFound = "CR000"
   case unsupportedCredential = "CR001"
+  case bundleItemNotFound = "CR002"
+  case eIDRequestCaseNotFound = "CR003"
 
   var failureReason: String? {
     switch self {
     case .notFound: "Credential was not found locally"
     case .unsupportedCredential: "Credential type is not verifiable or deferred"
+    case .bundleItemNotFound: "Bundle item was not found in the stored credential"
+    case .eIDRequestCaseNotFound: "e-ID request case to link the credential to was not found locally"
     }
   }
 }
@@ -64,9 +88,11 @@ struct CredentialRepository: CredentialRepositoryProtocol {
 
   // MARK: Internal
 
+  @Injected(\.dataStore) var database
+  @Injected(\.keyManager) var keyManager: KeyManagerProtocol
+
   func get(id: UUID) async throws -> CredentialProtocol {
-    let entity = try await getEntity(id)
-    return try compute(entity)
+    try await credential(of: getEntity(id))
   }
 
   func getIssuanceSummary(id: UUID) async throws -> CredentialIssuanceSummary {
@@ -79,34 +105,54 @@ struct CredentialRepository: CredentialRepositoryProtocol {
 
   func delete(_ id: UUID, deleteKeyPairs: Bool = true) async throws {
     let entity = try await getEntity(id)
-    if deleteKeyPairs {
-      deleteAssociatedKeyPairs(for: entity)
-    }
     let candidates = OrphanCandidates(entity)
-    try database.delete(entity)
-    try databaseCleaner.deleteOrphans(among: candidates)
+    let keyBindings = entity.ownedKeyBindings
+    let keychainKeys = keyBindings.keychainKeys
+    let activities = Array(entity.activities)
+
+    try database.write { realm in
+      database.delete(activities, in: realm)
+      cascadeDelete(entity, deleting: keyBindings, in: realm)
+      candidates.deleteOrphans(in: realm)
+    }
+    if deleteKeyPairs {
+      deleteKeychainKeys(keychainKeys)
+    }
   }
 
   func getAll() async throws -> [any CredentialProtocol] {
     try database
       .get(CredentialEntity.self)
-      .map(compute(_:))
+      .map { try credential(of: $0) }
       .sortedByDisplayOrder(using: \.self)
   }
 
-  // MARK: Private
-
-  @Injected(\.dataStore) private var database
-  @Injected(\.databaseCleaner) private var databaseCleaner
-  @Injected(\.keyManager) private var keyManager: KeyManagerProtocol
-
-  private func getEntity(_ id: UUID) async throws -> CredentialEntity {
+  func getEntity(_ id: UUID) async throws -> CredentialEntity {
     let results = try database.get(CredentialEntity.self, forPrimaryKey: id)
     guard let entity = results else { throw CredentialRepositoryError.notFound }
     return entity
   }
 
-  private func compute(_ entity: CredentialEntity) throws -> any CredentialProtocol {
+  func deleteKeychainKeys(_ keychainKeys: [KeychainKey]) {
+    for key in keychainKeys {
+      try? keyManager.deleteKeyPair(withIdentifier: key.alias, algorithm: key.algorithm)
+    }
+  }
+
+  func updateAuthentication(of entity: CredentialEntity, with authentication: CredentialAuthentication, in realm: Realm) throws {
+    let authenticationEntity = entity.authentication ?? CredentialAuthenticationEntity()
+    authenticationEntity.accessToken = authentication.accessToken
+    authenticationEntity.tokenType = authentication.tokenType.rawValue
+    authenticationEntity.refreshToken = authentication.refreshToken
+    if authenticationEntity.dpopKeyBinding?.id != authentication.dpopBinding?.id {
+      authenticationEntity.dpopKeyBinding = try authentication.dpopBinding.map { try KeyBindingEntity($0).saved(in: realm) }
+    }
+    entity.authentication = authenticationEntity
+  }
+
+  // MARK: Private
+
+  private func credential(of entity: CredentialEntity) throws -> any CredentialProtocol {
     if let verifiableCredential = try? VerifiableCredential(entity) {
       return verifiableCredential
     }
@@ -118,115 +164,28 @@ struct CredentialRepository: CredentialRepositoryProtocol {
     throw CredentialRepositoryError.unsupportedCredential
   }
 
-  private func deleteAssociatedKeyPairs(for entity: CredentialEntity) {
-    let verifiableKeyBindings = entity.verifiableCredential?.bundleItems.compactMap(\.keyBinding) ?? []
-    let deferredKeyBindings = entity.deferredCredential.map { Array($0.keyBindings) } ?? []
-    let dpopBindings = entity.authentication?.dpopBinding.flatMap { [$0] } ?? []
+  private func cascadeDelete(_ entity: CredentialEntity, deleting keyBindings: [KeyBindingEntity], in realm: Realm) {
+    let batches = Array(entity.batches)
+    let items = batches.flatMap(\.items)
+    let issuances = realm.objects(IssuanceEntity.self).filter("batch.id IN %@", batches.map(\.id))
 
-    for keyBinding in verifiableKeyBindings + deferredKeyBindings {
-      guard let algorithm = VaultAlgorithm(rawValue: keyBinding.algorithm) else {
-        continue
+    deletePresentations(of: entity, in: realm)
+    realm.delete(issuances)
+    realm.delete(keyBindings)
+    realm.delete(items)
+    realm.delete(batches)
+    realm.delete(entity)
+  }
+
+  private func deletePresentations(of entity: CredentialEntity, in realm: Realm) {
+    let itemIds = Set(entity.batches.flatMap { $0.items.map(\.id) })
+    for presentation in entity.presentations {
+      for index in presentation.batchItems.indices.reversed() where presentation.batchItems[index].batchItem.map({ itemIds.contains($0.id) }) ?? true {
+        presentation.batchItems.remove(at: index)
       }
-      try? keyManager.deleteKeyPair(withIdentifier: keyBinding.id.uuidString, algorithm: algorithm)
-    }
-
-    for dpopBinding in dpopBindings {
-      guard let algorithm = VaultAlgorithm(rawValue: dpopBinding.algorithm) else {
-        continue
+      if presentation.batchItems.isEmpty {
+        realm.delete(presentation)
       }
-      try? keyManager.deleteKeyPair(withIdentifier: dpopBinding.id.uuidString, algorithm: algorithm)
     }
   }
-
-  private func createImages(from credential: CredentialProtocol) throws {
-    let images = credential.issuerDisplays.compactMap(\.image) + credential.displays.compactMap(\.logoBase64)
-
-    for data in images {
-      let image = ImageEntity(data)
-
-      if try database.get(ImageEntity.self, forPrimaryKey: image.contentHash) != nil {
-        continue
-      }
-
-      try database.save(image)
-    }
-  }
-}
-
-// MARK: - Verifiable Credentials
-
-extension CredentialRepository {
-
-  func create(verifiableCredential: VerifiableCredential) async throws -> VerifiableCredential {
-    try createImages(from: verifiableCredential)
-    let entity = CredentialEntity(verifiableCredential: verifiableCredential)
-    try database.save(entity)
-    return try VerifiableCredential(entity)
-  }
-
-  @discardableResult
-  func update(verifiableCredential: VerifiableCredential) async throws -> VerifiableCredential {
-    let entity = try await getEntity(verifiableCredential.id)
-    try createImages(from: verifiableCredential)
-    let candidates = OrphanCandidates(entity)
-    try database.write {
-      entity.setValues(from: verifiableCredential)
-    }
-    try databaseCleaner.deleteOrphans(among: candidates)
-    return try VerifiableCredential(entity)
-  }
-
-  func getAllVerifiableCredentials() async throws -> [VerifiableCredential] {
-    try database
-      .get(CredentialEntity.self)
-      .filter { $0.verifiableCredential != nil }
-      .map { try VerifiableCredential($0) }
-      .sortedByDisplayOrder(using: \.self)
-  }
-
-  func getAllAcceptedVerifiableCredentials() async throws -> [VerifiableCredential] {
-    try database
-      .get(CredentialEntity.self)
-      .filter { $0.verifiableCredential?.progressionState == .accepted }
-      .map { try VerifiableCredential($0) }
-      .sortedByDisplayOrder(using: \.self)
-  }
-
-  func count() throws -> Int {
-    try database.get(CredentialEntity.self)
-      .filter { $0.verifiableCredential != nil }
-      .count
-  }
-}
-
-// MARK: - Deferred Credentials
-
-extension CredentialRepository {
-
-  func create(deferredCredential: DeferredCredential) async throws -> DeferredCredential {
-    try createImages(from: deferredCredential)
-    let entity = CredentialEntity(deferredCredential: deferredCredential)
-    try database.save(entity)
-    return try DeferredCredential(entity)
-  }
-
-  func update(deferredCredential: DeferredCredential) async throws -> DeferredCredential {
-    let entity = try await getEntity(deferredCredential.id)
-    try createImages(from: deferredCredential)
-    let candidates = OrphanCandidates(entity)
-    try database.write {
-      entity.setValues(from: deferredCredential)
-    }
-    try databaseCleaner.deleteOrphans(among: candidates)
-    return try DeferredCredential(entity)
-  }
-
-  func getAllDeferredCredentials() async throws -> [DeferredCredential] {
-    try database
-      .get(CredentialEntity.self)
-      .filter { $0.deferredCredential != nil }
-      .map { try DeferredCredential($0) }
-      .sortedByDisplayOrder(using: \.self)
-  }
-
 }

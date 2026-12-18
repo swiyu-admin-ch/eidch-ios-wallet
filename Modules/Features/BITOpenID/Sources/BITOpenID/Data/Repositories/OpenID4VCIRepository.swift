@@ -126,7 +126,7 @@ struct OpenID4VCIRepository: OpenID4VCIRepositoryProtocol {
 
   func fetchCredentialStatus(from url: URL) async throws -> JWS<TokenStatusList> {
     let response = try await networkService.request(OpenIDEndpoint.status(url: url))
-    return try jwsDecoder.decode(TokenStatusList.self, from: response.data)
+    return try await jwsDecoder.decodeVerified(TokenStatusList.self, from: response.data)
   }
 
   // MARK: Private
@@ -307,8 +307,8 @@ struct OpenID4VCIRepository: OpenID4VCIRepositoryProtocol {
   }
 
   private func parseMetadataResponse(_ response: Response, from endpoint: URL) async throws -> JWS<CredentialIssuerMetadataJWT> {
-    let jws = try jwsDecoder.decode(CredentialIssuerMetadataJWT.self, from: response.data)
-    try await jwsValidator.validate(jws)
+    let jws = try await jwsDecoder.decodeVerified(CredentialIssuerMetadataJWT.self, from: response.data)
+    try jwsValidator.validateDate(jws)
     guard
       jws.payload.subject == endpoint.absoluteString,
       endpoint == jws.payload.credentialIssuerMetadata.credentialIssuer
@@ -319,8 +319,8 @@ struct OpenID4VCIRepository: OpenID4VCIRepositoryProtocol {
   }
 
   private func parseOpenIdConfigurationResponse(_ response: Response, from endpoint: URL) async throws -> OpenIdConfiguration {
-    let jws = try jwsDecoder.decode(OpenIdConfigurationJWT.self, from: response.data)
-    try await jwsValidator.validate(jws)
+    let jws = try await jwsDecoder.decodeVerified(OpenIdConfigurationJWT.self, from: response.data)
+    try jwsValidator.validateDate(jws)
     guard jws.payload.subject == endpoint.absoluteString else {
       throw OpenID4VCIRepositoryError.invalidOpenIdConfigurationJWT
     }
@@ -341,7 +341,7 @@ struct OpenID4VCIRepository: OpenID4VCIRepositoryProtocol {
         payload: response.data,
         privateKey: privateKey,
         limit: JWESizeLimit(maxDecompressedSize: Self.maxDecompressedSize, maxCompressedCipherTextLength: Self.maxCompressedCipherTextLength))
-      return try getAnyCredentialResult(
+      return try await getAnyCredentialResult(
         from: response.statusCode,
         data: decryptedPayload,
         authorization: authorization,
@@ -357,7 +357,7 @@ struct OpenID4VCIRepository: OpenID4VCIRepositoryProtocol {
     data: Data,
     authorization: IssuanceAuthorization,
     format: CredentialFormat,
-    deferredCredentialEndpoint: URL?) throws
+    deferredCredentialEndpoint: URL?) async throws
     -> FetchAnyCredentialResult.Credentials
   {
     var credential: FetchAnyCredentialResult.Credentials
@@ -371,7 +371,7 @@ struct OpenID4VCIRepository: OpenID4VCIRepositoryProtocol {
         deferredCredentialEndpoint: deferredCredentialEndpoint))
     } else if statusCode == 200 {
       let immediate = try JSONDecoder().decode(CredentialResponseImmediate.self, from: data)
-      let credentials = try getAnyCredentials(from: immediate.credentials)
+      let credentials = try await getAnyCredentials(from: immediate.credentials)
 
       if !credentials.isEmpty {
         credential = .credential(credentials)
@@ -403,10 +403,13 @@ struct OpenID4VCIRepository: OpenID4VCIRepositoryProtocol {
       interval: credentialResponse.interval)
   }
 
-  private func getAnyCredentials(from rawCredentials: [CredentialResponseImmediate.Credential]) throws -> [AnyCredential] {
-    try rawCredentials.map { rawCredential in
+  private func getAnyCredentials(from rawCredentials: [CredentialResponseImmediate.Credential]) async throws -> [AnyCredential] {
+    var credentials = [AnyCredential]()
+    for rawCredential in rawCredentials {
       let credentialData = Data(rawCredential.credential.utf8)
-      return try vcSdJwsDecoder.decode(VcSdJwt.self, from: credentialData)
+      let credential = try await vcSdJwsDecoder.decodeVerified(VcSdJwt.self, from: credentialData)
+      credentials.append(credential)
     }
+    return credentials
   }
 }

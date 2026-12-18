@@ -27,7 +27,7 @@ struct CredentialDetailUpdateViewModelTests {
     let analytics = AnalyticsProtocolSpy()
 
     let refreshCredentialUseCaseSpy = RefreshVerifiableCredentialUseCaseProtocolSpy()
-    refreshCredentialUseCaseSpy.callAsFunctionReturnValue = refreshedCredential
+    refreshCredentialUseCaseSpy.callAsFunctionUserInitiatedReturnValue = refreshedCredential
 
     let isCredentialRefreshableUseCaseSpy = IsCredentialRefreshableUseCaseProtocolSpy()
     isCredentialRefreshableUseCaseSpy.callAsFunctionReturnValue = true
@@ -54,21 +54,22 @@ struct CredentialDetailUpdateViewModelTests {
     }
 
     #expect(successCredential == refreshedCredential)
-    #expect(refreshCredentialUseCaseSpy.callAsFunctionCallsCount == 1)
-    #expect(refreshCredentialUseCaseSpy.callAsFunctionReceivedCredential == credential)
+    #expect(refreshCredentialUseCaseSpy.callAsFunctionUserInitiatedCallsCount == 1)
+    #expect(refreshCredentialUseCaseSpy.callAsFunctionUserInitiatedReceivedArguments?.credential == credential)
+    #expect(refreshCredentialUseCaseSpy.callAsFunctionUserInitiatedReceivedArguments?.userInitiated == true)
     #expect(!viewModel.isLoading)
     #expect(viewModel.errorCode == nil)
   }
 
   @Test
   func init_refreshMode_setsIssuerDisplayFromCredential() {
-    #expect(viewModel.issuerDisplay == credential.issuerDisplays.findDisplayWithFallback())
+    #expect(viewModel.issuerDisplay == credential.issuerDisplays.findActorDisplayWithFallback())
   }
 
   @Test
   func primaryAction_refreshModeFailure_showsError() async {
     var successCredential: VerifiableCredential?
-    refreshCredentialUseCaseSpy.callAsFunctionThrowableError = TestingError.error
+    refreshCredentialUseCaseSpy.callAsFunctionUserInitiatedThrowableError = TestingError.error
 
     await viewModel.primaryAction { credential in
       successCredential = credential
@@ -131,7 +132,7 @@ struct CredentialDetailUpdateViewModelTests {
     }
 
     #expect(successCredential == nil)
-    #expect(!refreshCredentialUseCaseSpy.callAsFunctionCalled)
+    #expect(!refreshCredentialUseCaseSpy.callAsFunctionUserInitiatedCalled)
     #expect(!viewModel.isLoading)
     #expect(viewModel.errorCode == nil)
   }
@@ -165,7 +166,7 @@ struct CredentialDetailUpdateViewModelTests {
 
   @Test
   func issuanceDate_neverRefreshedCredential_isLabelledAsIssuance() {
-    #expect(viewModel.issuanceDateSectionTitle == L10n.credentialIssuanceDateSectionTitle)
+    #expect(viewModel.issuanceDateSectionTitle == L10n.credentialIssuanceSectionTitle)
     #expect(viewModel.issuanceDateCellTitle == L10n.credentialIssuedOnCellTitle)
     #expect(viewModel.issuanceDate == credential.createdAt.formatted(.numericDateAndTime))
   }

@@ -19,22 +19,25 @@ struct FetchVcSdJwtCredentialUseCase: FetchAnyCredentialUseCaseProtocol {
   // MARK: Internal
 
   func execute(for context: FetchCredentialContext) async throws -> FetchAnyCredentialResult.Credentials {
-    let proofs = try createProofs(using: context)
-    let credentialResponseEncryption = try CredentialResponseEncryption(from: context.credentialEncryptionContext)
-    let request = CredentialRequest(
-      credentialConfigurationId: context.credentialConfigurationId,
-      proofs: proofs,
-      credentialResponseEncryption: credentialResponseEncryption)
-    let fetchCredentialResult = try await repository.fetchCredential(with: context, credentialRequest: request)
-    if case .credential(let credentials) = fetchCredentialResult {
-      try await validateCredentials(credentials)
+    do {
+      let proofs = try createProofs(using: context)
+      let credentialResponseEncryption = try CredentialResponseEncryption(from: context.credentialEncryptionContext)
+      let request = CredentialRequest(
+        credentialConfigurationId: context.credentialConfigurationId,
+        proofs: proofs,
+        credentialResponseEncryption: credentialResponseEncryption)
+      let fetchCredentialResult = try await repository.fetchCredential(with: context, credentialRequest: request)
+      if case .credential(let credentials) = fetchCredentialResult {
+        try validateCredentials(credentials)
+      }
+      return fetchCredentialResult
+    } catch JWSSignatureValidatorError.cannotResolveDid(_) {
+      throw FetchAnyVerifiableCredentialError.unknownIssuer
     }
-    return fetchCredentialResult
   }
 
   // MARK: Private
 
-  @Injected(\.jwsSignatureValidator) private var jwsSignatureValidator: JWSSignatureValidatorProtocol
   @Injected(\.openID4VCIRepository) private var repository: OpenID4VCIRepositoryProtocol
   @Injected(\.jwsEncoder) private var jwsEncoder: JWSEncoderProtocol
   @Injected(\.sdJwtBatchCredentialConsistencyValidator) private var sdJwtBatchCredentialConsistencyValidator: SdJwtBatchCredentialConsistencyValidatorProtocol
@@ -60,30 +63,14 @@ struct FetchVcSdJwtCredentialUseCase: FetchAnyCredentialUseCaseProtocol {
     return CredentialRequest.Proofs(jwt: proofs)
   }
 
-  private func validateCredentials(_ credentials: [AnyCredential]) async throws {
-    do {
-      let vcSdJwsCredentials = try credentials.map {
-        guard let vcSdJWS = $0 as? VcSdJWS else {
-          throw FetchAnyVerifiableCredentialError.validationFailed
-        }
-        return vcSdJWS
+  private func validateCredentials(_ credentials: [AnyCredential]) throws {
+    let vcSdJwsCredentials = try credentials.map {
+      guard let vcSdJWS = $0 as? VcSdJWS else {
+        throw FetchAnyVerifiableCredentialError.validationFailed
       }
-
-      try await withThrowingTaskGroup(of: Void.self) { group in
-        for credential in vcSdJwsCredentials {
-          group.addTask {
-            try await jwsSignatureValidator.validate(credential)
-          }
-        }
-
-        try await group.waitForAll()
-      }
-
-      try sdJwtBatchCredentialConsistencyValidator.validate(vcSdJwsCredentials)
-    } catch JWSSignatureValidatorError.cannotResolveDid(_) {
-      throw FetchAnyVerifiableCredentialError.unknownIssuer
-    } catch {
-      throw error
+      return vcSdJWS
     }
+
+    try sdJwtBatchCredentialConsistencyValidator.validate(vcSdJwsCredentials)
   }
 }

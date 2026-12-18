@@ -1,0 +1,24 @@
+<svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Colored">
+<g id="Reflections">
+<g id="Mode=Dark" clip-path="url(#clip0_1207_8)">
+<mask id="mask0_1207_8" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="0" y="0" width="180" height="180">
+<rect id="Bounding box" width="180" height="180" fill="#D9D9D9"/>
+</mask>
+<g mask="url(#mask0_1207_8)">
+<path id="star_shine" d="M58.8324 135.938L90.0005 117.231L121.242 136.198L113.005 100.804L140.395 77.0775L104.25 73.86L90.0005 40.5581L75.8217 73.6725L39.6774 76.8169L67.0674 100.688L58.8324 135.938ZM45.9961 153.75L57.6061 103.875L18.7505 70.2412L70.0111 65.8406L90.0005 18.75L110.063 65.8406L161.322 70.2412L122.466 103.875L134.078 153.75L90.0005 127.254L45.9961 153.75Z" fill="url(#paint0_radial_1207_8)"/>
+<path id="star_shine_2" d="M158.236 135.75L140.309 117.75L146.236 111.823L164.236 129.75L158.236 135.75ZM132.751 47.1205L126.824 41.1918L144.751 23.2649L150.751 29.1918L132.751 47.1205ZM47.2506 47.1918L29.3238 29.1918L35.2506 23.2649L53.2506 41.1918L47.2506 47.1918ZM21.6925 135.75L15.7656 129.75L33.6925 111.823L39.6925 117.75L21.6925 135.75Z" fill="#B4C8E6"/>
+</g>
+</g>
+</g>
+</g>
+<defs>
+<radialGradient id="paint0_radial_1207_8" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(90.0361 86.25) rotate(90.024) scale(86.25 91.0872)">
+<stop stop-color="#F01ADB"/>
+<stop offset="1" stop-color="#9AA9B6"/>
+</radialGradient>
+<clipPath id="clip0_1207_8">
+<rect width="180" height="180" fill="white"/>
+</clipPath>
+</defs>
+</svg>

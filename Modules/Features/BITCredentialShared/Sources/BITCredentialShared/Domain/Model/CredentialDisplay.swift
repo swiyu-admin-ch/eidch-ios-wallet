@@ -42,18 +42,6 @@ public struct CredentialDisplay: Codable, Identifiable, DisplayLocalizable, Equa
     summary = try container.decodeIfPresent(String.self, forKey: .summary)
   }
 
-  public init(_ entity: CredentialDisplayEntity) {
-    self.init(
-      id: entity.id,
-      name: entity.name,
-      backgroundColor: entity.backgroundColor,
-      theme: entity.theme,
-      locale: entity.locale ?? UserLocale.defaultLocaleIdentifier,
-      logoAltText: entity.logoAltText,
-      logoBase64: entity.cachedLogoData,
-      summary: entity.summary)
-  }
-
   // MARK: Public
 
   public enum CodingKeys: String, CodingKey {

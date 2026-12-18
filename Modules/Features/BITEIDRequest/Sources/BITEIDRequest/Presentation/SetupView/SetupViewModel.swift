@@ -22,29 +22,35 @@ class SetupViewModel: ViewModel {
 
   func fetchAttestations() async {
     guard let context = userSession.context else {
-      return destination = .error(.retry(log(UserSessionError.notLoggedIn), { navigator in
+      return destination = .error(.retry(log(UserSessionError.notLoggedIn)) { navigator in
         navigator.pop()
-      }))
+      })
     }
 
-    let startTime = Date()
+    error = nil
+    isSDKInitialized = false
+    isAttestationValidated = false
+    avBeam.messageDelegate = self
+
+    let avBeam = avBeam
+    let config = AVBeamInitConfig(appId: avBeamAppID)
+
+    avBeam.shutdown()
+
+    Task.detached { [weak self] in
+      do {
+        try avBeam.initialize(using: config)
+      } catch {
+        await self?.handleError(error)
+      }
+    }
 
     do {
-      Task.detached { [weak self] in
-        guard let self else {
-          return
-        }
-
-        try? await avBeam.initialize(using: AVBeamInitConfig(appId: avBeamAppID))
-      }
-
       try await validateDeviceSecurityRequirementsUseCase(context)
-
-      await applyMinimumDelay(startTime: startTime)
-
-      return destination = .legalRepresentant
+      isAttestationValidated = true
+      proceedIfReady()
     } catch {
-      return await handleError(error, startTime: startTime)
+      handleError(error)
     }
   }
 
@@ -53,45 +59,40 @@ class SetupViewModel: ViewModel {
     navigator.dismiss()
   }
 
+  func onDisappear() {
+    avBeam.messageDelegate = nil
+  }
+
   // MARK: Private
 
-  private let minimumDelayInSeconds: TimeInterval = 2.0
+  private var error: Error?
+  private var isSDKInitialized = false
+  private var isAttestationValidated = false
 
   @ObservationIgnored @Injected(\.avBeamAppID) private var avBeamAppID
   @ObservationIgnored @Injected(\.avBeam) private var avBeam: AVBeamProtocol
   @ObservationIgnored @Injected(\.userSession) private var userSession: Session
+  @ObservationIgnored @Injected(\.eidRequestContext) private var eidRequestContext
   @ObservationIgnored @Injected(\.validateDeviceSecurityRequirementsUseCase) private var validateDeviceSecurityRequirementsUseCase
 
-  // MARK: - Delay Management
-
-  private func applyMinimumDelay(startTime: Date) async {
-    let elapsedTime = calculateElapsedTime(startTime: startTime)
-    let remainingDelay = calculateRemainingDelay(elapsedTime: elapsedTime)
-
-    if remainingDelay > 0 {
-      await sleepForDuration(remainingDelay)
+  private func proceedIfReady() {
+    guard isAttestationValidated, isSDKInitialized, error == nil else {
+      return
     }
+
+    eidRequestContext.isSDKInitialized = isSDKInitialized
+    destination = .legalRepresentant
   }
 
-  private func calculateElapsedTime(startTime: Date) -> TimeInterval {
-    Date().timeIntervalSince(startTime)
-  }
+  private func handleError(_ newError: Error) {
+    guard error == nil else {
+      return
+    }
+    error = newError
 
-  private func calculateRemainingDelay(elapsedTime: TimeInterval) -> TimeInterval {
-    max(0, minimumDelayInSeconds - elapsedTime)
-  }
+    let errorEvent = log(newError)
 
-  private func sleepForDuration(_ duration: TimeInterval) async {
-    let nanoseconds = UInt64(duration * 1_000_000_000)
-    try? await Task.sleep(nanoseconds: nanoseconds)
-  }
-
-  private func handleError(_ error: Error, startTime: Date) async {
-    await applyMinimumDelay(startTime: startTime)
-
-    let errorEvent = log(error)
-
-    switch error {
+    switch newError {
     case ValidateDeviceSecurityRequirementsUseCaseError.invalidClientAttestation:
       return destination = .error(.clientAttestation(errorEvent))
     case ValidateDeviceSecurityRequirementsUseCaseError.invalidKeyAttestation:
@@ -100,9 +101,27 @@ class SetupViewModel: ViewModel {
          ValidateDeviceSecurityRequirementsUseCaseError.attestationTimeout:
       return destination = .error(.attestationService(errorEvent))
     default:
-      return destination = .error(.retry(errorEvent, { navigator in
+      return destination = .error(.retry(errorEvent) { navigator in
         navigator.pop()
-      }))
+      })
+    }
+  }
+}
+
+// MARK: AVBeamMessageDelegate
+
+extension SetupViewModel: AVBeamMessageDelegate {
+
+  func didReceiveError(error: AVBeamError) {
+    handleError(error)
+  }
+
+  func didReceiveNotification(notification: AVBeamNotification) {
+    switch notification {
+    case .initialized:
+      isSDKInitialized = true
+      proceedIfReady()
+    default: break
     }
   }
 }

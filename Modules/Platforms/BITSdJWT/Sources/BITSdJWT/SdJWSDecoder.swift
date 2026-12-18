@@ -18,6 +18,8 @@ enum SdJWSDecoderError: AppError {
   case invalidSdClaim(String)
   case reservedKeyUsage
   case duplicatedDigest
+  case maximumNestingDepthExceeded
+  case tooManyDisclosures
 
   // MARK: Internal
 
@@ -33,6 +35,8 @@ enum SdJWSDecoderError: AppError {
     case .invalidSdClaim: "SJ406"
     case .reservedKeyUsage: "SJ407"
     case .duplicatedDigest: "SJ408"
+    case .maximumNestingDepthExceeded: "SJ409"
+    case .tooManyDisclosures: "SJ410"
     }
   }
 
@@ -48,6 +52,8 @@ enum SdJWSDecoderError: AppError {
     case .invalidSdClaim(let claim): "SD-JWT has a forbidden claim in disclosures: \(claim)"
     case .reservedKeyUsage: "SD-JWT claim uses a reserved claim name ('...' or '_sd_alg')"
     case .duplicatedDigest: "SD-JWT has a duplicated digest"
+    case .maximumNestingDepthExceeded: "SD-JWT resolved claims exceed the maximum nesting depth"
+    case .tooManyDisclosures: "SD-JWT has too many disclosures"
     }
   }
 
@@ -63,6 +69,8 @@ enum SdJWSDecoderError: AppError {
     case (.invalidSdClaim(_), .invalidSdClaim(_)): true
     case (.reservedKeyUsage, .reservedKeyUsage): true
     case (.duplicatedDigest, .duplicatedDigest): true
+    case (.maximumNestingDepthExceeded, .maximumNestingDepthExceeded): true
+    case (.tooManyDisclosures, .tooManyDisclosures): true
     default: false
     }
   }
@@ -72,6 +80,7 @@ enum SdJWSDecoderError: AppError {
 
 public protocol SdJWSDecoderProtocol: Sendable {
   func decode<T: JWT>(_ type: T.Type, from data: Data) throws -> SdJWS<T>
+  func decodeVerified<T: JWT>(_ type: T.Type, from data: Data) async throws -> SdJWS<T>
 }
 
 // MARK: - SdJWSDecoder
@@ -91,21 +100,31 @@ public struct SdJWSDecoder: SdJWSDecoderProtocol {
   public var nonSelectivelyDisclosableClaims: [String]
 
   public func decode<T: JWT>(_ type: T.Type, from data: Data) throws -> SdJWS<T> {
-    let rawSdJWT = String(decoding: data, as: UTF8.self)
-    guard
-      let match = try Self.sdJWTPattern.wholeMatch(in: rawSdJWT)
-    else { throw SdJWSDecoderError.invalidRawSdJwt }
-    let (_, jwt, rawDisclosures, keyBinding) = match.output
-    let jwtData = Data(jwt.utf8)
-    let jws = try jwsDecoder.decode(type, from: jwtData)
-    return try decodeSdJwt(jws: jws, disclosures: rawDisclosures.flatMap(String.init), rawSdJWT: rawSdJWT, rawKeyBinding: keyBinding.flatMap(String.init))
+    let parsed = try parse(from: data)
+    let jws = try jwsDecoder.decode(type, from: parsed.jwt)
+    return try decodeSdJwt(jws: jws, parsed: parsed)
+  }
+
+  public func decodeVerified<T: JWT>(_ type: T.Type, from data: Data) async throws -> SdJWS<T> {
+    let parsed = try parse(from: data)
+    let jws = try await jwsDecoder.decodeVerified(type, from: parsed.jwt)
+    return try decodeSdJwt(jws: jws, parsed: parsed)
   }
 
   // MARK: Internal
 
   static let sdJWTSeparator = "~"
+  static let maximumResolvedDepth = 32
+  static let maximumDisclosureCount = 1_000
 
   // MARK: Private
+
+  private struct ParsedSdJWT {
+    let rawSdJWT: String
+    let jwt: Data
+    let disclosures: String?
+    let keyBinding: String?
+  }
 
   private enum JsonKey: String, CaseIterable {
     case sd = "_sd"
@@ -149,30 +168,49 @@ public struct SdJWSDecoder: SdJWSDecoderProtocol {
   @Injected(\.jwsDecoder) private var jwsDecoder: JWSDecoderProtocol
   @Injected(\.didResolverHelper) private var didResolverHelper: DidResolverHelperProtocol
 
+  private func parse(from data: Data) throws -> ParsedSdJWT {
+    let rawSdJWT = String(decoding: data, as: UTF8.self)
+    guard
+      let match = try Self.sdJWTPattern.wholeMatch(in: rawSdJWT)
+    else { throw SdJWSDecoderError.invalidRawSdJwt }
+    let (_, jwt, rawDisclosures, keyBinding) = match.output
+    return ParsedSdJWT(
+      rawSdJWT: rawSdJWT,
+      jwt: Data(jwt.utf8),
+      disclosures: rawDisclosures.flatMap(String.init),
+      keyBinding: keyBinding.flatMap(String.init))
+  }
+
   private func getKeyIdentifierDid(from jws: JWS<some JWT>) throws -> String {
     try didResolverHelper.getDid(from: jws.header.keyIdentifier)
   }
 
-  private func decodeSdJwt<T: JWT>(jws: JWS<T>, disclosures: String?, rawSdJWT: String, rawKeyBinding: String?) throws -> SdJWS<T> {
+  private func decodeSdJwt<T: JWT>(jws: JWS<T>, parsed: ParsedSdJWT) throws -> SdJWS<T> {
     var payloadJSON = try decodePayloadJSON(from: Data(jws.rawPayload.utf8))
     let algorithm = try getDigestAlgorithm(from: payloadJSON)
     payloadJSON.removeValue(forKey: JsonKey.sdAlgorithm.rawValue)
-    let disclosureMap = try decodeDisclosures(rawDisclosures: disclosures, algorithm: algorithm)
+    let disclosureMap = try decodeDisclosures(rawDisclosures: parsed.disclosures, algorithm: algorithm)
     var unresolvedDisclosureMap = disclosureMap
     var seenDigests = Set<SdJwtDigest>()
-    var disclosures = Set<SdJWTDisclosure>()
+    var disclosures = [SdJWTDisclosure]()
 
-    let resolvedJSON = try resolveDigestsWithDisclosures(json: payloadJSON, unresolvedDisclosureMap: &unresolvedDisclosureMap, seenDigests: &seenDigests, path: [], disclosures: &disclosures)
+    let resolvedJSON = try resolveDigestsWithDisclosures(
+      json: payloadJSON,
+      unresolvedDisclosureMap: &unresolvedDisclosureMap,
+      seenDigests: &seenDigests,
+      path: [],
+      disclosures: &disclosures,
+      depth: 0)
     guard unresolvedDisclosureMap.isEmpty else { throw SdJWSDecoderError.digestNotFound }
 
     return try SdJWS(
       jws: jws,
       payload: decodePayload(T.self, from: resolvedJSON),
       resolvedJSON: resolvedJSON,
-      rawSdJWS: rawSdJWT,
+      rawSdJWS: parsed.rawSdJWT,
       digestAlgorithm: algorithm,
-      disclosures: Array(disclosures),
-      rawKeyBinding: rawKeyBinding,
+      disclosures: disclosures,
+      rawKeyBinding: parsed.keyBinding,
       keyIdentifierDid: getKeyIdentifierDid(from: jws))
   }
 
@@ -200,6 +238,9 @@ public struct SdJWSDecoder: SdJWSDecoderProtocol {
     guard let rawDisclosures else { return [:] }
     let disclosures = rawDisclosures.split(separator: Self.sdJWTSeparator)
       .map(String.init)
+    guard disclosures.count <= Self.maximumDisclosureCount else {
+      throw SdJWSDecoderError.tooManyDisclosures
+    }
     return try disclosures
       .compactGroup(keySelector: { disclosure in
         try disclosure.digest(algorithm: algorithm)
@@ -233,26 +274,74 @@ public struct SdJWSDecoder: SdJWSDecoderProtocol {
     return try .keyed(key: key, value: array[2], disclosure: disclosure)
   }
 
-  private func resolveDigestsWithDisclosures(from payload: Any, unresolvedDisclosureMap: inout [SdJwtDigest: Disclosure], seenDigests: inout Set<SdJwtDigest>, path: ClaimsPathPointer, disclosures: inout Set<SdJWTDisclosure>) throws -> Any {
+  private func resolveDigestsWithDisclosures(
+    from payload: Any,
+    unresolvedDisclosureMap: inout [SdJwtDigest: Disclosure],
+    seenDigests: inout Set<SdJwtDigest>,
+    path: ClaimsPathPointer,
+    disclosures: inout [SdJWTDisclosure],
+    recordClaim: ((ClaimsPathPointer) -> Void)?,
+    depth: Int) throws
+    -> Any
+  {
     switch payload {
-    case let json as JSON: try resolveDigestsWithDisclosures(json: json, unresolvedDisclosureMap: &unresolvedDisclosureMap, seenDigests: &seenDigests, path: path, disclosures: &disclosures)
-    case let array as [Any]: try resolveDigestsWithDisclosures(array: array, unresolvedDisclosureMap: &unresolvedDisclosureMap, seenDigests: &seenDigests, path: path, disclosures: &disclosures)
-    default: payload
+    case let json as JSON:
+      let resolved = try resolveDigestsWithDisclosures(
+        json: json,
+        unresolvedDisclosureMap: &unresolvedDisclosureMap,
+        seenDigests: &seenDigests,
+        path: path,
+        disclosures: &disclosures,
+        recordClaim: recordClaim,
+        depth: depth)
+      if resolved.isEmpty { recordClaim?(path) }
+      return resolved
+    case let array as [Any]:
+      let resolved = try resolveDigestsWithDisclosures(
+        array: array,
+        unresolvedDisclosureMap: &unresolvedDisclosureMap,
+        seenDigests: &seenDigests,
+        path: path,
+        disclosures: &disclosures,
+        recordClaim: recordClaim,
+        depth: depth)
+      if resolved.isEmpty { recordClaim?(path) }
+      return resolved
+    default:
+      recordClaim?(path)
+      return payload
     }
   }
 
-  private func resolveDigestsWithDisclosures(json: JSON, unresolvedDisclosureMap: inout [SdJwtDigest: Disclosure], seenDigests: inout Set<SdJwtDigest>, path: ClaimsPathPointer, disclosures: inout Set<SdJWTDisclosure>) throws -> JSON {
+  private func resolveDigestsWithDisclosures(
+    json: JSON,
+    unresolvedDisclosureMap: inout [SdJwtDigest: Disclosure],
+    seenDigests: inout Set<SdJwtDigest>,
+    path: ClaimsPathPointer,
+    disclosures: inout [SdJWTDisclosure],
+    recordClaim: ((ClaimsPathPointer) -> Void)? = nil,
+    depth: Int) throws
+    -> JSON
+  {
+    guard depth <= Self.maximumResolvedDepth else { throw SdJWSDecoderError.maximumNestingDepthExceeded }
     guard
       !json.keys.contains(JsonKey.sdAlgorithm.rawValue),
       !json.keys.contains(JsonKey.arrayDigest.rawValue)
     else { throw SdJWSDecoderError.reservedKeyUsage }
     let resolvedDigests = try json[JsonKey.sd.rawValue].flatMap {
-      try resolveDigestArrayWithDisclosures($0, unresolvedDisclosureMap: &unresolvedDisclosureMap, seenDigests: &seenDigests, path: path, disclosures: &disclosures)
+      try resolveDigestArrayWithDisclosures($0, unresolvedDisclosureMap: &unresolvedDisclosureMap, seenDigests: &seenDigests, path: path, disclosures: &disclosures, depth: depth + 1)
     } ?? [:]
     let otherElements = json.filter { $0.key != JsonKey.sd.rawValue }
     let resolvedOtherElements: [String: Any] = try otherElements.reduce(into: [:], { dict, element in
       let elementPath = path + [.string(element.key)]
-      let resolvedDigest = try resolveDigestsWithDisclosures(from: element.value, unresolvedDisclosureMap: &unresolvedDisclosureMap, seenDigests: &seenDigests, path: elementPath, disclosures: &disclosures)
+      let resolvedDigest = try resolveDigestsWithDisclosures(
+        from: element.value,
+        unresolvedDisclosureMap: &unresolvedDisclosureMap,
+        seenDigests: &seenDigests,
+        path: elementPath,
+        disclosures: &disclosures,
+        recordClaim: recordClaim,
+        depth: depth + 1)
       dict[element.key] = resolvedDigest
     })
     return try resolvedDigests.merging(resolvedOtherElements, uniquingKeysWith: { _, _ in
@@ -260,7 +349,15 @@ public struct SdJWSDecoder: SdJWSDecoderProtocol {
     })
   }
 
-  private func resolveDigestArrayWithDisclosures(_ digests: Any, unresolvedDisclosureMap: inout [SdJwtDigest: Disclosure], seenDigests: inout Set<SdJwtDigest>, path: ClaimsPathPointer, disclosures: inout Set<SdJWTDisclosure>) throws -> JSON {
+  private func resolveDigestArrayWithDisclosures(
+    _ digests: Any,
+    unresolvedDisclosureMap: inout [SdJwtDigest: Disclosure],
+    seenDigests: inout Set<SdJwtDigest>,
+    path: ClaimsPathPointer,
+    disclosures: inout [SdJWTDisclosure],
+    depth: Int) throws
+    -> JSON
+  {
     let digests = try decodeDigestArray(digests, seenDigests: &seenDigests)
     let unresolvedDisclosures = digests.compactMap { unresolvedDisclosureMap[$0] } // ignore decoys
     for digest in digests {
@@ -272,9 +369,14 @@ public struct SdJWSDecoder: SdJWSDecoderProtocol {
         return key
       }, valueTransform: { disclosure in
         guard case .keyed(let key, let value, let disclosure) = disclosure else { throw SdJWSDecoderError.invalidDisclosure }
-        let elementPaths = try getPaths(for: value, elementPath: path + [.string(key)])
-        disclosures.insert(SdJWTDisclosure(paths: elementPaths, disclosure: disclosure))
-        return try resolveDigestsWithDisclosures(from: value, unresolvedDisclosureMap: &unresolvedDisclosureMap, seenDigests: &seenDigests, path: path + [.string(key)], disclosures: &disclosures)
+        return try resolveDisclosure(
+          disclosure,
+          value: value,
+          unresolvedDisclosureMap: &unresolvedDisclosureMap,
+          seenDigests: &seenDigests,
+          path: path + [.string(key)],
+          disclosures: &disclosures,
+          depth: depth)
       }, uniquingKeysWith: { _, _ -> Any in
         throw SdJWSDecoderError.claimAlreadyExists
       })
@@ -292,39 +394,40 @@ public struct SdJWSDecoder: SdJWSDecoderProtocol {
     return digests
   }
 
-  private func getPaths(for jsonElement: Any, elementPath: ClaimsPathPointer) throws -> [ClaimsPathPointer] {
-    var paths = Set<ClaimsPathPointer>()
-    if let array = jsonElement as? [Any] {
-      paths = try paths.union(getPaths(array: array, path: elementPath))
-      paths.insert(elementPath + [.null])
-    } else if let dictionary = jsonElement as? [String: Any] {
-      paths = try paths.union(getPaths(dictionary: dictionary, path: elementPath))
-      paths.insert(elementPath)
-    } else {
-      paths.insert(elementPath)
-    }
-    return Array(paths)
+  private func resolveDisclosure(
+    _ disclosure: String,
+    value: Any,
+    unresolvedDisclosureMap: inout [SdJwtDigest: Disclosure],
+    seenDigests: inout Set<SdJwtDigest>,
+    path: ClaimsPathPointer,
+    disclosures: inout [SdJWTDisclosure],
+    depth: Int) throws
+    -> Any
+  {
+    var disclosedPaths = [ClaimsPathPointer]()
+    let resolved = try resolveDigestsWithDisclosures(
+      from: value,
+      unresolvedDisclosureMap: &unresolvedDisclosureMap,
+      seenDigests: &seenDigests,
+      path: path,
+      disclosures: &disclosures,
+      recordClaim: { disclosedPaths.append($0) },
+      depth: depth)
+    disclosures.append(SdJWTDisclosure(path: path, disclosedPaths: disclosedPaths, disclosure: disclosure))
+    return resolved
   }
 
-  private func getPaths(dictionary: [String: Any], path: ClaimsPathPointer) throws -> Set<ClaimsPathPointer> {
-    var paths = Set<ClaimsPathPointer>()
-    for (key, value) in dictionary {
-      guard key != JsonKey.sd.rawValue else { continue }
-      paths = try paths.union(getPaths(for: value, elementPath: path + [.string(key)]))
-    }
-    return paths
-  }
-
-  private func getPaths(array: [Any], path: ClaimsPathPointer) throws -> [ClaimsPathPointer] {
-    try array.enumerated().flatMap { index, value in
-      if try getArrayDigest(from: value) == nil {
-        return try getPaths(for: value, elementPath: path + [.index(index)])
-      }
-      return []
-    }
-  }
-
-  private func resolveDigestsWithDisclosures(array: [Any], unresolvedDisclosureMap: inout [SdJwtDigest: Disclosure], seenDigests: inout Set<SdJwtDigest>, path: ClaimsPathPointer, disclosures: inout Set<SdJWTDisclosure>) throws -> [Any] {
+  private func resolveDigestsWithDisclosures(
+    array: [Any],
+    unresolvedDisclosureMap: inout [SdJwtDigest: Disclosure],
+    seenDigests: inout Set<SdJwtDigest>,
+    path: ClaimsPathPointer,
+    disclosures: inout [SdJWTDisclosure],
+    recordClaim: ((ClaimsPathPointer) -> Void)?,
+    depth: Int) throws
+    -> [Any]
+  {
+    guard depth <= Self.maximumResolvedDepth else { throw SdJWSDecoderError.maximumNestingDepthExceeded }
     var index = 0
     return try array.compactMap { element in
       let elementPath: ClaimsPathPointer = path + [.index(index)]
@@ -334,13 +437,25 @@ public struct SdJWSDecoder: SdJWSDecoderProtocol {
         guard let disclosureElement = unresolvedDisclosureMap[digest] else { return nil } // ignore decoys
         unresolvedDisclosureMap.removeValue(forKey: digest)
         guard case .array(let value, let disclosure) = disclosureElement else { throw SdJWSDecoderError.invalidDisclosure }
-        let nestedPaths = try getPaths(for: value, elementPath: elementPath)
-        disclosures.insert(SdJWTDisclosure(paths: nestedPaths, disclosure: disclosure))
         index += 1
-        return try resolveDigestsWithDisclosures(from: value, unresolvedDisclosureMap: &unresolvedDisclosureMap, seenDigests: &seenDigests, path: elementPath, disclosures: &disclosures)
+        return try resolveDisclosure(
+          disclosure,
+          value: value,
+          unresolvedDisclosureMap: &unresolvedDisclosureMap,
+          seenDigests: &seenDigests,
+          path: elementPath,
+          disclosures: &disclosures,
+          depth: depth + 1)
       }
       index += 1
-      return try resolveDigestsWithDisclosures(from: element, unresolvedDisclosureMap: &unresolvedDisclosureMap, seenDigests: &seenDigests, path: elementPath, disclosures: &disclosures)
+      return try resolveDigestsWithDisclosures(
+        from: element,
+        unresolvedDisclosureMap: &unresolvedDisclosureMap,
+        seenDigests: &seenDigests,
+        path: elementPath,
+        disclosures: &disclosures,
+        recordClaim: recordClaim,
+        depth: depth + 1)
     }
   }
 

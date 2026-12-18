@@ -106,14 +106,6 @@ final class ClientAttestationValidatorTests: XCTestCase {
     XCTAssertFalse(result)
   }
 
-  func testValidate_jwsValidatorThrowsError_returnsFalse() async {
-    jwsValidator.validateThrowableError = TestingError.error
-
-    let result = await validator(mockClientAttestation)
-
-    XCTAssertFalse(result)
-  }
-
   // MARK: Private
 
   private var trustedDids: [String]!

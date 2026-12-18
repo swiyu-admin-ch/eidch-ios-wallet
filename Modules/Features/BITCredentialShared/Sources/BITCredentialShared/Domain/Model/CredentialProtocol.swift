@@ -19,5 +19,4 @@ public protocol CredentialProtocol: CredentialDisplayOrderable, Sendable {
   var issuerDisplays: [CredentialIssuerDisplay] { get }
   var displays: [CredentialDisplay] { get }
   var createdAt: Date { get }
-  var rawCredentialData: RawCredentialData? { get }
 }

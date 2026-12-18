@@ -19,10 +19,6 @@ public final class AVBeamProtocolSpy: AVBeamProtocol, @unchecked Sendable {
 
   // MARK: Public
 
-  // MARK: - State Management
-
-  public var state = AVBeamState.notInitialized
-
   // MARK: - Delegates
 
   @MainActor public weak var messageDelegate: AVBeamMessageDelegate?
@@ -38,6 +34,7 @@ public final class AVBeamProtocolSpy: AVBeamProtocol, @unchecked Sendable {
   public var initializeUsingReceivedConfig: AVBeamInitConfig?
   public var initializeUsingReceivedInvocations = [AVBeamInitConfig]()
   public var initializeUsingThrowableError: Error?
+  public var initializeUsingSendsNotification = true
 
   public var shutdownCalled = false
   public var shutdownCallsCount = 0
@@ -112,8 +109,9 @@ public final class AVBeamProtocolSpy: AVBeamProtocol, @unchecked Sendable {
       throw error
     }
 
-    // Simulate successful initialization
-    state = .initialized
+    guard initializeUsingSendsNotification else {
+      return
+    }
 
     // Simulate async notification
     Task { @MainActor [weak self] in
@@ -124,7 +122,6 @@ public final class AVBeamProtocolSpy: AVBeamProtocol, @unchecked Sendable {
   public func shutdown() {
     shutdownCalled = true
     shutdownCallsCount += 1
-    state = .notInitialized
   }
 
   @MainActor
@@ -257,6 +254,7 @@ public final class AVBeamProtocolSpy: AVBeamProtocol, @unchecked Sendable {
     initializeUsingReceivedConfig = nil
     initializeUsingReceivedInvocations.removeAll()
     initializeUsingThrowableError = nil
+    initializeUsingSendsNotification = true
 
     // Shutdown method
     shutdownCalled = false
@@ -316,9 +314,6 @@ public final class AVBeamProtocolSpy: AVBeamProtocol, @unchecked Sendable {
 
     stopNfcScanCalled = false
     stopNfcScanCallsCount = 0
-
-    // Reset state
-    state = .notInitialized
 
     // Clear delegates
     messageDelegate = nil

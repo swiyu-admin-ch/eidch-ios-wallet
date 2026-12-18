@@ -14,7 +14,7 @@ struct BiometricChangeView: View {
   // MARK: Internal
 
   var body: some View {
-    content()
+    content
       .onAppear { viewModel.onAppear() }
       .navigationTitle(viewModel.title)
   }
@@ -26,16 +26,16 @@ struct BiometricChangeView: View {
   @State private var viewModel: BiometricChangeViewModel
 
   @ViewBuilder
-  private func content() -> some View {
+  private var content: some View {
     switch viewModel.state {
     case .password:
-      passwordView()
+      passwordView
     case .disabledBiometrics:
-      disabledBiometricsView()
+      disabledBiometricsView
     }
   }
 
-  private func passwordView() -> some View {
+  private var passwordView: some View {
     PinCodeForm(
       pinCode: $viewModel.pinCode,
       placeholder: L10n.globalPasswordBody,
@@ -50,20 +50,20 @@ struct BiometricChangeView: View {
       })
   }
 
-  private func disabledBiometricsView() -> some View {
-    InformationView(
-      image: viewModel.biometricType.image,
-      backgroundColor: ThemingAssets.Background.secondary.swiftUIColor,
-      content: {
-        DefaultInformationContentView(
-          primary: L10n.biometricSetupTitle(viewModel.biometricType.text),
-          secondary: L10n.biometricSetupContent(viewModel.biometricType.text))
-      },
-      footer: {
-        DefaultInformationFooterView(
-          primaryButtonLabel: L10n.biometricSetupNoClass3ToSettingsButton,
-          primaryButtonAction: viewModel.openSettings)
-      })
+  private var disabledBiometricsView: some View {
+    InformationView {
+      InformationHero(
+        image: viewModel.biometricType.image,
+        background: .color(ThemingAssets.Background.secondary.swiftUIColor))
+    } content: {
+      InformationTitle(
+        L10n.biometricSetupTitle(viewModel.biometricType.text))
+      InformationBody(L10n.biometricSetupContent(viewModel.biometricType.text))
+    } actions: {
+      InformationButton(
+        L10n.biometricSetupNoClass3ToSettingsButton,
+        action: viewModel.openSettings)
+    }
   }
 
 }

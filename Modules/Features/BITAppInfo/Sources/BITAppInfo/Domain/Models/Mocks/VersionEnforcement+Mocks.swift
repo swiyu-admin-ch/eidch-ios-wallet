@@ -46,7 +46,7 @@ extension VersionEnforcement.Response {
       minimumOsVersion: String = "16.0",
       defaultReleaseSupportDays: Int = 90,
       versions: [VersionEnforcement.Response.Version] = [],
-      swissProfiles: [SwissProfile] = [SwissProfile(type: .verifiableCredential, status: .current, version: "1.0.0")])
+      swissProfiles: [SwissProfile] = [SwissProfile(type: .verifiableCredential, version: "1.0.0", status: SwissProfile.Status(kind: .current))])
       -> VersionEnforcement.Response
     {
       let deviceBlacklist: [String] = if let blacklistedDevice { [blacklistedDevice] } else { [] }

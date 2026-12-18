@@ -3,34 +3,41 @@ import Foundation
 // MARK: - OrphanCandidates
 
 /// The content-hashed rows mutation may leave without an owner.
-/// Wee basically capture it before the write: afterwards the entity no longer points at the rows it just released.
+/// Captured before the write, because afterwards the entity no longer points at the rows it just released.
 public struct OrphanCandidates {
 
   // MARK: Lifecycle
 
   public init(_ credential: CredentialEntity) {
     let activities = Array(credential.activities)
-    let renderings = [credential.credentialRendering] + activities.map(\.credentialRendering)
 
-    renderingHashes = Set(renderings.compactMap { $0?.contentHash })
-    rawCredentialDataHashes = Set(([credential.rawCredentialData] + activities.map(\.rawCredentialData)).compactMap { $0?.contentHash })
-    imageHashes = renderings.compactMap { $0 }.displayImages()
-      .union(activities.actorImages())
+    imageHashes = activities.actorImages()
+    mediaHashes = Set(credential.batches.flatMap { $0.media.map(\.contentHash) })
+      .union(activities.flatMap { $0.media.map(\.contentHash) })
+      .union(credential.presentations.flatMap { $0.media.map(\.contentHash) })
   }
 
   public init(_ activity: CredentialActivityEntity) {
-    renderingHashes = Set([activity.credentialRendering?.contentHash].compactMap { $0 })
-    rawCredentialDataHashes = Set([activity.rawCredentialData?.contentHash].compactMap { $0 })
-    imageHashes = (activity.credentialRendering?.displayImages ?? []).union(activity.actorImages)
+    imageHashes = activity.actorImages
+    mediaHashes = Set(activity.media.map(\.contentHash))
+  }
+
+  public init(_ presentation: PresentationEntity) {
+    imageHashes = []
+    mediaHashes = Set(presentation.media.map(\.contentHash))
+  }
+
+  public init(_ issuance: IssuanceEntity) {
+    imageHashes = []
+    mediaHashes = Set(issuance.batch?.media.filter { $0.type == .nonComplianceTrustListStatement }.map(\.contentHash) ?? [])
   }
 
   // MARK: Internal
 
-  let renderingHashes: Set<String>
-  let rawCredentialDataHashes: Set<String>
   let imageHashes: Set<String>
+  let mediaHashes: Set<String>
 
   var isEmpty: Bool {
-    renderingHashes.isEmpty && rawCredentialDataHashes.isEmpty && imageHashes.isEmpty
+    imageHashes.isEmpty && mediaHashes.isEmpty
   }
 }

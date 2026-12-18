@@ -2,11 +2,11 @@ import Foundation
 
 extension JSONSerialization {
 
-  // MARK: Internal
+  // MARK: Public
 
   /// This method ensure that Boolean and Int are correctly interpreted
   /// Because the standard ´jsonObject´ function will convert "true" as an 1 and "false" as a 0
-  class func customJsonObject(
+  public class func customJsonObject(
     with data: Data,
     options opt: JSONSerialization.ReadingOptions = []) throws
     -> Any

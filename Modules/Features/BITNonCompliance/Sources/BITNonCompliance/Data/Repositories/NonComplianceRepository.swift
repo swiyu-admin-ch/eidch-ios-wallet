@@ -15,7 +15,7 @@ import Spyable
 @Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol NonComplianceRepositoryProtocol: Sendable {
   func create(_ report: NonComplianceReport) async throws
-  func fetchActorCompliance(for subjectDid: String) async throws -> ActorCompliance
+  func fetchActorCompliance(for subjectDid: String) async throws -> ActorComplianceResult
 }
 
 // MARK: - NonComplianceRepository
@@ -31,16 +31,16 @@ struct NonComplianceRepository: NonComplianceRepositoryProtocol {
     try await networkService.request(NonComplianceEndpoint.report(body), plugins: [clientAttestationPlugin])
   }
 
-  func fetchActorCompliance(for subjectDid: String) async throws -> ActorCompliance {
+  func fetchActorCompliance(for subjectDid: String) async throws -> ActorComplianceResult {
     let trustRegistryURL = try trustRegistryUrlMapper.map(did: subjectDid)
     let response = try await networkService.request(NonComplianceEndpoint.nonComplianceTrustList(url: trustRegistryURL))
-    let statement = try jwsDecoder.decode(NonComplianceTrustListStatementJWT.self, from: response.data)
+    let statement = try await jwsDecoder.decodeVerified(NonComplianceTrustListStatementJWT.self, from: response.data)
     try await trustStatementValidator.validate(statement)
 
     guard let actor = statement.payload.nonCompliantActors.first(where: { $0.actor == subjectDid }) else {
-      return .compliant
+      return ActorComplianceResult(compliance: .compliant, statement: response.data)
     }
-    return .notCompliant(actor.reason)
+    return ActorComplianceResult(compliance: .notCompliant(actor.reason), statement: response.data)
   }
 
   // MARK: Private

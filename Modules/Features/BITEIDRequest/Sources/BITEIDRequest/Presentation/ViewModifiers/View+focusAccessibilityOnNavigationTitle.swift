@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension View {
-  func focusAccessibilityOnNavigationTitle(_ title: String, when isActive: Bool) -> some View {
+  func focusAccessibilityOnNavigationTitle(_ title: String, when isActive: Bool = true) -> some View {
     modifier(FocusAccessibilityOnNavigationTitleModifier(title: title, isActive: isActive))
   }
 }

@@ -25,7 +25,7 @@ struct RefreshCredentialsUseCase: RefreshCredentialsUseCaseProtocol {
     let refreshedVerifiableCredentials = try await credentialRepository.getAllVerifiableCredentials()
     try await checkAndUpdateCredentialStatusUseCase(refreshedVerifiableCredentials)
 
-    return try await credentialRepository.getAll()
+    return try await getCredentialListUseCase()
   }
 
   // MARK: Private
@@ -34,4 +34,5 @@ struct RefreshCredentialsUseCase: RefreshCredentialsUseCaseProtocol {
   @Injected(\.refreshDeferredCredentialUseCase) private var refreshDeferredCredentialUseCase: RefreshDeferredCredentialUseCaseProtocol
   @Injected(\.refreshVerifiableCredentialsUseCase) private var refreshVerifiableCredentialsUseCase: RefreshVerifiableCredentialsUseCaseProtocol
   @Injected(\.checkAndUpdateCredentialStatusUseCase) private var checkAndUpdateCredentialStatusUseCase: CheckAndUpdateCredentialStatusUseCaseProtocol
+  @Injected(\.getCredentialListUseCase) private var getCredentialListUseCase: GetCredentialListUseCaseProtocol
 }

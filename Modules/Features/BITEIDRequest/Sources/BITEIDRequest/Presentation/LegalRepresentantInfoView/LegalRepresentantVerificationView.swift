@@ -16,26 +16,25 @@ struct LegalRepresentantVerificationView: View {
   // MARK: Internal
 
   var body: some View {
-    InformationView2(
-      image: Assets.idCheck.swiftUIImage,
-      contents: [
-        .title(L10n.tkEidRequestGuardianVerificationPrimary, identifier: "primaryText"),
-        .body(L10n.tkEidRequestGuardianVerificationSecondary, identifier: "secondaryText"),
-        .caption(L10n.tkEidRequestGuardianVerificationTertiary, identifier: "tertiaryText"),
-      ],
-      actions: [
-        .primaryAsync(L10n.tkEidRequestGuardianVerificationButtonStart, identifier: "primaryButton") { _ in
-          await viewModel.startVerification()
-        },
-      ])
-      .toolbar(.visible)
-      .navigate(to: $viewModel.destination)
-      .navigationDismiss(trigger: $viewModel.isNavigationCloseTriggered)
-      .navigationCheckpoint(PresentationCheckpoints.didFinish) { state in
-        Task {
-          await viewModel.finish(with: state)
-        }
+    InformationView {
+      InformationHero(image: Assets.idCheck.swiftUIImage)
+    } content: {
+      InformationTitle(L10n.tkEidRequestGuardianVerificationPrimary)
+      InformationBody(L10n.tkEidRequestGuardianVerificationSecondary)
+      InformationCaption(L10n.tkEidRequestGuardianVerificationTertiary)
+    } actions: {
+      InformationButton(L10n.tkEidRequestGuardianVerificationButtonStart) {
+        await viewModel.startVerification()
       }
+    }
+    .toolbar(.visible)
+    .navigate(to: $viewModel.destination)
+    .navigationDismiss(trigger: $viewModel.isNavigationCloseTriggered)
+    .navigationCheckpoint(PresentationCheckpoints.didFinish) { state in
+      Task {
+        await viewModel.finish(with: state)
+      }
+    }
   }
 
   // MARK: Private

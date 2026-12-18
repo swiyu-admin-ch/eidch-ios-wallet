@@ -15,21 +15,18 @@ struct CredentialIntroductionView: View {
   }
 
   var body: some View {
-    InformationView(
-      image: Assets.eId.swiftUIImage,
-      backgroundImage: ThemingAssets.Gradient.gradient5.swiftUIImage,
-      content: {
-        DefaultInformationContentView(
-          primary: L10n.tkOnboardingIntroductionStepNeverForgetPrimary,
-          secondary: L10n.tkOnboardingIntroductionStepNeverForgetSecondary)
-      },
-      footer: {
-        DefaultInformationFooterView(
-          primaryButtonLabel: L10n.tkGlobalContinue,
-          primaryButtonAction: { navigator.navigate(to: OnboardingDestinations.privacyPermission) })
-      })
-      .accessibilityElement(children: .contain)
-      .accessibilityIdentifier(AccessibilityIdentifier.content.rawValue)
+    InformationView {
+      InformationHero(image: Assets.eId.swiftUIImage, background: .image(ThemingAssets.Gradient.gradient5.swiftUIImage))
+    } content: {
+      InformationTitle(L10n.tkOnboardingIntroductionStepNeverForgetPrimary)
+      InformationBody(L10n.tkOnboardingIntroductionStepNeverForgetSecondary)
+    } actions: {
+      InformationButton(L10n.tkGlobalContinue) {
+        navigator.navigate(to: OnboardingDestinations.privacyPermission)
+      }
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier(AccessibilityIdentifier.content.rawValue)
   }
 
   // MARK: Private

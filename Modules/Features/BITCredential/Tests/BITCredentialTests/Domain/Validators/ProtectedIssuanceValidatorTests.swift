@@ -42,7 +42,7 @@ struct ProtectedIssuanceValidatorTests {
     try await validator(
       issuerDid: anyCredentialMock.issuer,
       vcSchemaId: anyCredentialMock.vcSchemaId,
-      metadataWrapper: makeMetadataWrapper(authorizationTrustStatement: authorizationTrustStatement))
+      metadataWrapper: makeMetadataWrapper(authorizationTrustStatements: [authorizationTrustStatement]))
 
     #expect(trustStatementRepository.fetchProtectedIssuanceTrustListStatementForCallsCount == 1)
     #expect(trustStatementValidator.validateCallsCount == 1)
@@ -52,15 +52,31 @@ struct ProtectedIssuanceValidatorTests {
   }
 
   @Test
-  func validate_protectedWithInvalidPiaTS_throws() async throws {
-    trustStatementValidator.validateForThrowingError = TestingError.error
+  func validate_oneInvalidSignature_acceptsOtherValidPiaTS() async throws {
+    let invalid = ProtectedIssuanceAuthorizationTrustStatementJWT.Mock.otherSubject
+    let valid = ProtectedIssuanceAuthorizationTrustStatementJWT.Mock.sample
+    trustStatementValidator.validateForClosure = { statement, _ in
+      if statement == invalid { throw JWSSignatureValidatorError.invalidSignature }
+    }
+    let metadata = try makeMetadataWrapper(authorizationTrustStatements: [ProtectedIssuanceAuthorizationTrustStatementJWT.Mock.otherVct, invalid, valid])
+    try await validator(issuerDid: anyCredentialMock.issuer, vcSchemaId: anyCredentialMock.vcSchemaId, metadataWrapper: metadata)
 
-    await #expect(throws: TestingError.error) {
+    #expect(trustStatementValidator.validateForCallsCount == 2)
+    #expect(trustStatementValidator.validateForReceivedTrustStatement == valid)
+  }
+
+  @Test
+  func validate_protectedWithAllPiaTSInvalid_throwsUnauthorizedIssuance() async throws {
+    trustStatementValidator.validateForThrowingError = TestingError.error
+    let statements = [ProtectedIssuanceAuthorizationTrustStatementJWT.Mock.sample, ProtectedIssuanceAuthorizationTrustStatementJWT.Mock.otherSubject]
+
+    await #expect(throws: GovernanceError.unauthorizedIssuance) {
       try await validator(
         issuerDid: anyCredentialMock.issuer,
         vcSchemaId: anyCredentialMock.vcSchemaId,
-        metadataWrapper: makeMetadataWrapper(authorizationTrustStatement: ProtectedIssuanceAuthorizationTrustStatementJWT.Mock.sample))
+        metadataWrapper: makeMetadataWrapper(authorizationTrustStatements: statements))
     }
+    #expect(trustStatementValidator.validateForCallsCount == 2)
   }
 
   @Test
@@ -69,7 +85,7 @@ struct ProtectedIssuanceValidatorTests {
       try await validator(
         issuerDid: anyCredentialMock.issuer,
         vcSchemaId: anyCredentialMock.vcSchemaId,
-        metadataWrapper: makeMetadataWrapper(authorizationTrustStatement: ProtectedIssuanceAuthorizationTrustStatementJWT.Mock.otherVct))
+        metadataWrapper: makeMetadataWrapper(authorizationTrustStatements: [ProtectedIssuanceAuthorizationTrustStatementJWT.Mock.otherVct]))
     }
   }
 
@@ -122,11 +138,11 @@ struct ProtectedIssuanceValidatorTests {
   }
 
   private func makeMetadataWrapper(
-    authorizationTrustStatement: ProtectedIssuanceAuthorizationTrustStatement? = nil) throws
+    authorizationTrustStatements: [ProtectedIssuanceAuthorizationTrustStatement] = []) throws
     -> CredentialIssuerMetadataWrapper
   {
     var selectedCredential = MockAnyCredentialConfigurationSupported()
-    selectedCredential.protectedIssuanceAuthorizationTrustStatement = authorizationTrustStatement
+    selectedCredential.protectedIssuanceAuthorizationTrustStatements = authorizationTrustStatements
 
     let metadata = CredentialIssuerMetadata.Mock.sample.changing(\.credentialConfigurationsSupported, to: ["configuration": selectedCredential])
     let metadataJws = CredentialIssuerMetadataJWT.Mock.createJWS(from: metadata)

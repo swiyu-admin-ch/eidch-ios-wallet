@@ -17,6 +17,7 @@ final class BackupViewModel: ViewModel {
   }
 
   var lastCreatedAt: Date?
+  var isWalletEmpty = false
 
   func onAppear() async {
     do {
@@ -25,11 +26,18 @@ final class BackupViewModel: ViewModel {
       lastCreatedAt = nil
       analytics.log(errorEvent: AnalyticsErrorEvent.couldNotGetLastBackupDate(error: error))
     }
+
+    do {
+      isWalletEmpty = try await !hasBackupCredentialsUseCase()
+    } catch {
+      analytics.log(errorEvent: AnalyticsErrorEvent.couldNotGetBackupCredentials(error: error))
+    }
   }
 
   // MARK: Private
 
   @ObservationIgnored @Injected(\.getLastBackupDateUseCase) private var getLastBackupDateUseCase
+  @ObservationIgnored @Injected(\.hasBackupCredentialsUseCase) private var hasBackupCredentialsUseCase
   @ObservationIgnored @Injected(\.analytics) private var analytics
 }
 
@@ -39,11 +47,13 @@ extension BackupViewModel {
   enum AnalyticsErrorEvent: AnalyticsErrorEventProtocol {
     func error() -> any Error {
       switch self {
-      case .couldNotGetLastBackupDate(let error):
+      case .couldNotGetBackupCredentials(let error),
+           .couldNotGetLastBackupDate(let error):
         error
       }
     }
 
     case couldNotGetLastBackupDate(error: Error)
+    case couldNotGetBackupCredentials(error: Error)
   }
 }

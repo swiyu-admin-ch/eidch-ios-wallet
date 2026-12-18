@@ -1,3 +1,4 @@
+import BITActivity
 import FactoryKit
 import Foundation
 
@@ -20,6 +21,10 @@ extension Container {
 
   public var nonComplianceRepository: Factory<NonComplianceRepositoryProtocol> {
     self { NonComplianceRepository() }
+  }
+
+  public var actorComplianceReaderImplementation: Factory<ActorComplianceReaderProtocol> {
+    self { ActorComplianceReader() }
   }
 
   // MARK: Internal

@@ -43,6 +43,7 @@ public struct SettingsItem: View {
 
   // MARK: Private
 
+  @Environment(\.isEnabled) private var isEnabled
   @Environment(\.sizeCategory) private var sizeCategory
   @ScaledMetric(relativeTo: .body) private var trailingIconSize: CGFloat = 11
   @ScaledMetric(relativeTo: .body) private var leadingIconSize: CGFloat = 18
@@ -56,11 +57,17 @@ public struct SettingsItem: View {
   private let itemMinHeight: CGFloat = 44
 
   private var foregroundColor: Color {
-    if case .button(let isDestructive, _) = type, isDestructive {
+    if !isEnabled {
+      ThemingAssets.Label.tertiary.swiftUIColor
+    } else if case .button(let isDestructive, _) = type, isDestructive {
       ThemingAssets.Brand.Bright.swissRedLabel.swiftUIColor
     } else {
       ThemingAssets.Label.primary.swiftUIColor
     }
+  }
+
+  private var secondaryForegroundColor: Color {
+    isEnabled ? ThemingAssets.Label.secondary.swiftUIColor : ThemingAssets.Label.tertiary.swiftUIColor
   }
 
   private var content: some View {
@@ -95,6 +102,7 @@ public struct SettingsItem: View {
     switch icon {
     case .image(let image):
       image
+        .renderingMode(isEnabled ? nil : .template)
         .resizable()
         .scaledToFit()
         .foregroundStyle(foregroundColor)
@@ -120,7 +128,7 @@ public struct SettingsItem: View {
         let trailingPadding: CGFloat = if case .info = type { 0 } else { .x4 }
         Text(detail)
           .font(.custom.caption2)
-          .foregroundColor(ThemingAssets.Label.secondary.swiftUIColor)
+          .foregroundColor(secondaryForegroundColor)
           .padding(.trailing, trailingPadding)
       }
     }
@@ -138,7 +146,7 @@ public struct SettingsItem: View {
         Text(detail)
           .multilineTextAlignment(.leading)
           .font(.custom.caption1)
-          .foregroundColor(ThemingAssets.Label.secondary.swiftUIColor)
+          .foregroundColor(secondaryForegroundColor)
       }
     }
     .padding(.vertical, .x2)
@@ -153,17 +161,18 @@ public struct SettingsItem: View {
       EmptyView()
     case .link:
       ThemingAssets.external.swiftUIImage
+        .renderingMode(isEnabled ? nil : .template)
         .resizable()
         .scaledToFit()
         .frame(width: trailingIconSize, height: trailingIconSize)
-        .foregroundColor(ThemingAssets.Label.secondary.swiftUIColor)
+        .foregroundColor(secondaryForegroundColor)
         .accessibilityHidden(true)
     case .navigation:
       ThemingAssets.chevronRight.swiftUIImage
         .resizable()
         .scaledToFit()
         .frame(width: trailingIconSize, height: trailingIconSize)
-        .foregroundColor(ThemingAssets.Label.secondary.swiftUIColor)
+        .foregroundColor(secondaryForegroundColor)
         .accessibilityHidden(true)
     case .toggle(let isOn, let isLoading, _):
       Toggle("", isOn: isOn)
@@ -202,6 +211,8 @@ public enum SettingsItemType {
       SettingsItem(icon: .image(Image(systemName: "lock")), title: "Title", type: .button {})
       SettingsItem(icon: .image(Image(systemName: "lock")), title: "Title", type: .button(isDestructive: true) {})
       SettingsItem(icon: .image(Image(systemName: "lock")), title: "Title", type: .navigation {})
+      SettingsItem(icon: .image(Image(systemName: "lock")), title: "Disabled", type: .navigation {})
+        .disabled(true)
       SettingsItem(icon: .image(Image(systemName: "lock")), title: "Title", detail: "Detail", type: .navigation {})
       SettingsItem(icon: .empty, title: "Title", type: .navigation {})
       SettingsItem(icon: .image(Image(systemName: "lock")), title: "Title", type: .link("url"))

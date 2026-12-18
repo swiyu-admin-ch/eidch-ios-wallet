@@ -30,10 +30,7 @@ struct PairWalletUseCase: PairWalletUseCaseProtocol {
       throw PairWalletUseCaseError.invalidCredential // Expect only a deferred credential here
     }
 
-    var eIDRequestCase = try await eIDRequestCaseRepository.get(id: caseId)
-    eIDRequestCase.deferredCredential = deferredCredential
-
-    try await eIDRequestCaseRepository.update(eIDRequestCase)
+    try await credentialRepository.create(deferredCredential: deferredCredential, linkedToEIDRequestCaseWithId: caseId)
 
     return walletPairingResponse.walletPairingId
   }
@@ -42,7 +39,7 @@ struct PairWalletUseCase: PairWalletUseCaseProtocol {
 
   @Injected(\.sidRepository) private var sidRepository: SIDRepositoryProtocol
   @Injected(\.fetchCredentialUseCase) private var fetchCredentialUseCase: FetchCredentialUseCaseProtocol
-  @Injected(\.eIDRequestCaseRepository) private var eIDRequestCaseRepository: EIDRequestCaseRepositoryProtocol
+  @Injected(\.credentialRepository) private var credentialRepository: CredentialRepositoryProtocol
   @Injected(\.credentialOfferInvitationUrlValidator) private var credentialOfferInvitationUrlValidator: CredentialOfferInvitationUrlValidatorProtocol
   @Injected(\.createCredentialOfferUseCase) private var createCredentialOfferUseCase: CreateCredentialOfferUseCaseProtocol
 }

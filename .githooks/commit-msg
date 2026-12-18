@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Enforces the commit rules in `.opencode/conventions/ticket-conventions.md` before a commit is
+# created: a Conventional Commits subject, no AI attribution, and the Jira ticket id taken from the
+# branch name appended once.
+#
+# Installed by `mise run setup`, which sets `core.hooksPath` to `.githooks`.
+
+set -euo pipefail
+
+message_file="$1"
+
+# Read the message, skipping the comment lines git adds (`# Please enter the commit message...`).
+# `subject` is the first real line, `second` the one after it, `subject_line` the physical line
+# number so the subject can be rewritten in place.
+physical=0
+logical=0
+subject=""
+subject_line=0
+second=""
+while IFS= read -r line || [[ -n "$line" ]]; do
+  physical=$((physical + 1))
+  [[ "$line" == \#* ]] && continue
+  logical=$((logical + 1))
+  if [[ $logical -eq 1 ]]; then
+    subject="$line"
+    subject_line=$physical
+  elif [[ $logical -eq 2 ]]; then
+    second="$line"
+  fi
+done < "$message_file"
+
+if [[ -z "${subject//[[:space:]]/}" ]]; then
+  echo "ERROR: empty commit message." >&2
+  exit 1
+fi
+
+# Local work in progress. Squash it before pushing: a WIP subject is not a commit subject.
+if [[ "$subject" == "WIP" ]]; then
+  echo "WIP commit, skipping the message rules. Squash it before pushing." >&2
+  exit 0
+fi
+
+# Git writes these subjects itself; the author never types them.
+case "$subject" in
+  "Merge "* | "Revert "* | "fixup! "* | "squash! "* | "amend! "* | "Initial commit")
+    exit 0
+    ;;
+esac
+
+conventional='^(build|ci|chore|docs|feat|fix|refactor|style|test)(\([A-Za-z0-9._/-]+\))?!?: .+$'
+if ! [[ "$subject" =~ $conventional ]]; then
+  cat >&2 <<EOF
+"$subject" is not a conventional commit message.
+
+  <type>(<optional scope>): <subject>
+  type: build ci chore docs feat fix refactor style test
+
+One line of a few words, no body. The explanation belongs in the PR description.
+EOF
+  exit 1
+fi
+
+if grep -qiE '^[[:space:]]*(co-authored-by:|generated with )' "$message_file"; then
+  echo 'ERROR: no Co-authored-by or "generated with" lines (ticket-conventions.md, hard rules).' >&2
+  exit 1
+fi
+
+# A body is allowed by git but not by these conventions; at least keep it separated from the subject.
+if [[ -n "${second//[[:space:]]/}" ]]; then
+  echo "ERROR: separate the subject from the body with a blank line." >&2
+  exit 1
+fi
+
+length=${#subject}
+if ((length > 100)); then
+  echo "ERROR: the subject is ${length} characters. One line of a few words." >&2
+  exit 1
+fi
+if ((length > 72)); then
+  echo "WARNING: the subject is ${length} characters; a few words read better." >&2
+fi
+
+ticket_re='EID(PERA|NUCLEUS|CULTURA|COMMUNI)-[0-9]+'
+if [[ "$subject" =~ $ticket_re ]]; then
+  exit 0
+fi
+
+branch="$(git symbolic-ref --quiet --short HEAD || true)"
+ticket="$(printf '%s' "$branch" | grep -oE "$ticket_re" | head -n 1 || true)"
+
+if [[ -z "$ticket" ]]; then
+  echo "WARNING: the branch name carries no Jira ticket id, so none was added." >&2
+  echo "         The PR title needs one (EIDNUCLEUS-1234), unless it starts with 'local:'." >&2
+  exit 0
+fi
+
+new_subject="$subject ($ticket)"
+tmp="$(mktemp "${message_file}.XXXXXX")"
+awk -v n="$subject_line" -v s="$new_subject" 'NR == n { print s; next } { print }' \
+  "$message_file" >"$tmp"
+mv "$tmp" "$message_file"
+echo "Appended ($ticket) to the commit subject."

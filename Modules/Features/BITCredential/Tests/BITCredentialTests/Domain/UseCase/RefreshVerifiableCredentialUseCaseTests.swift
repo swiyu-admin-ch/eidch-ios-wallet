@@ -3,6 +3,7 @@ import FactoryTesting
 import Foundation
 import Testing
 @testable import BITAnyCredentialFormat
+@testable import BITAppInfo
 @testable import BITCredential
 @testable import BITCredentialShared
 @testable import BITJWT
@@ -27,7 +28,7 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
 
   @Test
   func callAsFunction_success_refreshesAndUpdatesCredential() async throws {
-    let refreshedCredential = try await useCase(credential)
+    let refreshedCredential = try await useCase(credential, userInitiated: true)
 
     #expect(fetchMetadataUseCase.callAsFunctionForCallsCount == 1)
     #expect(fetchMetadataUseCase.callAsFunctionForReceivedIssuerURL == credential.issuerUrl)
@@ -69,15 +70,65 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
       dpopBinding: dpopKeyBinding)
     #expect(credentialGenerator.generateForRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationReceivedArguments?.authentication == expectedAuthentication)
 
-    #expect(credentialRepository.updateVerifiableCredentialCallsCount == 1)
-    #expect(credentialRepository.updateVerifiableCredentialReceivedVerifiableCredential?.id == credential.id)
-    #expect(credentialRepository.updateVerifiableCredentialReceivedVerifiableCredential?.createdAt == credential.createdAt)
-    #expect(credentialRepository.updateVerifiableCredentialReceivedVerifiableCredential?.refreshedAt != nil)
-    #expect(credentialRepository.updateVerifiableCredentialReceivedVerifiableCredential?.authentication.accessToken == refreshedAccessToken.accessToken)
+    #expect(credentialRepository.applyRefreshCallsCount == 1)
+    #expect(credentialRepository.applyRefreshReceivedCredential?.id == credential.id)
+    #expect(credentialRepository.applyRefreshReceivedCredential?.createdAt == credential.createdAt)
+    #expect(credentialRepository.applyRefreshReceivedCredential?.refreshedAt == Self.dateMock)
+    #expect(credentialRepository.applyRefreshReceivedCredential?.authentication.accessToken == refreshedAccessToken.accessToken)
 
     #expect(checkAndUpdateCredentialStatusUseCase.callAsFunctionForCallsCount == 1)
     #expect(checkAndUpdateCredentialStatusUseCase.callAsFunctionForReceivedCredential == savedCredential)
     #expect(refreshedCredential == checkedCredential)
+  }
+
+  @Test
+  func callAsFunction_credentialId_refreshesTheStoredCredential() async throws {
+    credentialRepository.getIdReturnValue = credential
+
+    let refreshedCredential = try await useCase(credentialId: credential.id)
+
+    #expect(credentialRepository.getIdReceivedId == credential.id)
+    #expect(credentialRepository.applyRefreshReceivedCredential?.id == credential.id)
+    #expect(refreshedCredential == checkedCredential)
+  }
+
+  @Test
+  func callAsFunction_credentialIdOfADeferredCredential_throwsUnsupportedCredential() async {
+    credentialRepository.getIdReturnValue = DeferredCredential.Mock.sample
+
+    await #expect(throws: CredentialRepositoryError.unsupportedCredential) {
+      _ = try await useCase(credentialId: DeferredCredential.Mock.sample.id)
+    }
+    #expect(!fetchMetadataUseCase.callAsFunctionForCalled)
+  }
+
+  @Test
+  func callAsFunction_userInitiated_overwritesPreviousUserUpdateDate() async throws {
+    let credential = Self.credentialWith(refreshedAt: Self.lastUserUpdateDate)
+
+    _ = try await useCase(credential, userInitiated: true)
+
+    #expect(credentialRepository.applyRefreshReceivedCredential?.refreshedAt == Self.dateMock)
+  }
+
+  @Test
+  func callAsFunction_automatic_keepsLastUserUpdateDate() async throws {
+    let credential = Self.credentialWith(refreshedAt: Self.lastUserUpdateDate)
+
+    _ = try await useCase(credential, userInitiated: false)
+
+    #expect(credentialRepository.applyRefreshReceivedCredential?.refreshedAt == Self.lastUserUpdateDate)
+    #expect(credentialRepository.applyRefreshReceivedCredential?.lastRefreshAttemptAt == Self.dateMock)
+  }
+
+  @Test
+  func callAsFunction_automatic_neverUpdatedCredential_leavesRefreshedAtEmpty() async throws {
+    let credential = Self.credentialWith(refreshedAt: nil)
+
+    _ = try await useCase(credential, userInitiated: false)
+
+    #expect(credentialRepository.applyRefreshReceivedCredential?.refreshedAt == nil)
+    #expect(credentialRepository.applyRefreshReceivedCredential?.lastRefreshAttemptAt == Self.dateMock)
   }
 
   @Test
@@ -111,99 +162,109 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
     var credential = credential
     credential.progressionState = status
 
-    let refreshedCredential = try await useCase(credential)
+    let refreshedCredential = try await useCase(credential, userInitiated: true)
 
     #expect(refreshedCredential == credential)
     #expect(!holderBindingsGenerator.callAsFunctionBatchSizeProofTypesCalled)
-    #expect(!credentialRepository.updateVerifiableCredentialCalled)
+    #expect(!credentialRepository.applyRefreshCalled && !credentialRepository.recordRefreshAttemptCredentialIdAtCalled)
   }
 
   @Test
   func callAsFunction_noRefreshToken_returnsCredentialAsIs() async throws {
     let credential = Self.createCredential(refreshToken: nil)
 
-    let refreshedCredential = try await useCase(credential)
+    let refreshedCredential = try await useCase(credential, userInitiated: true)
 
     #expect(refreshedCredential == credential)
     #expect(!holderBindingsGenerator.callAsFunctionBatchSizeProofTypesCalled)
-    #expect(!credentialRepository.updateVerifiableCredentialCalled)
+    #expect(!credentialRepository.applyRefreshCalled && !credentialRepository.recordRefreshAttemptCredentialIdAtCalled)
   }
 
   @Test(arguments: CredentialStatus.allCases.filter { $0 != .revoked })
   func callAsFunction_notRevokedCredential_refreshesCredential(status: CredentialStatus) async throws {
-    credentialStatusValidator.callAsFunctionReturnValue = status
+    credentialStatusValidator.callAsFunctionReturnValue = [UUID(): status]
 
-    let refreshedCredential = try await useCase(credential)
+    let refreshedCredential = try await useCase(credential, userInitiated: true)
 
     #expect(refreshedCredential == checkedCredential)
     #expect(holderBindingsGenerator.callAsFunctionBatchSizeProofTypesCalled)
-    #expect(credentialRepository.updateVerifiableCredentialCalled)
+    #expect(credentialRepository.applyRefreshCalled)
   }
 
   @Test
   func callAsFunction_revokedCredential_returnsCredentialAsIs() async throws {
-    credentialStatusValidator.callAsFunctionReturnValue = .revoked
+    credentialStatusValidator.callAsFunctionReturnValue = [UUID(): .revoked]
 
-    let refreshedCredential = try await useCase(credential)
+    let refreshedCredential = try await useCase(credential, userInitiated: true)
 
     #expect(refreshedCredential == credential)
     #expect(!holderBindingsGenerator.callAsFunctionBatchSizeProofTypesCalled)
-    #expect(!credentialRepository.updateVerifiableCredentialCalled)
+    #expect(!credentialRepository.applyRefreshCalled && !credentialRepository.recordRefreshAttemptCredentialIdAtCalled)
+  }
+
+  @Test
+  func callAsFunction_partlyRevokedBatch_refreshesCredential() async throws {
+    credentialStatusValidator.callAsFunctionReturnValue = [UUID(): .revoked, UUID(): .valid]
+
+    let refreshedCredential = try await useCase(credential)
+
+    #expect(refreshedCredential == checkedCredential)
+    #expect(credentialRepository.applyRefreshCalled)
   }
 
   @Test
   func callAsFunction_refreshDisabled_returnsCredentialAsIs() async throws {
     fetchMetadataUseCase.callAsFunctionForReturnValue = CredentialIssuerMetadataJWT.Mock.sample(credentialRefreshDisabled: true)
 
-    let refreshedCredential = try await useCase(credential)
+    let refreshedCredential = try await useCase(credential, userInitiated: true)
 
     #expect(refreshedCredential == credential)
     #expect(!holderBindingsGenerator.callAsFunctionBatchSizeProofTypesCalled)
-    #expect(!credentialRepository.updateVerifiableCredentialCalled)
+    #expect(!credentialRepository.applyRefreshCalled && !credentialRepository.recordRefreshAttemptCredentialIdAtCalled)
   }
 
   @Test
   func callAsFunction_currentCredentialHasNoProfile_refreshesCredential() async throws {
     swissProfileStatusEvaluator.callAsFunctionReturnValue = nil
-    swissProfileStatusEvaluator.callAsFunctionAnyCredentialReturnValue = .endOfLife
+    swissProfileStatusEvaluator.callAsFunctionAnyCredentialReturnValue = SwissProfile.Status(kind: .endOfLife)
 
-    let refreshedCredential = try await useCase(credential)
+    let refreshedCredential = try await useCase(credential, userInitiated: true)
 
     #expect(refreshedCredential == checkedCredential)
   }
 
   @Test
   func callAsFunction_refreshCredentialHasNewerProfile_refreshesCredential() async throws {
-    swissProfileStatusEvaluator.callAsFunctionReturnValue = .endOfLife
-    swissProfileStatusEvaluator.callAsFunctionAnyCredentialReturnValue = .deprecated
+    swissProfileStatusEvaluator.callAsFunctionReturnValue = SwissProfile.Status(kind: .endOfLife)
+    swissProfileStatusEvaluator.callAsFunctionAnyCredentialReturnValue = SwissProfile.Status(kind: .deprecated)
 
-    let refreshedCredential = try await useCase(credential)
+    let refreshedCredential = try await useCase(credential, userInitiated: true)
 
     #expect(refreshedCredential == checkedCredential)
   }
 
   @Test
   func callAsFunction_refreshCredentialHasOlderProfile_throws() async throws {
-    swissProfileStatusEvaluator.callAsFunctionReturnValue = .current
-    swissProfileStatusEvaluator.callAsFunctionAnyCredentialReturnValue = .deprecated
+    swissProfileStatusEvaluator.callAsFunctionReturnValue = SwissProfile.Status(kind: .current)
+    swissProfileStatusEvaluator.callAsFunctionAnyCredentialReturnValue = SwissProfile.Status(kind: .deprecated)
 
     await #expect(throws: RefreshVerifiableCredentialUseCaseError.invalidSwissProfileStatus) {
-      _ = try await useCase(credential)
+      _ = try await useCase(credential, userInitiated: true)
     }
-    #expect(credentialRepository.updateVerifiableCredentialReceivedVerifiableCredential?.lastRefreshAttemptAt == Self.dateMock)
+    #expect(credentialRepository.recordRefreshAttemptCredentialIdAtReceivedArguments?.date == Self.dateMock)
     #expect(credentialKeyRepository.deleteCallsCount == holderBindings.count)
     #expect(credentialKeyRepository.deleteReceivedInvocations == holderBindings.map(\.keyPair))
   }
 
   @Test
   func callAsFunction_refreshCredentialHasNoProfile_throws() async throws {
-    swissProfileStatusEvaluator.callAsFunctionReturnValue = .current
+    swissProfileStatusEvaluator.callAsFunctionReturnValue = SwissProfile.Status(kind: .current)
     swissProfileStatusEvaluator.callAsFunctionAnyCredentialReturnValue = nil
 
     await #expect(throws: RefreshVerifiableCredentialUseCaseError.invalidSwissProfileStatus) {
-      _ = try await useCase(credential)
+      _ = try await useCase(credential, userInitiated: true)
     }
-    #expect(credentialRepository.updateVerifiableCredentialReceivedVerifiableCredential?.lastRefreshAttemptAt == Self.dateMock)
+    #expect(credentialRepository.recordRefreshAttemptCredentialIdAtReceivedArguments?.date == Self.dateMock)
     #expect(credentialKeyRepository.deleteCallsCount == holderBindings.count)
     #expect(credentialKeyRepository.deleteReceivedInvocations == holderBindings.map(\.keyPair))
   }
@@ -215,10 +276,10 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
       authorization: IssuanceAuthorization(accessToken: refreshedAccessToken))
 
     do {
-      _ = try await useCase(credential)
+      _ = try await useCase(credential, userInitiated: true)
       Issue.record("Expected deferredCredentialResponseNotSupported")
     } catch RefreshVerifiableCredentialUseCaseError.deferredCredentialResponseNotSupported {
-      #expect(credentialRepository.updateVerifiableCredentialReceivedVerifiableCredential?.lastRefreshAttemptAt == Self.dateMock)
+      #expect(credentialRepository.recordRefreshAttemptCredentialIdAtReceivedArguments?.date == Self.dateMock)
       #expect(credentialKeyRepository.deleteCallsCount == holderBindings.count)
       #expect(credentialKeyRepository.deleteReceivedInvocations == holderBindings.map(\.keyPair))
     } catch {
@@ -233,22 +294,47 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
     holderBindingsGenerator.callAsFunctionBatchSizeProofTypesReturnValue = generatedHolderBindings
     refreshAnyCredentialUseCase.callAsFunctionMetadataWrapperHolderBindingsAuthorizationThrowableError = TestingError.error
 
-    await XCTAssertThrowsErrorAsync(try await useCase(credential)) { error in
+    await XCTAssertThrowsErrorAsync(try await useCase(credential, userInitiated: true)) { error in
       #expect(error as? TestingError == .error)
     }
 
     #expect(credentialKeyRepository.deleteCallsCount == generatedHolderBindings.count)
     #expect(credentialKeyRepository.deleteReceivedInvocations == generatedHolderBindings.map(\.keyPair))
-    #expect(credentialRepository.updateVerifiableCredentialReceivedVerifiableCredential?.lastRefreshAttemptAt == Self.dateMock)
+    #expect(credentialRepository.recordRefreshAttemptCredentialIdAtReceivedArguments?.date == Self.dateMock)
+  }
+
+  @Test
+  func callAsFunction_applyRefreshFails_deletesHolderBindings() async {
+    credentialRepository.applyRefreshThrowableError = TestingError.error
+
+    await XCTAssertThrowsErrorAsync(try await useCase(credential)) { error in
+      #expect(error as? TestingError == .error)
+    }
+
+    #expect(credentialKeyRepository.deleteReceivedInvocations == holderBindings.map(\.keyPair))
+    #expect(!checkAndUpdateCredentialStatusUseCase.callAsFunctionForCalled)
+  }
+
+  @Test
+  func callAsFunction_credentialCountMismatch_deletesHolderBindings() async {
+    mapCredentialsToKeyBindingsUseCase.callAsFunctionCredentialsKeyPairsThrowableError = MapCredentialsToKeyBindingsUseCaseError.credentialCountMismatch
+
+    await XCTAssertThrowsErrorAsync(try await useCase(credential, userInitiated: true)) { error in
+      #expect(error as? MapCredentialsToKeyBindingsUseCaseError == .credentialCountMismatch)
+    }
+
+    #expect(credentialKeyRepository.deleteCallsCount == holderBindings.count)
+    #expect(credentialKeyRepository.deleteReceivedInvocations == holderBindings.map(\.keyPair))
+    #expect(credentialRepository.recordRefreshAttemptCredentialIdAtReceivedArguments?.date == Self.dateMock)
   }
 
   @Test
   func callAsFunction_credentialDidNotSameAsMetadata_throwsUnverifiedActor() async throws {
     actorIdentityValidator.validateIssuerDidMetadataJwsThrowableError = GovernanceError.unverifiedActor
 
-    await XCTAssertThrowsErrorAsync(try await useCase(credential)) { error in
+    await XCTAssertThrowsErrorAsync(try await useCase(credential, userInitiated: true)) { error in
       #expect(error as? GovernanceError == .unverifiedActor)
-      #expect(credentialRepository.updateVerifiableCredentialReceivedVerifiableCredential?.lastRefreshAttemptAt == Self.dateMock)
+      #expect(credentialRepository.recordRefreshAttemptCredentialIdAtReceivedArguments?.date == Self.dateMock)
     }
   }
 
@@ -256,11 +342,11 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
   func callAsFunction_invalidActorIdentity_terminatesInteraction() async throws {
     fetchMetadataUseCase.callAsFunctionForThrowableError = GovernanceError.unverifiedActor
 
-    await XCTAssertThrowsErrorAsync(try await useCase(credential)) { error in
+    await XCTAssertThrowsErrorAsync(try await useCase(credential, userInitiated: true)) { error in
       #expect(error as? GovernanceError == .unverifiedActor)
       #expect(holderBindingsGenerator.callAsFunctionBatchSizeProofTypesCallsCount == 0)
       #expect(refreshAnyCredentialUseCase.callAsFunctionMetadataWrapperHolderBindingsAuthorizationCallsCount == 0)
-      #expect(credentialRepository.updateVerifiableCredentialReceivedVerifiableCredential?.lastRefreshAttemptAt == Self.dateMock)
+      #expect(credentialRepository.recordRefreshAttemptCredentialIdAtReceivedArguments?.date == Self.dateMock)
     }
   }
 
@@ -268,28 +354,25 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
   func callAsFunction_protectedIssuanceValidatorThrows_throws() async throws {
     protectedIssuanceValidator.callAsFunctionIssuerDidVcSchemaIdMetadataWrapperThrowableError = TestingError.error
 
-    await XCTAssertThrowsErrorAsync(try await useCase(credential)) { error in
+    await XCTAssertThrowsErrorAsync(try await useCase(credential, userInitiated: true)) { error in
       #expect(error as? TestingError == .error)
-      #expect(credentialRepository.updateVerifiableCredentialReceivedVerifiableCredential?.lastRefreshAttemptAt == Self.dateMock)
+      #expect(credentialRepository.recordRefreshAttemptCredentialIdAtReceivedArguments?.date == Self.dateMock)
     }
   }
 
   @Test
-  func callAsFunction_success_deletesStaleKeyBindingsAfterSavingCredential() async throws {
+  func callAsFunction_success_keepsThePreviousKeyBindings() async throws {
     let refreshedCredential = credentialWith(bundleItems: [
       BundleItem(payload: CredentialPayload.Mock.default, keyBinding: Self.refreshedKeyBinding),
     ])
     credentialGenerator.generateForRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationReturnValue = refreshedCredential
-    credentialRepository.updateVerifiableCredentialReturnValue = refreshedCredential
+    credentialRepository.applyRefreshReturnValue = refreshedCredential
     checkAndUpdateCredentialStatusUseCase.callAsFunctionForReturnValue = refreshedCredential
 
-    _ = try await useCase(credential)
+    _ = try await useCase(credential, userInitiated: true)
 
-    #expect(credentialRepository.updateVerifiableCredentialCallsCount == 1)
-    #expect(keyManager.deleteKeyPairWithIdentifierAlgorithmCallsCount == 1)
-    #expect(keyManager.deleteKeyPairWithIdentifierAlgorithmReceivedArguments?.identifier == Self.keyBinding.id.uuidString)
-    let expectedAlgorithm = try VaultAlgorithm(fromSignatureAlgorithm: Self.keyBinding.algorithm)
-    #expect(keyManager.deleteKeyPairWithIdentifierAlgorithmReceivedArguments?.algorithm == expectedAlgorithm)
+    #expect(credentialRepository.applyRefreshCallsCount == 1)
+    #expect(keyManager.deleteKeyPairWithIdentifierAlgorithmCallsCount == 0)
     #expect(credentialKeyRepository.deleteCallsCount == 0)
   }
 
@@ -302,7 +385,7 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
       CredentialWithKeyBinding(credential: anyCredential, keyBinding: Self.refreshedKeyBinding),
     ]
 
-    _ = try await useCase(credential)
+    _ = try await useCase(credential, userInitiated: true)
 
     #expect(actorIdentityValidator.validateIssuerDidMetadataJwsCallsCount == 1)
     #expect(actorIdentityValidator.validateIssuerDidMetadataJwsReceivedArguments?.issuerDid == anyCredential.issuer)
@@ -311,13 +394,12 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
   // MARK: Private
 
   private static let dateMock = Date(timeIntervalSince1970: 1_700_000_000)
+  private static let lastUserUpdateDate = Date(timeIntervalSince1970: 1_600_000_000)
   private static let refreshedKeyPair = VaultKeyPair.Mock.ES256SavePermanently(id: UUID())
   private static let refreshedKeyBinding = KeyBinding(
     id: UUID(),
     algorithm: refreshedKeyPair.algorithm.rawValue,
-    bindingType: .software,
-    publicKey: try! refreshedKeyPair.publicKey?.toData(),
-    privateKey: try! refreshedKeyPair.privateKey.toData())
+    bindingType: .software)
 
   private static let metadataJwsMock = CredentialIssuerMetadataJWT.Mock.sample
   private static let keyBinding = KeyBinding(id: UUID(), algorithm: "ES256", bindingType: .software)
@@ -369,6 +451,12 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
       dpopBinding: dpopBinding)
     credential.issuerUrl = metadataJwsMock.payload.credentialIssuerMetadata.credentialIssuer
     credential.selectedConfigurationId = CredentialIssuerMetadataWrapper.Mock.sample.credentialConfigurationId
+    return credential
+  }
+
+  private static func credentialWith(refreshedAt: Date?) -> VerifiableCredential {
+    var credential = createCredential()
+    credential.refreshedAt = refreshedAt
     return credential
   }
 
@@ -432,22 +520,19 @@ struct RefreshVerifiableCredentialUseCaseTests: @unchecked Sendable {
   }
 
   private func createSuccessState() {
-    credentialStatusValidator.callAsFunctionReturnValue = .valid
+    credentialStatusValidator.callAsFunctionReturnValue = [UUID(): .valid]
     fetchMetadataUseCase.callAsFunctionForReturnValue = Self.metadataJwsMock
     refreshAnyCredentialUseCase.callAsFunctionMetadataWrapperHolderBindingsAuthorizationReturnValue = FetchAnyCredentialResult(
       credentials: .credential([anyCredential]),
-      authorization: IssuanceAuthorization(accessToken: refreshedAccessToken))
+      authorization: IssuanceAuthorization(accessToken: refreshedAccessToken, dpopKeyPair: VaultKeyPair.Mock.ES256))
     holderBindingsGenerator.callAsFunctionBatchSizeProofTypesReturnValue = holderBindings
     mapCredentialsToKeyBindingsUseCase.callAsFunctionCredentialsKeyPairsReturnValue = [CredentialWithKeyBinding(credential: anyCredential, keyBinding: Self.refreshedKeyBinding)]
-    keyManager.getExternalRepresentationOfReturnValue = (
-      rawPublicKey: try! Self.refreshedKeyPair.publicKey!.toData(),
-      rawPrivateKey: try! Self.refreshedKeyPair.privateKey.toData())
     keyBindingGenerator.generateFromReturnValue = dpopKeyBinding
     fetchVcMetadataUseCase.executeAnyCredentialReturnValue = (rawVcSchemaMock, rawOcaBundle)
     credentialGenerator.generateForRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationReturnValue = generatedCredential
-    credentialRepository.updateVerifiableCredentialReturnValue = savedCredential
+    credentialRepository.applyRefreshReturnValue = savedCredential
     checkAndUpdateCredentialStatusUseCase.callAsFunctionForReturnValue = checkedCredential
-    swissProfileStatusEvaluator.callAsFunctionAnyCredentialReturnValue = .current
+    swissProfileStatusEvaluator.callAsFunctionAnyCredentialReturnValue = SwissProfile.Status(kind: .current)
   }
 
   private func credentialWith(bundleItems: [BundleItem]) -> VerifiableCredential {

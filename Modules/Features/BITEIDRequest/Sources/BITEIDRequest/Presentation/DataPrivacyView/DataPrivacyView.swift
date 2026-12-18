@@ -1,5 +1,6 @@
 import BITL10n
 import BITTheming
+import NavigatorUI
 import SwiftUI
 
 struct DataPrivacyView: View {
@@ -7,25 +8,25 @@ struct DataPrivacyView: View {
   // MARK: Internal
 
   var body: some View {
-    InformationView2(
-      image: Assets.shield.swiftUIImage,
-      contents: [
-        .title(L10n.tkEidRequestDataPrivacyTitle, identifier: "primaryText"),
-        .body(L10n.tkEidRequestDataPrivacyBody, identifier: "secondaryText"),
-        .captionButton(L10n.tkEidRequestDataPrivacyLinkText, {
-          openLink(L10n.tkEidRequestDataPrivacyLinkValue)
-        }),
-      ],
-      actions: [
-        .primary(L10n.tkEidRequestDataPrivacyPrimaryButton, identifier: "primaryButton", { navigator in
-          navigator.navigate(to: EIDRequestDestinations.setupSDK)
-        }),
-      ])
-      .defaultEidRequestToolbar()
+    InformationView {
+      InformationHero(image: Assets.shield.swiftUIImage)
+    } content: {
+      InformationTitle(L10n.eidRequestDataPrivacyTitle)
+      InformationBody(L10n.eidRequestDataPrivacyBody)
+      InformationLink(L10n.eidRequestDataPrivacyLinkText) {
+        openLink(L10n.eidRequestDataPrivacyLinkValue)
+      }
+    } actions: {
+      InformationButton(L10n.eidRequestDataPrivacyButton) {
+        navigator.navigate(to: EIDRequestDestinations.setupSDK)
+      }
+    }
+    .defaultEidRequestToolbar()
   }
 
   // MARK: Private
 
+  @Environment(\.navigator) private var navigator
   @Environment(\.openURL) private var openURL
 
   private func openLink(_ link: String) {

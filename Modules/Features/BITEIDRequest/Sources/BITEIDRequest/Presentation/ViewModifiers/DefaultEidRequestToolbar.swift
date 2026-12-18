@@ -34,7 +34,7 @@ struct DefaultEidRequestToolbar: ViewModifier {
   private func handleClose() {
     onClose?()
     coordinator.cleanup()
-    navigator.dismiss()
+    navigator.dismiss(sending: .refresh)
   }
 }
 

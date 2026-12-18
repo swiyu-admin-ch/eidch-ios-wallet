@@ -1,22 +1,13 @@
-// swiftlint: disable force_try
-
 import FactoryKit
 import FactoryTesting
 import Foundation
 import Testing
 @testable import BITClaimsPathPointer
 @testable import BITCredentialShared
-@testable import BITEntities
 
 @MainActor
 @Suite(.container)
 struct StringResolveTemplatesTests {
-
-  // MARK: Lifecycle
-
-  init() {
-    Container.shared.configureInMemoryDataStore()
-  }
 
   // MARK: Internal
 
@@ -35,10 +26,10 @@ struct StringResolveTemplatesTests {
   }
 
   @Test
-  func resolvePathTemplate_oneStringPathNested_returnsResolvedClaim() throws {
-    let claim = try Self.createClaim(path: Self.claim1Path, value: Self.attribute1Value)
-    let nestedCluster = try Self.createCluster(claims: [claim])
-    let clusters = try [Self.createCluster(childClusters: [nestedCluster])]
+  func resolvePathTemplate_oneStringPathNested_returnsResolvedClaim() {
+    let claim = Self.createClaim(path: Self.claim1Path, value: Self.attribute1Value)
+    let nestedCluster = Self.createCluster(claims: [claim])
+    let clusters = [Self.createCluster(childClusters: [nestedCluster])]
 
     let result = "Test: {{[\"\(Self.attribute1)\"]}}".resolvePathTemplates(using: clusters)
 
@@ -46,9 +37,9 @@ struct StringResolveTemplatesTests {
   }
 
   @Test
-  func resolvePathTemplate_oneStringMultipleClusters_returnsResolvedClaim() throws {
-    let claim = try Self.createClaim(path: [.string("other")], value: "otherValue")
-    let otherCluster = try Self.createCluster(claims: [claim])
+  func resolvePathTemplate_oneStringMultipleClusters_returnsResolvedClaim() {
+    let claim = Self.createClaim(path: [.string("other")], value: "otherValue")
+    let otherCluster = Self.createCluster(claims: [claim])
 
     let result = "Test: {{[\"\(Self.attribute1)\"]}}".resolvePathTemplates(using: [otherCluster, Self.cluster])
 
@@ -63,10 +54,10 @@ struct StringResolveTemplatesTests {
   }
 
   @Test
-  func resolvePathTemplate_claimWithDisplay_returnsResolvedClaim() throws {
-    let display = try CredentialClaimDisplayEntity.Mock.create(locale: "locale", value: Self.attribute2Value, createParent: false)
-    let claim = try Self.createClaim(path: Self.claim1Path, value: Self.attribute1Value, displays: [display])
-    let cluster = try Self.createCluster(claims: [claim])
+  func resolvePathTemplate_claimWithDisplay_returnsResolvedClaim() {
+    let display = CredentialClaimDisplay(locale: "locale", value: Self.attribute2Value)
+    let claim = Self.createClaim(path: Self.claim1Path, value: Self.attribute1Value, displays: [display])
+    let cluster = Self.createCluster(claims: [claim])
 
     let result = "Test: {{[\"\(Self.attribute1)\"]}}".resolvePathTemplates(using: [cluster])
 
@@ -97,8 +88,8 @@ struct StringResolveTemplatesTests {
   }
 
   @Test
-  func resolvePathTemplate_arrayPathNoClaims_returnsEmpty()throws {
-    let cluster = try Self.createCluster(claims: [])
+  func resolvePathTemplate_arrayPathNoClaims_returnsEmpty() {
+    let cluster = Self.createCluster(claims: [])
 
     let result = "Test: {{[\"\(Self.attribute1)\",null]}}".resolvePathTemplates(using: [cluster])
 
@@ -106,9 +97,9 @@ struct StringResolveTemplatesTests {
   }
 
   @Test
-  func resolvePathTemplate_nullValue_returnsDefault() throws {
-    let claim = try Self.createClaim(path: [.string(Self.attribute1)], value: nil)
-    let clusters = try [Self.createCluster(claims: [claim])]
+  func resolvePathTemplate_nullValue_returnsDefault() {
+    let claim = Self.createClaim(path: [.string(Self.attribute1)], value: nil)
+    let clusters = [Self.createCluster(claims: [claim])]
 
     let result = "{{[\"\(Self.attribute1)\"]}}".resolvePathTemplates(using: clusters)
 
@@ -116,10 +107,10 @@ struct StringResolveTemplatesTests {
   }
 
   @Test
-  func resolvePathTemplate_nullValueArray_returnsDefaultJoined() throws {
-    let claim1 = try Self.createClaim(path: [.string(Self.attribute1), .index(0)], value: nil)
-    let claim2 = try Self.createClaim(path: [.string(Self.attribute1), .index(1)], value: nil)
-    let clusters = try [Self.createCluster(claims: [claim1, claim2])]
+  func resolvePathTemplate_nullValueArray_returnsDefaultJoined() {
+    let claim1 = Self.createClaim(path: [.string(Self.attribute1), .index(0)], value: nil)
+    let claim2 = Self.createClaim(path: [.string(Self.attribute1), .index(1)], value: nil)
+    let clusters = [Self.createCluster(claims: [claim1, claim2])]
 
     let result = "{{[\"\(Self.attribute1)\",null]}}".resolvePathTemplates(using: clusters)
 
@@ -127,10 +118,10 @@ struct StringResolveTemplatesTests {
   }
 
   @Test
-  func resolvePathTemplate_indices_returnsResolvedClaimWithIndex() throws {
-    let claim1 = try Self.createClaim(path: [.index(0), .string(Self.attribute1)], value: Self.attribute1Value)
-    let claim2 = try Self.createClaim(path: [.index(1), .string(Self.attribute1)], value: Self.attribute2Value)
-    let clusters = try [Self.createCluster(claims: [claim1, claim2])]
+  func resolvePathTemplate_indices_returnsResolvedClaimWithIndex() {
+    let claim1 = Self.createClaim(path: [.index(0), .string(Self.attribute1)], value: Self.attribute1Value)
+    let claim2 = Self.createClaim(path: [.index(1), .string(Self.attribute1)], value: Self.attribute2Value)
+    let clusters = [Self.createCluster(claims: [claim1, claim2])]
 
     let result = "Test: {{[null, \"\(Self.attribute1)\"]}}".resolvePathTemplates(using: clusters, indices: [1])
 
@@ -160,20 +151,19 @@ struct StringResolveTemplatesTests {
   private static let attribute2Value = "attribute2Value"
   private static let claim1Path: ClaimsPathPointer = [.string(Self.attribute1)]
 
-  @MainActor
-  private static let claim1 = try! createClaim(path: claim1Path, value: attribute1Value)
-  private static let claim2 = try! createClaim(path: [.string(Self.attribute2)], value: Self.attribute2Value)
-  private static let arrayClaim1 = try! createClaim(path: [.string(Self.attribute1), .index(0)], value: Self.attribute1Value)
-  private static let arrayClaim2 = try! createClaim(path: [.string(Self.attribute1), .index(1)], value: Self.attribute2Value)
+  private static let claim1 = createClaim(path: claim1Path, value: attribute1Value)
+  private static let claim2 = createClaim(path: [.string(Self.attribute2)], value: Self.attribute2Value)
+  private static let arrayClaim1 = createClaim(path: [.string(Self.attribute1), .index(0)], value: Self.attribute1Value)
+  private static let arrayClaim2 = createClaim(path: [.string(Self.attribute1), .index(1)], value: Self.attribute2Value)
 
-  private static let cluster = try! createCluster(claims: [claim1, claim2])
-  private static let arrayCluster = try! createCluster(claims: [arrayClaim1, arrayClaim2])
+  private static let cluster = createCluster(claims: [claim1, claim2])
+  private static let arrayCluster = createCluster(claims: [arrayClaim1, arrayClaim2])
 
-  private static func createClaim(path: ClaimsPathPointer, value: String?, displays: [CredentialClaimDisplayEntity] = []) throws -> CredentialClaimEntity {
-    try CredentialClaimEntity.Mock.create(path: path.stringValue, value: value, displays: displays, createParent: false)
+  private static func createClaim(path: ClaimsPathPointer, value: String?, displays: [CredentialClaimDisplay] = []) -> CredentialClaim {
+    CredentialClaim(path: path, value: value, displays: displays)
   }
 
-  private static func createCluster(path: ClaimsPathPointer = [], claims: [CredentialClaimEntity] = [], childClusters: [CredentialClaimClusterEntity] = [], displays: [CredentialClaimClusterDisplayEntity] = []) throws -> CredentialClaimClusterEntity {
-    try CredentialClaimClusterEntity.Mock.create(path: path.stringValue, claims: claims, childClusters: childClusters, displays: displays, createParent: false)
+  private static func createCluster(claims: [CredentialClaim] = [], childClusters: [CredentialClaimCluster] = []) -> CredentialClaimCluster {
+    CredentialClaimCluster(claims: claims, childClusters: childClusters)
   }
 }

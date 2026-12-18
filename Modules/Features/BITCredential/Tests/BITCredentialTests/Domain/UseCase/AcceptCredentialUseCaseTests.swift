@@ -1,89 +1,78 @@
+import Combine
 import FactoryKit
-import XCTest
+import FactoryTesting
+import Foundation
+import Testing
 @testable import BITActivity
-@testable import BITCore
 @testable import BITCredential
 @testable import BITCredentialShared
-@testable import BITNonCompliance
 @testable import BITTestingCore
 
-// swiftlint:disable implicitly_unwrapped_optional force_unwrapping
+@Suite(.container)
+struct AcceptCredentialUseCaseTests {
 
-final class AcceptCredentialUseCaseTests: XCTestCase {
+  // MARK: Lifecycle
+
+  init() {
+    let credentialRepository = CredentialRepositoryProtocolSpy()
+    credentialRepository.acceptCredentialIdRecordsHistoryComplianceStatementReturnValue = Self.acceptedCredential
+    let getActivityHistoryEnabledSubject = GetActivityHistoryEnabledSubjectUseCaseProtocolSpy()
+    getActivityHistoryEnabledSubject.callAsFunctionReturnValue = CurrentValueSubject(true)
+    Container.shared.credentialRepository.register { credentialRepository }
+    Container.shared.getActivityHistoryEnabledSubjectUseCase.register { getActivityHistoryEnabledSubject }
+
+    self.credentialRepository = credentialRepository
+    self.getActivityHistoryEnabledSubject = getActivityHistoryEnabledSubject
+    useCase = AcceptCredentialUseCase()
+  }
 
   // MARK: Internal
 
-  override func setUp() {
-    super.setUp()
-    Container.shared.reset()
+  @Test
+  func callAsFunction_success_returnsTheAcceptedCredential() async throws {
+    let result = try await useCase(Self.credential, complianceStatement: Self.statement)
 
-    registerMocks()
-    useCase = AcceptCredentialUseCase()
-    createSuccess()
+    #expect(result == Self.acceptedCredential)
   }
 
-  func testUseCase_success_returnsCredential() async throws {
-    let result = try await useCase(mockCredential, actorCompliance: actorCompliance)
+  @Test
+  func callAsFunction_historyEnabled_acceptsAndRecordsTheIssuanceWithTheStatement() async throws {
+    _ = try await useCase(Self.credential, complianceStatement: Self.statement)
 
-    XCTAssertEqual(result, updateCredential)
+    let arguments = try #require(credentialRepository.acceptCredentialIdRecordsHistoryComplianceStatementReceivedArguments)
+    #expect(credentialRepository.acceptCredentialIdRecordsHistoryComplianceStatementCallsCount == 1)
+    #expect(arguments.credentialId == Self.credential.id)
+    #expect(arguments.recordsHistory)
+    #expect(arguments.complianceStatement == Self.statement)
   }
 
-  func testUseCase_success_assertParameters() async throws {
-    _ = try await useCase(mockCredential, actorCompliance: actorCompliance)
+  @Test
+  func callAsFunction_historyDisabled_acceptsWithoutRecordingTheIssuance() async throws {
+    getActivityHistoryEnabledSubject.callAsFunctionReturnValue = CurrentValueSubject(false)
 
-    XCTAssertEqual(credentialRepositorySpy.updateVerifiableCredentialCallsCount, 1)
-    XCTAssertEqual(credentialRepositorySpy.updateVerifiableCredentialReceivedVerifiableCredential?.id, mockCredential.id)
-    XCTAssertEqual(credentialRepositorySpy.updateVerifiableCredentialReceivedVerifiableCredential?.progressionState, .accepted)
+    _ = try await useCase(Self.credential, complianceStatement: nil)
 
-    XCTAssertEqual(activityServiceSpy.createCredentialIdCallsCount, 1)
-    XCTAssertEqual(activityServiceSpy.createCredentialIdReceivedArguments?.activity.isCheckApp, false)
-    XCTAssertEqual(activityServiceSpy.createCredentialIdReceivedArguments?.activity.actorCompliance, actorCompliance.actorComplianceStatus)
-    XCTAssertEqual(
-      activityServiceSpy.createCredentialIdReceivedArguments?.activity.nonComplianceReasonDisplays,
-      actorCompliance.nonComplianceReasonDisplays)
-    XCTAssertEqual(activityServiceSpy.createCredentialIdReceivedArguments?.credentialId, mockCredential.id)
+    let arguments = try #require(credentialRepository.acceptCredentialIdRecordsHistoryComplianceStatementReceivedArguments)
+    #expect(!arguments.recordsHistory)
+    #expect(arguments.complianceStatement == nil)
   }
 
-  func testUseCase_activityServiceThrows_returnsCredential() async throws {
-    activityServiceSpy.createCredentialIdThrowableError = TestingError.error
+  @Test
+  func callAsFunction_acceptFails_throwsError() async {
+    credentialRepository.acceptCredentialIdRecordsHistoryComplianceStatementThrowableError = TestingError.error
 
-    let result = try await useCase(mockCredential, actorCompliance: actorCompliance)
-
-    XCTAssertEqual(result, updateCredential)
-  }
-
-  func testUseCase_updateCredentialFails_throwsError() async throws {
-    credentialRepositorySpy.updateVerifiableCredentialThrowableError = TestingError.error
-
-    do {
-      _ = try await useCase(mockCredential, actorCompliance: actorCompliance)
-      XCTFail("Expected exception")
-    } catch {
-      XCTAssertEqual(error as? TestingError, .error)
+    await #expect(throws: TestingError.error) {
+      _ = try await useCase(Self.credential, complianceStatement: Self.statement)
     }
   }
 
   // MARK: Private
 
-  private let mockCredential = VerifiableCredential.Mock.sample
-  private let updateCredential = VerifiableCredential.Mock.diploma
-  private let actorCompliance = ActorCompliance.notCompliant(LocalizedDisplay(values: ["en": "reason EN"]))
+  private static let credential = VerifiableCredential.Mock.sample
+  private static let acceptedCredential = VerifiableCredential.Mock.diploma
+  private static let statement = Data("statement".utf8)
 
-  private var useCase: AcceptCredentialUseCase!
-  private var credentialRepositorySpy: CredentialRepositoryProtocolSpy!
-  private var activityServiceSpy: ActivityServiceProtocolSpy!
-
-  private func registerMocks() {
-    let credentialRepositorySpy = CredentialRepositoryProtocolSpy()
-    self.credentialRepositorySpy = credentialRepositorySpy
-    let activityServiceSpy = ActivityServiceProtocolSpy()
-    self.activityServiceSpy = activityServiceSpy
-    Container.shared.credentialRepository.register { credentialRepositorySpy }
-    Container.shared.activityService.register { activityServiceSpy }
-  }
-
-  private func createSuccess() {
-    credentialRepositorySpy.updateVerifiableCredentialReturnValue = updateCredential
-  }
-
+  private let useCase: AcceptCredentialUseCase
+  private let credentialRepository: CredentialRepositoryProtocolSpy
+  private let getActivityHistoryEnabledSubject: GetActivityHistoryEnabledSubjectUseCaseProtocolSpy
 }

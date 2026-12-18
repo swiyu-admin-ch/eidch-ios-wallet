@@ -1,3 +1,4 @@
+import BITL10n
 import FactoryKit
 import Foundation
 import Spyable
@@ -38,10 +39,10 @@ final class PinCodeInformationViewModelTests: XCTestCase {
 
   func testPinCodeDelegate() {
     let initialPrimaryText = viewModel.primaryText
-    let initialSecondaryText = viewModel.secondaryText
     let initialButtonLabelText = viewModel.buttonLabelText
-    viewModel.didTryTooManyAttempts()
-    XCTAssertNotEqual(initialSecondaryText, viewModel.secondaryText)
+    let displayCode = "TEST-123"
+    viewModel.didTryTooManyAttempts(displayCode: displayCode)
+    XCTAssertEqual(viewModel.secondaryText, L10n.tkGlobalPasswordInputErrorTooManyAttempts(" (\(displayCode))"))
     XCTAssertEqual(initialPrimaryText, viewModel.primaryText)
     XCTAssertEqual(initialButtonLabelText, viewModel.buttonLabelText)
   }
@@ -56,7 +57,7 @@ final class PinCodeInformationViewModelTests: XCTestCase {
     XCTAssertEqual(initialButtonLabelText, viewModel.buttonLabelText)
 
     simulateBackAction()
-    XCTAssertNotEqual(initialSecondaryText, viewModel.secondaryText)
+    XCTAssertEqual(viewModel.secondaryText, L10n.tkGlobalPasswordInputErrorTooManyAttempts(""))
     XCTAssertEqual(initialPrimaryText, viewModel.primaryText)
     XCTAssertEqual(initialButtonLabelText, viewModel.buttonLabelText)
 
@@ -75,7 +76,7 @@ final class PinCodeInformationViewModelTests: XCTestCase {
   // swiftlint:enable all
 
   private func simulateBackAction() {
-    viewModel.didTryTooManyAttempts()
+    viewModel.didTryTooManyAttempts(displayCode: "")
     viewModel.onAppear()
   }
 

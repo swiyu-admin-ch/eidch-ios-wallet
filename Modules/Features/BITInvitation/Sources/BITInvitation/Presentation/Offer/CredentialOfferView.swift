@@ -57,11 +57,11 @@ struct CredentialOfferView: View {
         cancelLoadingAnnouncement()
       }
       .navigate(to: $viewModel.destination)
-      .navigationReturnToCheckpoint(trigger: $viewModel.isOfferAccepted, checkpoint: Checkpoints.home, value: HomeCheckpointsState.acceptCredential)
-      .navigationReturnToCheckpoint(trigger: $viewModel.isOfferDeclined, checkpoint: Checkpoints.home, value: HomeCheckpointsState.declineCredential)
-      .navigationReturnToCheckpoint(trigger: $viewModel.shouldReturnHomeAfterError, checkpoint: Checkpoints.home, value: nil)
+      .navigationDismiss(trigger: $viewModel.isOfferAccepted, sending: .acceptCredential)
+      .navigationDismiss(trigger: $viewModel.isOfferDeclined, sending: .declineCredential)
+      .navigationDismiss(trigger: $viewModel.shouldReturnHomeAfterError)
       .navigationCheckpoint(NonComplianceCheckpoints.reportSubmitted) { submitted in
-        navigator.returnToHomeSafely(with: submitted ? .nonComplianceReportSent : .declineCredential)
+        navigator.dismiss(sending: submitted ? .nonComplianceReportSent : .declineCredential)
       }
       .confirmationDialog(viewModel.alert?.title ?? "", isPresented: isAlertPresented, titleVisibility: .visible) {
         Button(L10n.tkReceiveCredentialOfferConfirmIssuanceButtonSecondary, role: .destructive) {

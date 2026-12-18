@@ -39,8 +39,6 @@ struct PinCodeTextField: View {
         .padding(.horizontal, .x3)
         .focused($isFocused)
         .task {
-          try? await Task.sleep(for: .milliseconds(100))
-          guard !Task.isCancelled else { return }
           isFocused = true
         }
         .accessibilityLabel(accessibilityLabel)

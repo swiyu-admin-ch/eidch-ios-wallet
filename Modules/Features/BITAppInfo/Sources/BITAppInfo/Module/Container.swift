@@ -36,6 +36,10 @@ extension Container {
     self { 1_000_000_000 }
   }
 
+  public var isVcMigrationTestingEnabled: Factory<Bool> {
+    self { false }
+  }
+
   public var versionEnforcementUrl: Factory<URL> {
     self {
       guard let url = URL(string: "https://versioning.trust-infra.swiyu.admin.ch/api/versioning?platform=ios&app_id=wallet") else {
@@ -61,6 +65,10 @@ extension Container {
     self { self.enforcementRepository() }
   }
 
+  public var deviceInfoProvider: Factory<DeviceInfoProviderProtocol> {
+    self { DeviceInfoProvider() }
+  }
+
   // MARK: Internal
 
   var versionEnforcementRepository: Factory<VersionEnforcementRepositoryProtocol> {
@@ -77,10 +85,6 @@ extension Container {
 
   var versionEnforcementCache: Factory<CacheManager<VersionEnforcement.Response>> {
     self { CacheManager() }
-  }
-
-  var deviceInfoProvider: Factory<DeviceInfoProviderProtocol> {
-    self { DeviceInfoProvider() }
   }
 
   var notices: Factory<[Notice]> {

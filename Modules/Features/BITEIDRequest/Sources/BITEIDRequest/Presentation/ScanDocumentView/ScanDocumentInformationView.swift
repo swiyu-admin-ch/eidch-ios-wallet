@@ -17,22 +17,21 @@ struct ScanDocumentInformationView: View {
   // MARK: Internal
 
   var body: some View {
-    InformationView2(
-      lottie: lottie,
-      contents: [
-        .title(L10n.tkEidRequestScanDocumentInformationPrimary, identifier: "primaryText"),
-        .anyView { ScanInstructionsView(instructions) },
-      ],
-      actions: [
-        .primary(L10n.tkEidRequestScanDocumentInformationButtonPrimary, identifier: "primaryButton", { navigator in
-          navigator.navigate(to: EIDRequestDestinations.scanDocument)
-        }),
-      ])
-      .navigationDestination(EIDRequestDestinations.self)
-      .navigationCheckpoint(EIDRequestCheckpoints.scanDocumentInformation)
-      .navigationBarTitleDisplayMode(.inline)
-      .defaultEidRequestToolbar()
-      .navigationBarBackButtonHidden(!isBackEnabled)
+    InformationView {
+      InformationHero(lottie: lottie)
+    } content: {
+      InformationTitle(L10n.eidRequestDocScanTitle)
+      ScanInstructionsView(instructions)
+    } actions: {
+      InformationButton(L10n.eidRequestDocScanButton) {
+        navigator.navigate(to: EIDRequestDestinations.scanDocument)
+      }
+    }
+    .navigationDestination(EIDRequestDestinations.self)
+    .navigationCheckpoint(EIDRequestCheckpoints.scanDocumentInformation)
+    .navigationBarTitleDisplayMode(.inline)
+    .defaultEidRequestToolbar()
+    .navigationBarBackButtonHidden(!isBackEnabled)
   }
 
   // MARK: Private
@@ -44,11 +43,11 @@ struct ScanDocumentInformationView: View {
   private var isBackEnabled: Bool
 
   private let instructions = [
-    L10n.tkEidRequestScanDocumentInformationFlatSurfaceBody,
-    L10n.tkEidRequestScanDocumentInformationDirectLightBody,
-    L10n.tkEidRequestScanDocumentInformationReflectionsBody,
-    L10n.tkEidRequestScanDocumentInformationSteadyDeviceBody,
-    L10n.tkEidRequestScanDocumentInformationRedButtonBody,
+    L10n.eidRequestDocScanFlatSurfaceBody,
+    L10n.eidRequestDocScanDirectLightBody,
+    L10n.eidRequestDocScanReflectionsBody,
+    L10n.eidRequestDocScanSteadyDeviceBody,
+    L10n.eidRequestDocScanStartButtonBody,
   ]
 
   private var lottie: LottieView {

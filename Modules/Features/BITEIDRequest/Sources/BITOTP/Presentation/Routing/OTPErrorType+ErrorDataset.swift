@@ -18,7 +18,7 @@ extension OTPErrorType {
       EIDRequestErrorType.retry(error, action).errorDataset
     case .unavailable(let error):
       ErrorDataset([
-        .hero(.image(Assets.waiting.swiftUIImage)),
+        .hero(Assets.waiting.swiftUIImage),
         .title(L10n.tkEidRequestOtpUnavailableTitle),
         .body(L10n.tkEidRequestOtpUnavailableBody),
         .captionButton(L10n.tkEidRequestOtpUnavailableLinkText) {
@@ -32,7 +32,7 @@ extension OTPErrorType {
       ])
     case .tooManyAttempts(let error):
       ErrorDataset([
-        .hero(.image(ThemingAssets.closeCircle.swiftUIImage)),
+        .hero(ThemingAssets.closeCircle.swiftUIImage),
         .title(L10n.tkEidRequestOtpTooManyAttemptsTitle),
         .body(L10n.tkEidRequestOtpTooManyAttemptsBodyPrimary),
         .caption(L10n.tkEidRequestOtpTooManyAttemptsBodySecondary),

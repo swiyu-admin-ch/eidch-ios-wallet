@@ -18,6 +18,7 @@ enum VcSdJWSDecoderError: String, AppError {
 
 public protocol VcSdJWSDecoderProtocol: Sendable {
   func decode<T: JWT>(_ type: T.Type, from data: Data) throws -> SdJWS<T>
+  func decodeVerified<T: JWT>(_ type: T.Type, from data: Data) async throws -> SdJWS<T>
 }
 
 // MARK: - VcSdJWSDecoder
@@ -39,7 +40,20 @@ public struct VcSdJWSDecoder: VcSdJWSDecoderProtocol {
   ]
 
   public func decode<T: JWT>(_ type: T.Type, from data: Data) throws -> SdJWS<T> {
-    let vcSdJws = try sdJwsDecoder.decode(type, from: data)
+    let sdJws = try sdJwsDecoder.decode(type, from: data)
+    return try validateClaims(in: sdJws)
+  }
+
+  public func decodeVerified<T: JWT>(_ type: T.Type, from data: Data) async throws -> SdJWS<T> {
+    let sdJws = try await sdJwsDecoder.decodeVerified(type, from: data)
+    return try validateClaims(in: sdJws)
+  }
+
+  // MARK: Private
+
+  private let sdJwsDecoder: SdJWSDecoderProtocol
+
+  private func validateClaims<T: JWT>(in vcSdJws: SdJWS<T>) throws -> SdJWS<T> {
     let payloadData = Data(vcSdJws.rawPayload.utf8)
     guard
       let payload = try JSONSerialization.jsonObject(with: payloadData) as? JSON,
@@ -49,8 +63,4 @@ public struct VcSdJWSDecoder: VcSdJWSDecoderProtocol {
     }
     return vcSdJws
   }
-
-  // MARK: Private
-
-  private let sdJwsDecoder: SdJWSDecoderProtocol
 }

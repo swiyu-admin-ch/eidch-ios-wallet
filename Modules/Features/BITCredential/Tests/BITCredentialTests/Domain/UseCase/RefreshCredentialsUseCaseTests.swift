@@ -1,5 +1,7 @@
 import FactoryKit
-import XCTest
+import FactoryTesting
+import Foundation
+import Testing
 @testable import BITActivity
 @testable import BITAnyCredentialFormat
 @testable import BITCredential
@@ -7,135 +9,117 @@ import XCTest
 @testable import BITOpenID
 @testable import BITTestingCore
 
-// swiftlint:disable implicitly_unwrapped_optional force_unwrapping
+@Suite(.container)
+struct RefreshCredentialsUseCaseTests {
 
-final class RefreshCredentialsUseCaseTests: XCTestCase {
+  // MARK: Lifecycle
 
-  // MARK: Internal
-
-  override func setUp() {
-    super.setUp()
-    Container.shared.reset()
-
-    registerMocks()
-    useCase = RefreshCredentialsUseCase()
-    createSuccessState()
-  }
-
-  func testCallAsFunction_success_assertCount() async throws {
-    let result = try await useCase()
-
-    XCTAssertEqual(result.count, mockVerifiableCredentials.count + mockDeferredCredentials.count)
-
-    XCTAssertEqual(credentialRepository.getAllDeferredCredentialsCallsCount, 1)
-    XCTAssertEqual(credentialRepository.getAllVerifiableCredentialsCallsCount, 2)
-    XCTAssertEqual(credentialRepository.getAllCallsCount, 1)
-    XCTAssertEqual(refreshDeferredCredentialUseCase.executeCallsCount, 1)
-    XCTAssertEqual(refreshVerifiableCredentialsUseCase.callAsFunctionCallsCount, 1)
-    XCTAssertEqual(checkAndUpdateCredentialStatusUseCase.callAsFunctionCallsCount, 1)
-  }
-
-  func testCallAsFunction_success_assertParameters() async throws {
-    _ = try await useCase.callAsFunction()
-
-    XCTAssertEqual(refreshDeferredCredentialUseCase.executeReceivedCredentials, mockDeferredCredentials)
-    XCTAssertEqual(refreshVerifiableCredentialsUseCase.callAsFunctionReceivedCredentials, mockVerifiableCredentials)
-    XCTAssertEqual(checkAndUpdateCredentialStatusUseCase.callAsFunctionReceivedCredentials, refreshedVerifiableCredentials)
-  }
-
-  func testCallAsFunction_getAllDeferredCredentialsFails_throwsError() async throws {
-    credentialRepository.getAllDeferredCredentialsThrowableError = TestingError.error
-
-    do {
-      _ = try await useCase.callAsFunction()
-      XCTFail("Expected a TestingError.error instead")
-    } catch {
-      XCTAssertEqual(error as? TestingError, .error)
-    }
-  }
-
-  func testCallAsFunction_refreshUseCaseFails_throwsError() async throws {
-    refreshDeferredCredentialUseCase.executeThrowableError = TestingError.error
-
-    do {
-      _ = try await useCase.callAsFunction()
-      XCTFail("Expected a TestingError.error instead")
-    } catch {
-      XCTAssertEqual(error as? TestingError, .error)
-    }
-  }
-
-  func testCallAsFunction_getAllVerifiableCredentialsFails_throwsError() async throws {
-    credentialRepository.getAllVerifiableCredentialsThrowableError = TestingError.error
-
-    do {
-      _ = try await useCase.callAsFunction()
-      XCTFail("Expected a TestingError.error instead")
-    } catch {
-      XCTAssertEqual(error as? TestingError, .error)
-    }
-  }
-
-  func testCallAsFunction_checkAndUpdateUseCaseFails_throwsError() async throws {
-    checkAndUpdateCredentialStatusUseCase.callAsFunctionThrowableError = TestingError.error
-
-    do {
-      _ = try await useCase.callAsFunction()
-      XCTFail("Expected a TestingError.error instead")
-    } catch {
-      XCTAssertEqual(error as? TestingError, .error)
-    }
-  }
-
-  func testCallAsFunction_getAllCredentialsFails_throwsError() async throws {
-    credentialRepository.getAllThrowableError = TestingError.error
-
-    do {
-      _ = try await useCase.callAsFunction()
-      XCTFail("Expected a TestingError.error instead")
-    } catch {
-      XCTAssertEqual(error as? TestingError, .error)
-    }
-  }
-
-  // MARK: Private
-
-  private var useCase: RefreshCredentialsUseCase!
-
-  private var credentialRepository: CredentialRepositoryProtocolSpy!
-  private var refreshDeferredCredentialUseCase: RefreshDeferredCredentialUseCaseProtocolSpy!
-  private var refreshVerifiableCredentialsUseCase: RefreshVerifiableCredentialsUseCaseProtocolSpy!
-  private var checkAndUpdateCredentialStatusUseCase: CheckAndUpdateCredentialStatusUseCaseProtocolSpy!
-
-  private let mockDeferredCredentials = [DeferredCredential.Mock.sample, DeferredCredential.Mock.sampleWithoutMetadata]
-  private let mockVerifiableCredentials = [VerifiableCredential.Mock.sample, VerifiableCredential.Mock.diploma]
-  private let refreshedVerifiableCredentials = [VerifiableCredential.Mock.sampleDisplaysAdditional]
-
-  private func registerMocks() {
+  init() {
     let credentialRepository = CredentialRepositoryProtocolSpy()
-    self.credentialRepository = credentialRepository
+    credentialRepository.getAllDeferredCredentialsReturnValue = Self.deferredCredentials
+    credentialRepository.getAllVerifiableCredentialsClosure = { [credentialRepository] in
+      credentialRepository.getAllVerifiableCredentialsCallsCount == 1 ? Self.verifiableCredentials : Self.refreshedVerifiableCredentials
+    }
     let refreshDeferredCredentialUseCase = RefreshDeferredCredentialUseCaseProtocolSpy()
-    self.refreshDeferredCredentialUseCase = refreshDeferredCredentialUseCase
     let refreshVerifiableCredentialsUseCase = RefreshVerifiableCredentialsUseCaseProtocolSpy()
-    self.refreshVerifiableCredentialsUseCase = refreshVerifiableCredentialsUseCase
     let checkAndUpdateCredentialStatusUseCase = CheckAndUpdateCredentialStatusUseCaseProtocolSpy()
-    self.checkAndUpdateCredentialStatusUseCase = checkAndUpdateCredentialStatusUseCase
+    checkAndUpdateCredentialStatusUseCase.callAsFunctionReturnValue = Self.verifiableCredentials
+    let getCredentialListUseCase = GetCredentialListUseCaseProtocolSpy()
+    getCredentialListUseCase.callAsFunctionReturnValue = Self.deferredCredentials + Self.verifiableCredentials
 
     Container.shared.credentialRepository.register { credentialRepository }
     Container.shared.refreshDeferredCredentialUseCase.register { refreshDeferredCredentialUseCase }
     Container.shared.refreshVerifiableCredentialsUseCase.register { refreshVerifiableCredentialsUseCase }
     Container.shared.checkAndUpdateCredentialStatusUseCase.register { checkAndUpdateCredentialStatusUseCase }
+    Container.shared.getCredentialListUseCase.register { getCredentialListUseCase }
+
+    self.credentialRepository = credentialRepository
+    self.refreshDeferredCredentialUseCase = refreshDeferredCredentialUseCase
+    self.refreshVerifiableCredentialsUseCase = refreshVerifiableCredentialsUseCase
+    self.checkAndUpdateCredentialStatusUseCase = checkAndUpdateCredentialStatusUseCase
+    self.getCredentialListUseCase = getCredentialListUseCase
+    useCase = RefreshCredentialsUseCase()
   }
 
-  private func createSuccessState() {
-    credentialRepository.getAllDeferredCredentialsReturnValue = mockDeferredCredentials
-    credentialRepository.getAllVerifiableCredentialsClosure = {
-      self.credentialRepository.getAllVerifiableCredentialsCallsCount == 1 ?
-        self.mockVerifiableCredentials :
-        self.refreshedVerifiableCredentials
+  // MARK: Internal
+
+  @Test
+  func callAsFunction_success_refreshesEachKindOnceAndReturnsTheList() async throws {
+    let result = try await useCase()
+
+    #expect(result.count == Self.verifiableCredentials.count + Self.deferredCredentials.count)
+    #expect(credentialRepository.getAllDeferredCredentialsCallsCount == 1)
+    #expect(credentialRepository.getAllVerifiableCredentialsCallsCount == 2)
+    #expect(getCredentialListUseCase.callAsFunctionCallsCount == 1)
+    #expect(refreshDeferredCredentialUseCase.executeCallsCount == 1)
+    #expect(refreshVerifiableCredentialsUseCase.callAsFunctionCallsCount == 1)
+    #expect(checkAndUpdateCredentialStatusUseCase.callAsFunctionCallsCount == 1)
+  }
+
+  @Test
+  func callAsFunction_success_checksTheStatusOfTheRefreshedCredentials() async throws {
+    _ = try await useCase()
+
+    #expect(refreshDeferredCredentialUseCase.executeReceivedCredentials == Self.deferredCredentials)
+    #expect(refreshVerifiableCredentialsUseCase.callAsFunctionReceivedCredentials == Self.verifiableCredentials)
+    #expect(checkAndUpdateCredentialStatusUseCase.callAsFunctionReceivedCredentials == Self.refreshedVerifiableCredentials)
+  }
+
+  @Test
+  func callAsFunction_getAllDeferredCredentialsFails_throwsError() async {
+    credentialRepository.getAllDeferredCredentialsThrowableError = TestingError.error
+
+    await #expect(throws: TestingError.error) {
+      _ = try await useCase()
     }
-    checkAndUpdateCredentialStatusUseCase.callAsFunctionReturnValue = mockVerifiableCredentials
-    credentialRepository.getAllReturnValue = mockDeferredCredentials + mockVerifiableCredentials
   }
 
+  @Test
+  func callAsFunction_refreshDeferredFails_throwsError() async {
+    refreshDeferredCredentialUseCase.executeThrowableError = TestingError.error
+
+    await #expect(throws: TestingError.error) {
+      _ = try await useCase()
+    }
+  }
+
+  @Test
+  func callAsFunction_getAllVerifiableCredentialsFails_throwsError() async {
+    credentialRepository.getAllVerifiableCredentialsThrowableError = TestingError.error
+
+    await #expect(throws: TestingError.error) {
+      _ = try await useCase()
+    }
+  }
+
+  @Test
+  func callAsFunction_checkAndUpdateStatusFails_throwsError() async {
+    checkAndUpdateCredentialStatusUseCase.callAsFunctionThrowableError = TestingError.error
+
+    await #expect(throws: TestingError.error) {
+      _ = try await useCase()
+    }
+  }
+
+  @Test
+  func callAsFunction_getCredentialListFails_throwsError() async {
+    getCredentialListUseCase.callAsFunctionThrowableError = TestingError.error
+
+    await #expect(throws: TestingError.error) {
+      _ = try await useCase()
+    }
+  }
+
+  // MARK: Private
+
+  private static let deferredCredentials = [DeferredCredential.Mock.sample, DeferredCredential.Mock.sampleWithoutMetadata]
+  private static let verifiableCredentials = [VerifiableCredential.Mock.sample, VerifiableCredential.Mock.diploma]
+  private static let refreshedVerifiableCredentials = [VerifiableCredential.Mock.sampleDisplaysAdditional]
+
+  private let useCase: RefreshCredentialsUseCase
+  private let credentialRepository: CredentialRepositoryProtocolSpy
+  private let refreshDeferredCredentialUseCase: RefreshDeferredCredentialUseCaseProtocolSpy
+  private let refreshVerifiableCredentialsUseCase: RefreshVerifiableCredentialsUseCaseProtocolSpy
+  private let checkAndUpdateCredentialStatusUseCase: CheckAndUpdateCredentialStatusUseCaseProtocolSpy
+  private let getCredentialListUseCase: GetCredentialListUseCaseProtocolSpy
 }

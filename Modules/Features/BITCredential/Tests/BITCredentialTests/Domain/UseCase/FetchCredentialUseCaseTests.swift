@@ -44,7 +44,6 @@ final class FetchCredentialUseCaseTests: XCTestCase {
 
     if let deferredCredential = credential as? DeferredCredential {
       XCTAssertEqual(deferredCredential.authentication.accessToken, mockDeferredCredentialRequest.accessToken.accessToken)
-      XCTAssertEqual(deferredCredential.endpoint, mockDeferredCredentialRequest.endpoint)
       XCTAssertEqual(deferredCredential.transactionId, mockDeferredCredentialRequest.transactionId)
       XCTAssertEqual(deferredCredential.format, mockDeferredCredentialRequest.format)
 
@@ -109,7 +108,7 @@ final class FetchCredentialUseCaseTests: XCTestCase {
     XCTAssertEqual(actorIdentityValidator.validateIssuerDidMetadataJwsCallsCount, 1)
     XCTAssertEqual(holderBindingsGenerator.callAsFunctionBatchSizeProofTypesCallsCount, 1)
     XCTAssertEqual(fetchAnyVerifiableCredentialUseCase.callAsFunctionFromMetadataWrapperHolderBindingsTransactionCodeCallsCount, 1)
-    XCTAssertEqual(keyBindingGenerator.generateFromCallsCount, 1)
+    XCTAssertEqual(keyBindingGenerator.generateFromCallsCount, 0)
     XCTAssertEqual(fetchVcMetadataUseCase.executeAnyCredentialCallsCount, 1)
     XCTAssertEqual(credentialGenerator.generateForRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationCallsCount, 1)
     XCTAssertEqual(credentialRepository.createVerifiableCredentialCallsCount, 1)
@@ -472,12 +471,10 @@ final class FetchCredentialUseCaseTests: XCTestCase {
     self.trustStatementValidator = trustStatementValidator
     let actorIdentityValidator = ActorIdentityValidatorProtocolSpy()
     self.actorIdentityValidator = actorIdentityValidator
-    mockCredentialKeyBinding = try? KeyBinding(
+    mockCredentialKeyBinding = KeyBinding(
       id: UUID(uuidString: mockHolderBindings.first!.keyPair.identifier)!,
       algorithm: "ES256",
-      bindingType: .software,
-      publicKey: mockHolderBindings.first?.keyPair.publicKey?.toData(),
-      privateKey: mockHolderBindings.first?.keyPair.privateKey.toData())
+      bindingType: .software)
 
     Container.shared.fetchMetadataUseCase.register { fetchMetadataUseCase }
     Container.shared.holderBindingsGenerator.register { holderBindingsGenerator }
@@ -507,13 +504,10 @@ final class FetchCredentialUseCaseTests: XCTestCase {
     fetchVcMetadataUseCase.executeMetadataReturnValue = (rawVcSchemaMock, rawOcaBundleMock)
     fetchVcMetadataUseCase.executeAnyCredentialReturnValue = (rawVcSchemaMock, rawOcaBundleMock)
     keyBindingGenerator.generateFromClosure = { keyPair in
-      guard let keyPair else { return nil }
-      return try KeyBinding(
+      KeyBinding(
         id: UUID(uuidString: keyPair.identifier)!,
         algorithm: keyPair.algorithm.rawValue,
-        bindingType: keyPair.options?.contains(.secureEnclave) == true ? .hardware : .software,
-        publicKey: keyPair.publicKey?.toData(),
-        privateKey: keyPair.privateKey.toData())
+        bindingType: keyPair.options?.contains(.secureEnclave) == true ? .hardware : .software)
     }
     let mappedCredential = CredentialWithKeyBinding(credential: anyCredential, keyBinding: mockCredentialKeyBinding)
     mapCredentialsToKeyBindingsUseCase.callAsFunctionCredentialsKeyPairsReturnValue = [mappedCredential]
@@ -522,7 +516,6 @@ final class FetchCredentialUseCaseTests: XCTestCase {
     checkAndUpdateCredentialStatusUseCase.callAsFunctionForReturnValue = updatedCredential
     credentialGenerator.generateDeferredKeyBindingsRawOcaBundleRawVcSchemaMetadataWrapperAuthenticationReturnValue = DeferredCredential(
       transactionId: mockDeferredCredentialRequest.transactionId,
-      endpoint: mockDeferredCredentialRequest.endpoint,
       format: mockDeferredCredentialRequest.format,
       issuerUrl: Self.metadataJws.payload.credentialIssuerMetadata.credentialIssuer,
       authentication: CredentialAuthentication(

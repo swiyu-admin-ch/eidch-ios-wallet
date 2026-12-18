@@ -8,7 +8,7 @@ import Foundation
 
 @MainActor
 @Observable
-final class SubmitEIDRequestFilesViewModel: ViewModel, @unchecked Sendable {
+final class SubmitEIDRequestFilesViewModel: ViewModel, Sendable {
 
   // MARK: Internal
 
@@ -47,13 +47,19 @@ final class SubmitEIDRequestFilesViewModel: ViewModel, @unchecked Sendable {
 
   func submit() async {
     guard let caseId = context.caseId else {
-      return destination = .error(.retry(log(SubmitEIDRequestFilesViewModelError.missingContextInformations), { [weak self] _ in
+      return destination = .error(.retry(log(SubmitEIDRequestFilesViewModelError.missingContextInformations)) { [weak self] _ in
         self?.retryAction()
-      }))
+      })
     }
 
     do {
-      let files = try await getEIDRequestFilesUseCase.execute(caseId: caseId)
+      let status = try await fetchEIDRequestStatusUseCase.execute(for: caseId)
+
+      guard status.state == .autoVerification else {
+        return destination = .timeout
+      }
+
+      let files = try await getFilesToSubmit(for: caseId)
       let renamedFiles = renameFiles(files).filter { allowedFiles.contains($0.fileName) }
 
       await sendFiles(renamedFiles)
@@ -62,9 +68,9 @@ final class SubmitEIDRequestFilesViewModel: ViewModel, @unchecked Sendable {
         await submitEidRequest(renamedFiles)
       }
     } catch {
-      destination = .error(.retry(log(error), { [weak self] _ in
-        self?.retryAction()
-      }))
+      destination = .error(.retry(log(error)) { navigator in
+        navigator.pop()
+      })
     }
   }
 
@@ -81,9 +87,9 @@ final class SubmitEIDRequestFilesViewModel: ViewModel, @unchecked Sendable {
 
   func submitEidRequest(_ files: [EIDRequestCaseFile]) async {
     guard let caseId = context.caseId, let authJwt = context.autoVerificationResponse?.jwt else {
-      return destination = .error(.retry(log(SubmitEIDRequestFilesViewModelError.missingContextInformations), { [weak self] _ in
+      return destination = .error(.retry(log(SubmitEIDRequestFilesViewModelError.missingContextInformations)) { [weak self] _ in
         self?.retryAction()
-      }))
+      })
     }
 
     do {
@@ -93,11 +99,11 @@ final class SubmitEIDRequestFilesViewModel: ViewModel, @unchecked Sendable {
       Container.shared.eidRequestContext.reset()
       destination = .success(caseId: caseId)
     } catch {
-      destination = .error(.retry(log(error), { [weak self] _ in
+      destination = .error(.retry(log(error)) { [weak self] _ in
         Task {
           await self?.submitEidRequest(files)
         }
-      }))
+      })
     }
   }
 
@@ -112,6 +118,7 @@ final class SubmitEIDRequestFilesViewModel: ViewModel, @unchecked Sendable {
   @ObservationIgnored @Injected(\.eidRequestContext) private var context
   @ObservationIgnored @Injected(\.sidFilenameMap) private var filenameMap
   @ObservationIgnored @Injected(\.sidAllowedFiles) private var allowedFiles
+  @ObservationIgnored @Injected(\.fetchEIDRequestStatusUseCase) private var fetchEIDRequestStatusUseCase
 
   @ObservationIgnored @Injected(\.getEIDRequestCaseFilesUseCase) private var getEIDRequestFilesUseCase: GetEIDRequestCaseFilesUseCaseProtocol
   @ObservationIgnored @Injected(\.submitEIDRequestFileUseCase) private var submitEIDRequestFileUseCase: SubmitEIDRequestFileUseCaseProtocol
@@ -120,9 +127,9 @@ final class SubmitEIDRequestFilesViewModel: ViewModel, @unchecked Sendable {
 
   private func sendFiles(_ files: [EIDRequestCaseFile]) async {
     guard let caseId = context.caseId, let authJwt = context.autoVerificationResponse?.jwt else {
-      return destination = .error(.retry(log(SubmitEIDRequestFilesViewModelError.missingContextInformations), { [weak self] _ in
+      return destination = .error(.retry(log(SubmitEIDRequestFilesViewModelError.missingContextInformations)) { [weak self] _ in
         self?.retryAction()
-      }))
+      })
     }
 
     for file in files {
@@ -173,6 +180,16 @@ final class SubmitEIDRequestFilesViewModel: ViewModel, @unchecked Sendable {
       return EIDRequestCaseFile(id: file.id, fileName: filename, mime: file.mime, data: file.data, category: file.category)
     }
   }
+
+  private func getFilesToSubmit(for caseId: String) async throws -> [EIDRequestCaseFile] {
+    var files = try await getEIDRequestFilesUseCase.execute(caseId: caseId)
+
+    files.removeAll { file in
+      (file.fileName == EIDRequestCaseFile.resultJsonFileName || file.fileName == EIDRequestCaseFile.resultXmlFileName) && file.category != .documentScan
+    }
+
+    return files
+  }
 }
 
 // MARK: - FileUploadState
@@ -203,7 +220,6 @@ enum FileUploadState: Equatable {
 // MARK: - FileUploadInfo
 
 struct FileUploadInfo {
-
   // MARK: Lifecycle
 
   init(file: EIDRequestCaseFile) {
@@ -215,7 +231,6 @@ struct FileUploadInfo {
 
   let file: EIDRequestCaseFile
   var state: FileUploadState
-
 }
 
 

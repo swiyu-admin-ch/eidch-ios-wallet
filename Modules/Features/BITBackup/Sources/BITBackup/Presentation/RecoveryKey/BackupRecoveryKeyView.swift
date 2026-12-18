@@ -30,9 +30,7 @@ struct BackupRecoveryKeyView: View {
         RecoveryKeyPasswordManagerButton(viewModel: viewModel)
       }
     }
-    .toolbar {
-      CloseButtonToolbar { navigator.dismiss() }
-    }
+    .closeButtonToolbar { navigator.dismiss() }
     .task { await viewModel.onAppear() }
     .navigate(to: $viewModel.destination)
     .navigationReturnToCheckpoint(trigger: $viewModel.shouldReturnToBackup, checkpoint: BackupCheckpoints.backup)
@@ -101,7 +99,7 @@ extension BackupRecoveryKeyView {
           case .result(let recoveryKey, _):
             VStack(spacing: .x4) {
               ProtectedView {
-                Text(recoveryKey)
+                Text(verbatim: recoveryKey.map(String.init).joined(separator: "\u{200B}"))
                   .font(.title3)
                   .multilineTextAlignment(.center)
                   .padding(.x4)
@@ -122,7 +120,7 @@ extension BackupRecoveryKeyView {
             Text(L10n.tkBackupRecoveryKeyFooter)
               .font(.custom.footnote)
               .foregroundStyle(ThemingAssets.Label.secondary.swiftUIColor)
-              .padding(.horizontal, .x2)
+              .padding(.x2)
           }
         }
       }
@@ -183,7 +181,7 @@ extension BackupRecoveryKeyView {
 
 #Preview {
   BackupRecoveryKeyView.Content(
-    state: .result("01234567-89AB-4CDE-8F01-23456789ABCD", hasBackup: true),
+    state: .result("0123456789AB4CDE8F0123456789ABCD", hasBackup: true),
     mode: .createBackup,
     canRotateRecoveryKey: true,
     toast: .constant(nil))

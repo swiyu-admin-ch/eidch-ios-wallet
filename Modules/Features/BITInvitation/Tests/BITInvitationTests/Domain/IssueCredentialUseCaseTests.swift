@@ -18,10 +18,23 @@ struct IssueCredentialUseCaseTests {
     Container.shared.reset()
     let fetchCredentialUseCase = FetchCredentialUseCaseProtocolSpy()
     let credentialRepository = CredentialRepositoryProtocolSpy()
+    let credentialRenderer = CredentialRendererProtocolSpy()
+    credentialRenderer.renderVerifiableCredentialClosure = { credential in
+      var rendered = credential
+      rendered.displays = [Self.display]
+      return rendered
+    }
+    credentialRenderer.renderWithClaimsClosure = { credential in
+      var rendered = credential
+      rendered.displays = [Self.display]
+      return rendered
+    }
     self.fetchCredentialUseCase = fetchCredentialUseCase
     self.credentialRepository = credentialRepository
+    self.credentialRenderer = credentialRenderer
     Container.shared.fetchCredentialUseCase.register { fetchCredentialUseCase }
     Container.shared.credentialRepository.register { credentialRepository }
+    Container.shared.credentialRenderer.register { credentialRenderer }
     useCase = IssueCredentialUseCase()
   }
 
@@ -39,10 +52,29 @@ struct IssueCredentialUseCaseTests {
       return
     }
     #expect(receivedCredential.id == credential.id)
+    #expect(receivedCredential.displays == [Self.display])
+    #expect(credentialRenderer.renderWithClaimsReceivedCredential == credential)
+    #expect(!credentialRenderer.renderVerifiableCredentialCalled)
     #expect(fetchCredentialUseCase.callAsFunctionContextTransactionCodeCallsCount == 1)
     #expect(fetchCredentialUseCase.callAsFunctionContextTransactionCodeReceivedArguments?.transactionCode == nil)
     #expect(!fetchCredentialUseCase.callAsFunctionFromCalled)
     #expect(!credentialRepository.createDeferredCredentialCalled)
+  }
+
+  @Test
+  func callAsFunction_claimsRenderingFails_returnsTheCard() async throws {
+    let credential = VerifiableCredential.Mock.sample
+    fetchCredentialUseCase.callAsFunctionContextTransactionCodeReturnValue = credential
+    credentialRenderer.renderWithClaimsThrowableError = TestingError.error
+
+    let result = try await useCase(context: context, transactionCode: nil)
+
+    guard case .credential(let receivedCredential) = result else {
+      Issue.record("Expected credential result")
+      return
+    }
+    #expect(receivedCredential.displays == [Self.display])
+    #expect(credentialRenderer.renderVerifiableCredentialReceivedCredential == credential)
   }
 
   @Test
@@ -75,7 +107,6 @@ struct IssueCredentialUseCaseTests {
   func callAsFunction_deferredCredential_savesAndReturnsDeferred() async throws {
     let deferredCredential = DeferredCredential.Mock.sample
     fetchCredentialUseCase.callAsFunctionContextTransactionCodeReturnValue = deferredCredential
-    credentialRepository.createDeferredCredentialReturnValue = deferredCredential
 
     let result = try await useCase(context: context, transactionCode: nil)
 
@@ -85,6 +116,7 @@ struct IssueCredentialUseCaseTests {
     }
     #expect(credentialRepository.createDeferredCredentialCallsCount == 1)
     #expect(credentialRepository.createDeferredCredentialReceivedDeferredCredential == deferredCredential)
+    #expect(!credentialRenderer.renderDeferredCredentialCalled)
   }
 
   @Test
@@ -108,8 +140,12 @@ struct IssueCredentialUseCaseTests {
 
   // MARK: Private
 
+  private static let display = CredentialDisplay(name: "card", locale: "de-CH")
+
   private let context = CredentialIssuanceContext.Mock.sample
   private let useCase: IssueCredentialUseCase
   private let fetchCredentialUseCase: FetchCredentialUseCaseProtocolSpy
   private let credentialRepository: CredentialRepositoryProtocolSpy
+  private let credentialRenderer: CredentialRendererProtocolSpy
+
 }

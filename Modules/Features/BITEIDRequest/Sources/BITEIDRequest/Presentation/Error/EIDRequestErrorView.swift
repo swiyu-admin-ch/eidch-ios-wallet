@@ -16,6 +16,7 @@ struct EIDRequestErrorView: View {
   var body: some View {
     ErrorView(dataset: dataset, onClose: {
       coordinator.cleanup()
+      return true
     })
   }
 

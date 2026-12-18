@@ -70,9 +70,8 @@ struct ScanResultListView: View {
         }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(.top, .x1)
+    .padding(.vertical, .x2)
     .padding(.trailing, .x2)
-    .padding(.bottom, .x2)
     .accessibilityAddTraits(.isButton)
     .accessibilityLabel(axLabel)
     .if(isFirstScan) { $0.accessibilityPriorityFocus(delay: .seconds(0)) }

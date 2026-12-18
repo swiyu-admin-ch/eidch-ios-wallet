@@ -87,6 +87,18 @@ struct EIDRequestCaseRepositoryTests {
   }
 
   @Test
+  func saveSameFilesTwice_doesNotDuplicate() async throws {
+    let files = EIDRequestCaseFile.Mock.sampleArray
+    let eIDRequest = try await repository.create(eIDRequestCase: .Mock.sampleInQueue)
+
+    try await repository.save(files: files, forRequestCaseId: eIDRequest.id)
+    try await repository.save(files: files, forRequestCaseId: eIDRequest.id)
+
+    let allFiles = try await repository.getAllFiles(forRequestCaseId: eIDRequest.id)
+    #expect(allFiles.count == files.count)
+  }
+
+  @Test
   func saveMultipleFileAtOnce() async throws {
     let expectedFiles = EIDRequestCaseFile.Mock.sampleArray
     let eIDRequest = try await repository.create(eIDRequestCase: .Mock.sampleInQueue)

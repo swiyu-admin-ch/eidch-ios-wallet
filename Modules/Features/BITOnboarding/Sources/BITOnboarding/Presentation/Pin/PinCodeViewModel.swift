@@ -55,10 +55,13 @@ final class PinCodeViewModel: ViewModel, Vibrating {
 
   private func handleError(_ error: Error) {
     withAnimation {
-      errorMessage = if error as? PinCodeError == .tooLong {
-        L10n.globalPasswordInputErrorTooLong(pinCodeMaximumSize)
-      } else {
+      errorMessage = switch error {
+      case PinCodeError.tooLong:
+        L10n.tkGlobalPasswordInputErrorTooLong(pinCodeMaximumSize)
+      case is PinCodeError:
         error.localizedDescription
+      default:
+        "\(error.localizedDescription) (\(log(error).displayCode))"
       }
     }
   }
@@ -69,5 +72,5 @@ final class PinCodeViewModel: ViewModel, Vibrating {
 @Spyable(behindPreprocessorFlag: "DEBUG")
 @MainActor
 public protocol PinCodeDelegate: AnyObject {
-  func didTryTooManyAttempts()
+  func didTryTooManyAttempts(displayCode: String)
 }

@@ -38,23 +38,19 @@ struct ToastView: View {
           }
           .onDisappear {
             self.toast = nil
-            lastToast = nil
           }
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: config.position.alignment)
     .animation(.linear(duration: 0.15), value: toast)
     .onChange(of: toast) { _, newToast in
-      if let newToast {
-        lastToast = newToast
-        annoucement(newToast.message)
-      }
+      guard config.announces, let newToast else { return }
+      annoucement(newToast.message)
     }
   }
 
   // MARK: Private
 
-  @State private var lastToast: Toast?
   @State private var dragOffset: CGFloat = 0
 
   private var dragGesture: some Gesture {

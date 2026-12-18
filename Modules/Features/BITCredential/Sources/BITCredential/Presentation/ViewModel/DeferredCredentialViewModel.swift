@@ -14,7 +14,7 @@ public class DeferredCredentialViewModel: CredentialCardViewModelProtocol, Crede
   public required init(credential: DeferredCredential, colorScheme: String = String()) {
     id = credential.id
     self.credential = credential
-    issuerDisplay = credential.issuerDisplays.findDisplayWithFallback()
+    issuerDisplay = credential.issuerDisplays.findActorDisplayWithFallback()
 
     let display = getCredentialDisplayUseCase.execute(for: credential.displays, colorScheme: colorScheme)
     credentialDisplay = display?.resolvePathTemplate(with: []) // Set empty claims as they aren't available yet but summary field can still contains a static value
@@ -34,7 +34,8 @@ public class DeferredCredentialViewModel: CredentialCardViewModelProtocol, Crede
     switch credential.progressionState {
     case .inProgress: L10n.tkDeferredCredentialStatusInProgress
     case .invalid: L10n.tkDeferredCredentialStatusInvalid
-    case .issuanceFailed: L10n.tkDeferredCredentialStatusIssuanceFailed
+    case .issuanceFailed,
+         .walletError: L10n.tkDeferredCredentialStatusIssuanceFailed
     }
   }
 
@@ -43,7 +44,8 @@ public class DeferredCredentialViewModel: CredentialCardViewModelProtocol, Crede
     case .inProgress:
       Assets.statusInProgress.swiftUIImage
     case .invalid,
-         .issuanceFailed:
+         .issuanceFailed,
+         .walletError:
       Assets.statusRejected.swiftUIImage
     }
   }
@@ -52,7 +54,8 @@ public class DeferredCredentialViewModel: CredentialCardViewModelProtocol, Crede
     switch credential.progressionState {
     case .inProgress: L10n.tkDeferredCredentialStatusInProgress
     case .invalid: L10n.tkDeferredCredentialStatusInvalid
-    case .issuanceFailed: L10n.tkDeferredCredentialStatusIssuanceFailed
+    case .issuanceFailed,
+         .walletError: L10n.tkDeferredCredentialStatusIssuanceFailed
     }
   }
 

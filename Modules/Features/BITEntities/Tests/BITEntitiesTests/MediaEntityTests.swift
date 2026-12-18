@@ -1,9 +1,12 @@
-import BITDataStore
 import FactoryKit
+import FactoryTesting
 import Foundation
+import RealmSwift
 import Testing
 @testable import BITEntities
 
+@MainActor
+@Suite(.container)
 struct MediaEntityTests {
 
   // MARK: Internal
@@ -57,6 +60,31 @@ struct MediaEntityTests {
     let entity = MediaEntity(data: Self.data, type: .image, mimeType: nil)
 
     #expect(Container.shared.contentHasher().isContentHashed(entity))
+  }
+
+  @Test
+  func mediaEntity_validData_returnsAnUnsavedRow() throws {
+    let entity = try MediaEntity.validated(data: Self.data, type: .ocaBundle, mimeType: "application/json")
+
+    #expect(entity.realm == nil)
+    #expect(entity.contentHash == MediaEntity(data: Self.data, type: .ocaBundle, mimeType: nil).contentHash)
+    #expect(entity.type == .ocaBundle)
+  }
+
+  @Test
+  func mediaEntity_dataAtTheLimit_isAccepted() throws {
+    let entity = try MediaEntity.validated(data: Data(count: RealmLimits.maximumBinarySize), type: .image, mimeType: nil)
+
+    #expect(entity.data.count == RealmLimits.maximumBinarySize)
+  }
+
+  @Test
+  func mediaEntity_dataOverTheLimit_throwsDataTooLarge() throws {
+    let byteCount = RealmLimits.maximumBinarySize + 1
+
+    #expect(throws: MediaEntityError.dataTooLarge(byteCount: byteCount)) {
+      try MediaEntity.validated(data: Data(count: byteCount), type: .image, mimeType: nil)
+    }
   }
 
   // MARK: Private

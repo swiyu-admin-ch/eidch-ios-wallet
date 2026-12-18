@@ -103,16 +103,24 @@ final class AuthorizationRequestContextTests: XCTestCase {
     XCTAssertEqual(try String(data: XCTUnwrap(display5.logo), encoding: .utf8), "logoUri")
   }
 
-  func testIsCheckApp_proximity_returnsTrue() {
-    let context = AuthorizationRequestContext(authorizationRequestJWS: .Mock.sample, compatibleCredentials: [], transport: .proximity)
+  func testIsCheckApp_verifierAttestationClientId_returnsTrue() {
+    let context = AuthorizationRequestContext(authorizationRequestJWS: .Mock.verifierAttestationPrefix, compatibleCredentials: [], transport: .proximity)
 
     let result = context.isCheckApp
 
     XCTAssertTrue(result)
   }
 
-  func testIsCheckApp_network_returnsFalse() {
-    let context = AuthorizationRequestContext(authorizationRequestJWS: .Mock.sample, compatibleCredentials: [], transport: .network)
+  func testIsCheckApp_decentralizedIdentifierClientIdOverProximity_returnsFalse() {
+    let context = AuthorizationRequestContext(authorizationRequestJWS: .Mock.clientIdDIDPrefix, compatibleCredentials: [], transport: .proximity)
+
+    let result = context.isCheckApp
+
+    XCTAssertFalse(result)
+  }
+
+  func testIsCheckApp_decentralizedIdentifierClientIdOverNetwork_returnsFalse() {
+    let context = AuthorizationRequestContext(authorizationRequestJWS: .Mock.clientIdDIDPrefix, compatibleCredentials: [], transport: .network)
 
     let result = context.isCheckApp
 

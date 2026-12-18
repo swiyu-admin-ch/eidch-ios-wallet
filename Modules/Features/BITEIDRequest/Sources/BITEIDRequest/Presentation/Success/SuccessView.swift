@@ -2,6 +2,7 @@ import BITL10n
 import BITNavigation
 import BITTheming
 import FactoryKit
+import NavigatorUI
 import SwiftUI
 
 // MARK: - SuccessView
@@ -17,23 +18,24 @@ struct SuccessView: View {
   // MARK: Internal
 
   var body: some View {
-    InformationView2(
-      image: Assets.timer.swiftUIImage,
-      contents: [
-        .title(L10n.tkEidRequestAgentReviewPrimary),
-        .body(L10n.tkEidRequestAgentReviewSecondary),
-      ],
-      actions: [
-        .primary(L10n.tkGlobalClose) { navigator in
-          coordinator.cleanup()
-          navigator.returnToHomeSafely(with: .startRequestCasePolling(caseId: caseId))
-        },
-      ])
-      .navigationBarBackButtonHidden()
-      .defaultEidRequestToolbar()
+    InformationView {
+      InformationHero(image: Assets.timer.swiftUIImage)
+    } content: {
+      InformationTitle(L10n.tkEidRequestAgentReviewPrimary)
+      InformationBody(L10n.tkEidRequestAgentReviewSecondary)
+    } actions: {
+      InformationButton(L10n.tkGlobalClose) {
+        coordinator.cleanup()
+        navigator.dismiss(sending: .startRequestCasePolling(caseId: caseId))
+      }
+    }
+    .navigationBarBackButtonHidden()
+    .defaultEidRequestToolbar()
   }
 
   // MARK: Private
+
+  @Environment(\.navigator) private var navigator
 
   private let caseId: String
 

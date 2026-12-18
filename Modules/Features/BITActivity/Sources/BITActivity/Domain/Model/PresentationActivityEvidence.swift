@@ -1,4 +1,3 @@
-import BITEntities
 import Foundation
 
 public struct PresentationActivityEvidence: Codable, Hashable, Sendable {
@@ -15,11 +14,11 @@ public struct PresentationActivityEvidence: Codable, Hashable, Sendable {
     self.presentedCredentialIssuerDid = presentedCredentialIssuerDid
   }
 
-  init(_ entity: CredentialActivityEntity) {
+  init(_ record: PresentationActivityRecord) {
     self.init(
-      authorizationRequestJwt: entity.nonComplianceData,
-      createdAt: entity.createdAt,
-      presentedCredentialIssuerDid: entity.issuer)
+      authorizationRequestJwt: record.requestObject.flatMap { String(data: $0, encoding: .utf8) },
+      createdAt: record.createdAt,
+      presentedCredentialIssuerDid: record.issuerDid)
   }
 
   // MARK: Public

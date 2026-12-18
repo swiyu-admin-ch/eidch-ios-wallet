@@ -37,15 +37,26 @@ struct ChipSymbolConfirmationViewModelTests {
     #expect(context.identityType == .identityCard)
   }
 
-  @Test(arguments: [DocumentSelection.identityCard, .nonEuEftaResidentPermit])
-  func denyGoesToOnSiteProcess(documentSelection: DocumentSelection) {
-    context.identityType = documentSelection.identityType
-    let viewModel = ChipSymbolConfirmationViewModel(documentSelection: documentSelection)
+  @Test
+  func identityCardDenyGoesToSwissPassportDocumentSection() {
+    context.identityType = .identityCard
+    let viewModel = ChipSymbolConfirmationViewModel(documentSelection: .identityCard)
 
     viewModel.deny()
 
-    #expect(viewModel.destination == .onSiteProcess(documentSelection))
-    #expect(context.identityType == documentSelection.identityType)
+    #expect(viewModel.destination == .swissPassportDocumentSection(.identityCard))
+    #expect(context.identityType == .identityCard)
+  }
+
+  @Test
+  func nonEuEftaPermitDenyOpensTheOnSiteIntroduction() {
+    context.identityType = .foreignerPermit
+    let viewModel = ChipSymbolConfirmationViewModel(documentSelection: .nonEuEftaResidentPermit)
+
+    viewModel.deny()
+
+    #expect(viewModel.destination == .onSiteProcessIntroduction(.nonEuEftaResidentPermit))
+    #expect(context.identityType == .foreignerPermit)
   }
 
   @Test

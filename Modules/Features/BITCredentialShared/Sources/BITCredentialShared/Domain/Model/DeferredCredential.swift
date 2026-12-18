@@ -2,6 +2,7 @@ import BITAnyCredentialFormat
 import BITCore
 import BITEntities
 import BITOpenID
+import FactoryKit
 import Foundation
 
 // MARK: - DeferredCredential
@@ -13,9 +14,8 @@ public struct DeferredCredential: Codable, CredentialProtocol, @unchecked Sendab
   public init(
     id: UUID = UUID(),
     transactionId: String,
-    createdAt: Date = Date(),
+    createdAt: Date = Container.shared.currentDate(),
     progressionState: ProgressionState = .inProgress,
-    endpoint: String,
     format: CredentialFormat,
     issuerUrl: URL,
     selectedConfigurationId: String? = nil,
@@ -23,14 +23,14 @@ public struct DeferredCredential: Codable, CredentialProtocol, @unchecked Sendab
     displays: [CredentialDisplay] = [],
     pollingInterval: Int = Self.defaultPollingInterval,
     keyBindings: [KeyBinding] = [],
-    rawCredentialData: RawCredentialData? = nil,
     polledAt: Date? = nil,
-    authentication: CredentialAuthentication)
+    authentication: CredentialAuthentication,
+    issuerDid: String? = nil,
+    media: [CredentialMedia] = [])
   {
     self.id = id
     self.transactionId = transactionId
     self.createdAt = createdAt
-    self.endpoint = endpoint
     self.progressionState = progressionState
     self.pollingInterval = pollingInterval
     self.polledAt = polledAt
@@ -38,40 +38,37 @@ public struct DeferredCredential: Codable, CredentialProtocol, @unchecked Sendab
     self.issuerUrl = issuerUrl
     self.issuerDisplays = issuerDisplays
     self.displays = displays
-    self.rawCredentialData = rawCredentialData
     self.keyBindings = keyBindings
     self.selectedConfigurationId = selectedConfigurationId
     self.authentication = authentication
+    self.issuerDid = issuerDid
+    self.media = media
   }
 
   public init(_ entity: CredentialEntity) throws {
     guard
-      let deferredCredential = entity.deferredCredential,
-      let progressState = DeferredCredential.ProgressionState(rawValue: deferredCredential.progressState),
+      entity.isDeferred,
+      let batch = entity.pendingBatch,
+      let transactionId = batch.transactionId,
       let issuerUrl = URL(string: entity.issuerUrl)
     else {
       throw DeferredCredentialError.invalidEntity
     }
 
-    let issuerDisplays = Array(entity.credentialRendering?.issuerDisplays.map(CredentialIssuerDisplay.init) ?? [])
-    let displays = Array(entity.credentialRendering?.displays.map(CredentialDisplay.init) ?? [])
-
     self.init(
       id: entity.id,
-      transactionId: deferredCredential.id,
+      transactionId: transactionId,
       createdAt: entity.createdAt,
-      progressionState: progressState,
-      endpoint: deferredCredential.endpoint,
-      format: CredentialFormat(rawValue: entity.format) ?? .vcSdJwt,
+      progressionState: CredentialRules.deferredProgressionState(of: batch),
+      format: CredentialFormat(rawValue: batch.format.rawValue) ?? .vcSdJwt,
       issuerUrl: issuerUrl,
       selectedConfigurationId: entity.selectedConfigurationId,
-      issuerDisplays: issuerDisplays,
-      displays: displays,
-      pollingInterval: entity.deferredCredential?.pollingInterval ?? Self.defaultPollingInterval,
-      keyBindings: Array(entity.deferredCredential?.keyBindings.map(KeyBinding.init) ?? []),
-      rawCredentialData: entity.rawCredentialData.flatMap(RawCredentialData.init),
-      polledAt: entity.deferredCredential?.polledAt,
-      authentication: CredentialAuthentication(entity.authentication))
+      pollingInterval: batch.deferredPollingInterval ?? Self.defaultPollingInterval,
+      keyBindings: batch.items.compactMap { $0.keyBinding.map(KeyBinding.init) },
+      polledAt: entity.lastCredentialRequestAttemptAt,
+      authentication: CredentialAuthentication(entity.authentication),
+      issuerDid: entity.issuerDid,
+      media: batch.media.compactMap(CredentialMedia.init))
   }
 
   // MARK: Public
@@ -80,6 +77,7 @@ public struct DeferredCredential: Codable, CredentialProtocol, @unchecked Sendab
     case inProgress
     case invalid
     case issuanceFailed
+    case walletError
   }
 
   public static let defaultPollingInterval = 5
@@ -88,21 +86,40 @@ public struct DeferredCredential: Codable, CredentialProtocol, @unchecked Sendab
   public let issuerUrl: URL
   public let selectedConfigurationId: String?
   public let createdAt: Date
-  public let issuerDisplays: [CredentialIssuerDisplay]
-  public let displays: [CredentialDisplay]
+  public var issuerDisplays: [CredentialIssuerDisplay]
+  public var displays: [CredentialDisplay]
 
   public var pollingInterval: Int
   public var polledAt: Date?
 
   public let transactionId: String
   public let authentication: CredentialAuthentication
-  public let endpoint: String
+  public var issuerDid: String?
+  public var media = [CredentialMedia]()
 
   public var keyBindings: [KeyBinding]
-  public var rawCredentialData: RawCredentialData?
   public var progressionState: ProgressionState
 
   public var id: UUID
+
+  // MARK: Private
+
+  private enum CodingKeys: String, CodingKey {
+    case format
+    case issuerUrl
+    case selectedConfigurationId
+    case createdAt
+    case issuerDisplays
+    case displays
+    case pollingInterval
+    case polledAt
+    case transactionId
+    case authentication
+    case issuerDid
+    case keyBindings
+    case progressionState
+    case id
+  }
 }
 
 // MARK: Equatable
@@ -118,9 +135,10 @@ extension DeferredCredential: Equatable {
       lhs.pollingInterval == rhs.pollingInterval &&
       lhs.polledAt == rhs.polledAt &&
       lhs.authentication == rhs.authentication &&
-      lhs.endpoint == rhs.endpoint &&
+      lhs.issuerDid == rhs.issuerDid &&
       lhs.transactionId == rhs.transactionId &&
-      lhs.selectedConfigurationId == rhs.selectedConfigurationId
+      lhs.selectedConfigurationId == rhs.selectedConfigurationId &&
+      lhs.media == rhs.media
   }
 }
 
@@ -137,7 +155,7 @@ extension DeferredCredential: Hashable {
     hasher.combine(authentication)
     hasher.combine(transactionId)
     hasher.combine(selectedConfigurationId)
-    hasher.combine(endpoint)
+    hasher.combine(issuerDid)
   }
 }
 

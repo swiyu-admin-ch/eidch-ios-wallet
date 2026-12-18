@@ -1,3 +1,4 @@
+import BITAppInfo
 import BITCore
 import BITEIDRequestShared
 import BITL10n
@@ -70,6 +71,10 @@ final class WalletPairingListViewModel: ViewModel {
     return walletPairingDateFormatter.string(from: createdAt)
   }
 
+  var currentDevice: String {
+    deviceInfoProvider.modelDescription
+  }
+
   var isLimitReached: Bool {
     targetWallets?.limitReached ?? false
   }
@@ -109,6 +114,7 @@ final class WalletPairingListViewModel: ViewModel {
 
   func stopPolling() {
     walletPairingPollingManager.stopPolling()
+    accessibilityFeedback.stopAnnouncing()
   }
 
   func didPairWallet() {
@@ -149,6 +155,7 @@ final class WalletPairingListViewModel: ViewModel {
   private var requestCase: EIDRequestCase?
 
   @ObservationIgnored @Injected(\.pairWalletUseCase) private var pairWalletUseCase
+  @ObservationIgnored @Injected(\.walletPairingAccessibilityFeedback) private var accessibilityFeedback
   @ObservationIgnored @Injected(\.walletPairingDateFormatter) private var walletPairingDateFormatter
   @ObservationIgnored @Injected(\.walletPairingPollingManager) private var walletPairingPollingManager
   @ObservationIgnored @Injected(\.fetchEIDRequestStatusUseCase) private var fetchEIDRequestStatusUseCase
@@ -156,6 +163,7 @@ final class WalletPairingListViewModel: ViewModel {
   @ObservationIgnored @Injected(\.fetchEIDRequestCaseUseCase) private var fetchEIDRequestCaseUseCase
   @ObservationIgnored @Injected(\.eidRequestFlowCoordinator) private var coordinator
   @ObservationIgnored @Injected(\.saveWalletPairingIdUseCase) private var saveWalletPairingIdUseCase: SaveWalletPairingIdUseCaseProtocol
+  @ObservationIgnored @Injected(\.deviceInfoProvider) private var deviceInfoProvider: DeviceInfoProviderProtocol
 
   private func handleStatus(_ status: EIDRequestStatus) {
     switch status.state {
@@ -200,9 +208,26 @@ final class WalletPairingListViewModel: ViewModel {
   }
 
   private func setState(_ state: CurrentDevicePairingState) {
+    let wasLoading = isLoading(currentDevicePairingState)
+
     withAnimation {
       self.currentDevicePairingState = state
     }
+
+    if isLoading(state) {
+      if !wasLoading {
+        accessibilityFeedback.startAnnouncing(L10n.eidRequestWalletPairingFetchingDeviceAlt)
+      }
+    } else if wasLoading {
+      accessibilityFeedback.stopAnnouncing()
+    }
+  }
+
+  private func isLoading(_ state: CurrentDevicePairingState) -> Bool {
+    if case .loading = state {
+      return true
+    }
+    return false
   }
 
   private func stopCurrentDevicePairing() {

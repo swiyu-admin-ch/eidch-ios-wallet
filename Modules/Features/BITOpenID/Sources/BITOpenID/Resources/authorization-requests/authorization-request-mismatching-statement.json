@@ -1,0 +1,36 @@
+{
+  "client_id": "did:example:12345",
+  "response_mode": "direct_post.jwt",
+  "response_type": "vp_token",
+  "nonce": "test-nonce",
+  "state": "test-state",
+  "dcql_query": {
+    "credentials": [
+      {
+        "id": "pid",
+        "format": "dc+sd-jwt",
+        "meta": {
+          "vct_values": [
+            "test-credential"
+          ]
+        }
+      }
+    ],
+    "credential_sets": [
+      {
+        "options": [
+          [
+            "pid"
+          ]
+        ],
+        "required": true
+      }
+    ]
+  },
+  "verifier_info": [
+    {
+      "format": "jwt",
+      "data": "eyJhbGciOiJFUzI1NiIsInR5cCI6InN3aXl1LXZlcmlmaWNhdGlvbi1xdWVyeS1wdWJsaWMtc3RhdGVtZW50K2p3dCIsImtpZCI6ImRpZDpleGFtcGxlOmlzc3VlciNmaXh0dXJlIiwicHJvZmlsZV92ZXJzaW9uIjoic3dpc3MtcHJvZmlsZS10cnVzdDoxLjAifQ.eyJzdWIiOiJkaWQ6ZXhhbXBsZToxMjM0NSIsImp0aSI6ImZpeHR1cmUiLCJpYXQiOjE3MDAwMDAwMDAsImV4cCI6MjAwMDAwMDAwMCwicHVycG9zZV9uYW1lIjoiVGVzdCIsInB1cnBvc2VfZGVzY3JpcHRpb24iOiJUZXN0IiwicmVxdWVzdCI6eyJzY29wZSI6ImZpeHR1cmUiLCJ0eXBlIjoiRENRTCIsInF1ZXJ5Ijp7ImNyZWRlbnRpYWxzIjpbeyJpZCI6InBpZCIsImZvcm1hdCI6ImRjK3NkLWp3dCIsIm1ldGEiOnsidmN0X3ZhbHVlcyI6WyJ0ZXN0LWNyZWRlbnRpYWwiXX19XSwiY3JlZGVudGlhbF9zZXRzIjpbeyJvcHRpb25zIjpbWyJwaWQiXV19XX19fQ.Zml4dHVyZS1zaWduYXR1cmUuLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLg"
+    }
+  ]
+}

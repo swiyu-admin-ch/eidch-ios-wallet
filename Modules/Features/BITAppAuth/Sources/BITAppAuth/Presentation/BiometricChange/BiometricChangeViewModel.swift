@@ -68,8 +68,6 @@ final class BiometricChangeViewModel: ViewModel, Vibrating {
 
       router.delegate?.didBiometricStatusChange(to: isBiometricEnabled)
       router.pop()
-    } catch ChangeBiometricStatusError.userCancel {
-      reset()
     } catch {
       handleError(error)
     }
@@ -102,7 +100,7 @@ final class BiometricChangeViewModel: ViewModel, Vibrating {
   @ObservationIgnored @Injected(\.analytics) private var analytics
 
   private var attemptsLeft: Int {
-    attemptsLimit - attempts
+    max(0, attemptsLimit - attempts)
   }
 
   private var trimmedPinCode: String {
@@ -141,7 +139,7 @@ final class BiometricChangeViewModel: ViewModel, Vibrating {
 
     withAnimation {
       if attemptsLeft < attemptsLimit {
-        inputFieldMessage = L10n.settingsGeneralSecurityPrivacyChangePasswordCurrentPasswordErrorNote(attemptsLeft)
+        inputFieldMessage = L10n.tkGlobalPasswordInputErrorIncorrect(attemptsLeft, "")
       } else {
         inputFieldState = .normal
         inputFieldMessage = nil
@@ -159,11 +157,18 @@ final class BiometricChangeViewModel: ViewModel, Vibrating {
   }
 
   private func handleError(_ error: Error) {
-    vibrate()
     var displayCode = ""
-    if error as? UniquePassphraseRepositoryError != .missingUniquePassphrase {
+    switch error {
+    case ChangeBiometricStatusError.userCancel:
+      reset()
+      return
+    case UniquePassphraseRepositoryError.missingUniquePassphrase:
+      displayCode = ""
+    default:
       displayCode = " (\(log(error).displayCode))"
     }
+
+    vibrate()
     inputFieldState = .error
     attempts = registerAttempt()
 
@@ -171,7 +176,7 @@ final class BiometricChangeViewModel: ViewModel, Vibrating {
       return lockWallet()
     }
 
-    let message = L10n.tkSettingsSecurityPrivacyBiometricsPasswordInputError(attemptsLeft, displayCode)
+    let message = L10n.tkGlobalPasswordInputErrorIncorrect(attemptsLeft, displayCode)
     withAnimation {
       inputFieldMessage = message
     }

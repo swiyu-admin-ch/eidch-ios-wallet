@@ -29,10 +29,16 @@ struct AuthorizationResponseBodyGenerator: AuthorizationResponseBodyGeneratorPro
       throw AuthorizationResponseBodyGeneratorError.missingDcqlQueryId
     }
 
-    let credential = compatibleCredential.credential
-    let paths = compatibleCredential.presentingPaths
+    guard let bundleItem = compatibleCredential.presentedItem else {
+      throw AuthorizationResponseBodyGeneratorError.missingPresentedItem
+    }
 
-    let vpToken = try await createVpToken(credential: credential, authorizationRequest: authorizationRequest, paths: paths, withOrigin: withOrigin)
+    let vpToken = try await createVpToken(
+      bundleItem: bundleItem,
+      format: compatibleCredential.credential.format,
+      authorizationRequest: authorizationRequest,
+      paths: compatibleCredential.requestedPaths,
+      withOrigin: withOrigin)
 
     return AuthorizationResponse(
       vpToken: [queryId: [vpToken]],
@@ -46,9 +52,15 @@ struct AuthorizationResponseBodyGenerator: AuthorizationResponseBodyGeneratorPro
   @Injected(\.userSession) private var userSession: Session
   @Injected(\.anyVpTokenGenerator) private var anyVpTokenGenerator: AnyVpTokenGeneratorProtocol
   @Injected(\.createAnyCredentialUseCase) private var createAnyCredentialUseCase: CreateAnyCredentialUseCaseProtocol
-  @Injected(\.selectCredentialBundleItemUseCase) private var selectCredentialBundleItemUseCase: SelectCredentialBundleItemUseCaseProtocol
 
-  private func createVpToken(credential: VerifiableCredential, authorizationRequest: AuthorizationRequest, paths: [ClaimsPathPointer], withOrigin: String?) async throws -> VpToken {
+  private func createVpToken(
+    bundleItem: BundleItem,
+    format: CredentialFormat,
+    authorizationRequest: AuthorizationRequest,
+    paths: [ClaimsPathPointer],
+    withOrigin: String?) async throws
+    -> VpToken
+  {
     guard
       userSession.isLoggedIn,
       let context = userSession.context
@@ -57,9 +69,7 @@ struct AuthorizationResponseBodyGenerator: AuthorizationResponseBodyGeneratorPro
       throw UserSessionError.notLoggedIn
     }
 
-    let bundleItem = try selectCredentialBundleItemUseCase(credential)
-
-    let anyCredential = try await createAnyCredentialUseCase.execute(from: bundleItem.payload, format: credential.format)
+    let anyCredential = try await createAnyCredentialUseCase.execute(from: bundleItem.payload, format: format)
     let query = try QueryBuilder()
       .setContext(context)
       .build()
@@ -83,10 +93,12 @@ struct AuthorizationResponseBodyGenerator: AuthorizationResponseBodyGeneratorPro
 
 enum AuthorizationResponseBodyGeneratorError: String, AppError {
   case missingDcqlQueryId = "RB000"
+  case missingPresentedItem = "RB001"
 
   var failureReason: String? {
     switch self {
     case .missingDcqlQueryId: "Compatible credential does not have a DCQL query ID for creating authorization response"
+    case .missingPresentedItem: "Compatible credential has no presented bundle item"
     }
   }
 }

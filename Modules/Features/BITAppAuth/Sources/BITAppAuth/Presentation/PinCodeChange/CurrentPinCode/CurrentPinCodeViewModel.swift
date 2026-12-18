@@ -80,7 +80,7 @@ final class CurrentPinCodeViewModel: ViewModel, Vibrating {
 
     withAnimation {
       if attemptsLeft < attemptsLimit {
-        errorMessage = L10n.settingsGeneralSecurityPrivacyChangePasswordCurrentPasswordErrorNote(attemptsLeft)
+        errorMessage = L10n.tkGlobalPasswordInputErrorIncorrect(attemptsLeft, "")
       } else {
         errorMessage = nil
       }
@@ -108,7 +108,7 @@ final class CurrentPinCodeViewModel: ViewModel, Vibrating {
       return lockWallet()
     }
 
-    let message = L10n.tkSettingsSecurityPrivacyCurrentPasswordInputError(attemptsLeft, displayCode)
+    let message = L10n.tkGlobalPasswordInputErrorIncorrect(attemptsLeft, displayCode)
     withAnimation {
       errorMessage = message
     }

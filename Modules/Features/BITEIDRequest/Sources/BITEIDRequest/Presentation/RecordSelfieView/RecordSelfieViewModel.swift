@@ -19,20 +19,13 @@ final class RecordSelfieViewModel: ViewModel {
 
   override init() {
     super.init()
-    avBeam.messageDelegate = self
-    avBeam.captureFaceDelegate = self
     recordingStateManager.delegate = self
   }
 
   // MARK: Internal
 
-  enum StateView: Equatable {
-    case loading
-    case camera
-  }
-
+  var isLoading = true
   var toast: Toast?
-  var state = StateView.loading
   var recordingState = RecordingState.initial
   var notification: AVBeamNotification?
 
@@ -52,34 +45,14 @@ final class RecordSelfieViewModel: ViewModel {
     }
   }
 
-  func checkInitializationState() {
-    switch avBeam.state {
-    case .notInitialized:
-      avBeam.shutdown()
-
-      do {
-        let config = AVBeamInitConfig(appId: avBeamAppID)
-        try avBeam.initialize(using: config)
-      } catch {
-        handleError(error)
-      }
-
-    case .initializing:
-      state = .loading
-
-    case .initialized:
-      startCamera()
-    }
-  }
-
   func startCamera() {
+    avBeam.messageDelegate = self
+    avBeam.captureFaceDelegate = self
+
     let avBeam = avBeam
     Task.detached { [weak self] in
       do {
         try avBeam.startFrontCamera()
-        await MainActor.run {
-          self?.state = .camera
-        }
       } catch {
         await MainActor.run {
           self?.handleError(error)
@@ -114,16 +87,14 @@ final class RecordSelfieViewModel: ViewModel {
     avBeam.stopCaptureFace()
     try? avBeam.stopCamera()
     recordingStateManager.stopRecording()
+
+    avBeam.messageDelegate = nil
+    avBeam.captureFaceDelegate = nil
   }
 
   func stopRecordSelfie() {
     reset()
     avBeam.stopCaptureFace()
-  }
-
-  func cancelInitialization(_ navigator: Navigator) {
-    avBeam.shutdown()
-    navigator.returnToCheckpointSafely(EIDRequestCheckpoints.recordSelfieInformation)
   }
 
   // MARK: Private
@@ -133,7 +104,6 @@ final class RecordSelfieViewModel: ViewModel {
 
   @ObservationIgnored @Injected(\.saveEIDRequestFilesUseCase) private var saveEIDRequestFilesUseCase
   @ObservationIgnored @Injected(\.recordSelfieTimeout) private var recordSelfieTimeout
-  @ObservationIgnored @Injected(\.avBeamAppID) private var avBeamAppID
   @ObservationIgnored @Injected(\.scanDelay) private var scanDelay
   @ObservationIgnored @Injected(\.eidRequestFlowCoordinator) private var coordinator
   @ObservationIgnored @Injected(\.updateInputFileUseCase) private var updateInputFileUseCase: UpdateInputFileUseCaseProtocol
@@ -161,8 +131,8 @@ extension RecordSelfieViewModel: AVBeamMessageDelegate {
 
   func didReceiveNotification(notification: AVBeamNotification) {
     switch notification {
-    case .initialized:
-      startCamera()
+    case .streamingStarted:
+      isLoading = false
     case .faceCapturingStopped:
       toast = nil
       self.notification = nil
@@ -171,6 +141,7 @@ extension RecordSelfieViewModel: AVBeamMessageDelegate {
     default:
       toast = Toast(notification.localizedDescription)
       self.notification = notification
+      cameraAccessibilityFeedback.announceCameraStatus(notification.localizedDescription)
     }
   }
 }

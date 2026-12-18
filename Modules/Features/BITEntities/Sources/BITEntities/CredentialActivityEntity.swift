@@ -3,6 +3,8 @@ import RealmSwift
 
 public class CredentialActivityEntity: Object {
 
+  // MARK: Public
+
   @Persisted(primaryKey: true) public var id: UUID
   @Persisted public var createdAt = Date()
 
@@ -13,14 +15,18 @@ public class CredentialActivityEntity: Object {
   @Persisted public var nonComplianceData: String?
   @Persisted public var issuer: String
 
-  @Persisted public var credentialRendering: CredentialRenderingEntity?
-  @Persisted public var rawCredentialData: RawCredentialDataEntity?
   @Persisted public var bundleItem: ActivityBundleItemEntity?
-
+  @Persisted public var media = List<MediaEntity>()
   @Persisted public var claims = List<ActivityClaimEntity>()
   @Persisted public var actorDisplays = List<ActivityActorDisplayEntity>()
   @Persisted public var nonComplianceReasonDisplays = List<NonComplianceReasonDisplayEntity>()
 
   @Persisted(originProperty: "activities")
   public var credential: LinkingObjects<CredentialEntity>
+
+  // MARK: Internal
+
+  @Persisted var credentialRendering: CredentialRenderingEntity?
+  @Persisted var rawCredentialData: RawCredentialDataEntity?
+
 }

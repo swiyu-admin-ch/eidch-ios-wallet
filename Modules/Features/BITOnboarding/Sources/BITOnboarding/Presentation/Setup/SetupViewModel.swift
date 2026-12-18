@@ -1,6 +1,6 @@
 import BITAppAuth
 import BITCore
-import BITDataStore
+import BITEntities
 import BITSettings
 import Combine
 import FactoryKit

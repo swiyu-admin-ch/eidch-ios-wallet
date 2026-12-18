@@ -76,9 +76,9 @@ final class OpenIDRepositoryTests: XCTestCase {
 
     XCTAssertEqual(mocks.jwt, result.payload)
     XCTAssertEqual(result.rawPayload, mocks.rawString)
-    XCTAssertEqual(mocks.validator.validateActivationBufferCallsCount, 1)
-    XCTAssertEqual(mocks.validator.validateActivationBufferReceivedJws?.payload, mocks.jwt)
-    XCTAssertEqual(mocks.validator.validateActivationBufferReceivedActivationBuffer, 0)
+    XCTAssertEqual(mocks.validator.validateDateActivationBufferCallsCount, 1)
+    XCTAssertEqual(mocks.validator.validateDateActivationBufferReceivedJws?.payload, mocks.jwt)
+    XCTAssertEqual(mocks.validator.validateDateActivationBufferReceivedActivationBuffer, 0)
   }
 
   func testFetchMetadataJwtSuccess_oidConnectMetadata() async throws {
@@ -93,9 +93,9 @@ final class OpenIDRepositoryTests: XCTestCase {
 
     XCTAssertEqual(mocks.jwt, result.payload)
     XCTAssertEqual(result.rawPayload, mocks.rawString)
-    XCTAssertEqual(mocks.validator.validateActivationBufferCallsCount, 1)
-    XCTAssertEqual(mocks.validator.validateActivationBufferReceivedJws?.payload, mocks.jwt)
-    XCTAssertEqual(mocks.validator.validateActivationBufferReceivedActivationBuffer, 0)
+    XCTAssertEqual(mocks.validator.validateDateActivationBufferCallsCount, 1)
+    XCTAssertEqual(mocks.validator.validateDateActivationBufferReceivedJws?.payload, mocks.jwt)
+    XCTAssertEqual(mocks.validator.validateDateActivationBufferReceivedActivationBuffer, 0)
   }
 
   func testFetchMetadataJwt_invalidJwtSubject_throws() async throws {
@@ -189,9 +189,9 @@ final class OpenIDRepositoryTests: XCTestCase {
     let result = try await repository.fetchOpenIdConfiguration(from: mockUrl)
 
     XCTAssertEqual(mocks.jwt.openIdConfiguration, result)
-    XCTAssertEqual(mocks.validator.validateActivationBufferCallsCount, 1)
-    XCTAssertEqual(mocks.validator.validateActivationBufferReceivedJws?.payload, mocks.jwt)
-    XCTAssertEqual(mocks.validator.validateActivationBufferReceivedActivationBuffer, 0)
+    XCTAssertEqual(mocks.validator.validateDateActivationBufferCallsCount, 1)
+    XCTAssertEqual(mocks.validator.validateDateActivationBufferReceivedJws?.payload, mocks.jwt)
+    XCTAssertEqual(mocks.validator.validateDateActivationBufferReceivedActivationBuffer, 0)
   }
 
   func testFetchOpenIdConfigurationJwtSuccess_oidConnectOpenIdConfiguration() async throws {
@@ -205,9 +205,9 @@ final class OpenIDRepositoryTests: XCTestCase {
     let result = try await repository.fetchOpenIdConfiguration(from: mockUrl)
 
     XCTAssertEqual(mocks.jwt.openIdConfiguration, result)
-    XCTAssertEqual(mocks.validator.validateActivationBufferCallsCount, 1)
-    XCTAssertEqual(mocks.validator.validateActivationBufferReceivedJws?.payload, mocks.jwt)
-    XCTAssertEqual(mocks.validator.validateActivationBufferReceivedActivationBuffer, 0)
+    XCTAssertEqual(mocks.validator.validateDateActivationBufferCallsCount, 1)
+    XCTAssertEqual(mocks.validator.validateDateActivationBufferReceivedJws?.payload, mocks.jwt)
+    XCTAssertEqual(mocks.validator.validateDateActivationBufferReceivedActivationBuffer, 0)
   }
 
   func testFetchOpenIdConfigurationJwtValidationFails() async throws {
@@ -872,6 +872,7 @@ final class OpenIDRepositoryTests: XCTestCase {
     self.didResolverHelperSpy = didResolverHelperSpy
 
     Container.shared.didResolverHelper.register { didResolverHelperSpy }
+    Container.shared.jwsSignatureValidator.register { JWSSignatureValidatorProtocolSpy() }
     Container.shared.jweEncrypter.register { jweEncrypterMock }
     Container.shared.jweDecrypter.register { jweDecrypterMock }
     Container.shared.dpopGenerator.register { dpopGeneratorSpy }
@@ -898,7 +899,7 @@ final class OpenIDRepositoryTests: XCTestCase {
     var jwsDecoderMock = JWSDecoderMock(jwt: jwt, rawPayload: jwtRawString)
     jwsDecoderMock.expectedInput = jwtResponseMock
     let jwsValidatorMock = registerJwsMocks(jwsDecoderMock: jwsDecoderMock)
-    jwsValidatorMock.validateThrowableError = validatorError
+    jwsValidatorMock.validateDateThrowableError = validatorError
     return (jwtRawString, jwt, jwsValidatorMock)
   }
 
@@ -917,7 +918,7 @@ final class OpenIDRepositoryTests: XCTestCase {
     var jwsDecoderMock = JWSDecoderMock(jwt: jwt)
     jwsDecoderMock.expectedInput = jwtResponseMock
     let jwsValidatorMock = registerJwsMocks(jwsDecoderMock: jwsDecoderMock)
-    jwsValidatorMock.validateThrowableError = validatorError
+    jwsValidatorMock.validateDateThrowableError = validatorError
     return (jwtRawString, jwt, jwsValidatorMock)
   }
 

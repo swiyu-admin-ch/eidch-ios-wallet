@@ -40,8 +40,9 @@ struct RefreshVerifiableCredentialsUseCaseTests {
 
     await useCase([credential])
 
-    #expect(refreshCredentialUseCase.callAsFunctionCallsCount == 1)
-    #expect(refreshCredentialUseCase.callAsFunctionReceivedCredential == credential)
+    #expect(refreshCredentialUseCase.callAsFunctionUserInitiatedCallsCount == 1)
+    #expect(refreshCredentialUseCase.callAsFunctionUserInitiatedReceivedArguments?.credential == credential)
+    #expect(refreshCredentialUseCase.callAsFunctionUserInitiatedReceivedArguments?.userInitiated == false)
     #expect(getCredentialRefreshThresholdUseCase.callAsFunctionForReceivedBatchSize == 10)
   }
 
@@ -51,7 +52,7 @@ struct RefreshVerifiableCredentialsUseCaseTests {
 
     await useCase([credential])
 
-    #expect(await refreshCredentialUseCase.callAsFunctionCalled == false)
+    #expect(await refreshCredentialUseCase.callAsFunctionUserInitiatedCalled == false)
   }
 
   @Test
@@ -60,7 +61,7 @@ struct RefreshVerifiableCredentialsUseCaseTests {
 
     await useCase([credential])
 
-    #expect(await refreshCredentialUseCase.callAsFunctionCalled == false)
+    #expect(await refreshCredentialUseCase.callAsFunctionUserInitiatedCalled == false)
   }
 
   @Test
@@ -69,17 +70,17 @@ struct RefreshVerifiableCredentialsUseCaseTests {
 
     await useCase([credential])
 
-    #expect(await refreshCredentialUseCase.callAsFunctionCalled == false)
+    #expect(await refreshCredentialUseCase.callAsFunctionUserInitiatedCalled == false)
   }
 
   @Test
   func callAsFunction_lastAttemptIsNil_refreshesCredential() async {
-    swissProfileStatusEvaluator.callAsFunctionReturnValue = .deprecated
+    swissProfileStatusEvaluator.callAsFunctionReturnValue = SwissProfile.Status(kind: .deprecated)
     let credential = Self.refreshableCredential(lastAttempt: nil)
 
     await useCase([credential])
 
-    #expect(refreshCredentialUseCase.callAsFunctionCalled)
+    #expect(refreshCredentialUseCase.callAsFunctionUserInitiatedCalled)
   }
 
   @Test(arguments: refreshIntervalTestCases)
@@ -90,7 +91,7 @@ struct RefreshVerifiableCredentialsUseCaseTests {
 
     await useCase([credential])
 
-    #expect(!refreshCredentialUseCase.callAsFunctionCalled)
+    #expect(!refreshCredentialUseCase.callAsFunctionUserInitiatedCalled)
   }
 
   @Test(arguments: refreshIntervalTestCases)
@@ -102,7 +103,7 @@ struct RefreshVerifiableCredentialsUseCaseTests {
 
     await useCase([credential])
 
-    #expect(refreshCredentialUseCase.callAsFunctionCalled)
+    #expect(refreshCredentialUseCase.callAsFunctionUserInitiatedCalled)
   }
 
   @Test(arguments: refreshIntervalTestCases)
@@ -114,7 +115,7 @@ struct RefreshVerifiableCredentialsUseCaseTests {
 
     await useCase([credential])
 
-    #expect(refreshCredentialUseCase.callAsFunctionCalled)
+    #expect(refreshCredentialUseCase.callAsFunctionUserInitiatedCalled)
   }
 
   @Test
@@ -124,17 +125,17 @@ struct RefreshVerifiableCredentialsUseCaseTests {
 
     await useCase([credential])
 
-    #expect(refreshCredentialUseCase.callAsFunctionCalled)
+    #expect(refreshCredentialUseCase.callAsFunctionUserInitiatedCalled)
   }
 
-  @Test(arguments: SwissProfile.Status.allCases.filter { $0 != .current })
+  @Test(arguments: SwissProfile.Status.Kind.allCases.map { SwissProfile.Status(kind: $0) }.filter { $0.kind != .current })
   func callAsFunction_notCurrentProfile_refreshesCredential(status: SwissProfile.Status) async {
     swissProfileStatusEvaluator.callAsFunctionReturnValue = status
     let credential = Self.refreshableCredential()
 
     await useCase([credential])
 
-    #expect(refreshCredentialUseCase.callAsFunctionCalled)
+    #expect(refreshCredentialUseCase.callAsFunctionUserInitiatedCalled)
   }
 
   @Test
@@ -144,7 +145,7 @@ struct RefreshVerifiableCredentialsUseCaseTests {
 
     await useCase([credential])
 
-    #expect(refreshCredentialUseCase.callAsFunctionCalled)
+    #expect(refreshCredentialUseCase.callAsFunctionUserInitiatedCalled)
   }
 
   @Test
@@ -154,7 +155,7 @@ struct RefreshVerifiableCredentialsUseCaseTests {
 
     await useCase([credential])
 
-    #expect(refreshCredentialUseCase.callAsFunctionCalled)
+    #expect(refreshCredentialUseCase.callAsFunctionUserInitiatedCalled)
   }
 
   @Test
@@ -164,7 +165,7 @@ struct RefreshVerifiableCredentialsUseCaseTests {
 
     await useCase([credential])
 
-    #expect(!refreshCredentialUseCase.callAsFunctionCalled)
+    #expect(!refreshCredentialUseCase.callAsFunctionUserInitiatedCalled)
   }
 
   @Test
@@ -174,12 +175,33 @@ struct RefreshVerifiableCredentialsUseCaseTests {
 
     await useCase([credential])
 
-    #expect(!refreshCredentialUseCase.callAsFunctionCalled)
+    #expect(!refreshCredentialUseCase.callAsFunctionUserInitiatedCalled)
+  }
+
+  @Test
+  func callAsFunction_notYetValidBatchWaitingAndThresholdReached_doesNotRefreshCredential() async {
+    var credential = Self.refreshableCredential(freshCredentialCount: 2, batchSize: 10)
+    credential.hasNotYetValidBatch = true
+
+    await useCase([credential])
+
+    #expect(!refreshCredentialUseCase.callAsFunctionUserInitiatedCalled)
+  }
+
+  @Test
+  func callAsFunction_notYetValidBatchWaitingAndWillExpire_doesNotRefreshCredential() async {
+    var credential = credentialMock
+    credential.validUntil = Self.testDate
+    credential.hasNotYetValidBatch = true
+
+    await useCase([credential])
+
+    #expect(!refreshCredentialUseCase.callAsFunctionUserInitiatedCalled)
   }
 
   @Test
   func callAsFunction_refreshFails_doesNotThrow() async {
-    refreshCredentialUseCase.callAsFunctionThrowableError = TestingError.error
+    refreshCredentialUseCase.callAsFunctionUserInitiatedThrowableError = TestingError.error
 
     await useCase([credentialRefreshMock])
 
@@ -213,10 +235,10 @@ struct RefreshVerifiableCredentialsUseCaseTests {
   private static let expiryRange: TimeInterval = 60 * 60
   private static let testDate = Date(timeIntervalSince1970: 1_700_000_000)
   private static let refreshIntervalTestCases: [RefreshIntervalTestCase] = [
-    RefreshIntervalTestCase(status: .current, days: 7),
-    RefreshIntervalTestCase(status: .deprecated, days: 5),
-    RefreshIntervalTestCase(status: .sunset, days: 2),
-    RefreshIntervalTestCase(status: .endOfLife, days: 1),
+    RefreshIntervalTestCase(status: SwissProfile.Status(kind: .current), days: 7),
+    RefreshIntervalTestCase(status: SwissProfile.Status(kind: .deprecated), days: 5),
+    RefreshIntervalTestCase(status: SwissProfile.Status(kind: .sunset), days: 2),
+    RefreshIntervalTestCase(status: SwissProfile.Status(kind: .endOfLife), days: 1),
     RefreshIntervalTestCase(status: nil, days: 1),
   ]
 
@@ -276,9 +298,9 @@ struct RefreshVerifiableCredentialsUseCaseTests {
   }
 
   private func createSuccessState() {
-    refreshCredentialUseCase.callAsFunctionReturnValue = VerifiableCredential.Mock.sample
+    refreshCredentialUseCase.callAsFunctionUserInitiatedReturnValue = VerifiableCredential.Mock.sample
     getCredentialRefreshThresholdUseCase.callAsFunctionForReturnValue = 2
-    swissProfileStatusEvaluator.callAsFunctionReturnValue = .current
+    swissProfileStatusEvaluator.callAsFunctionReturnValue = SwissProfile.Status(kind: .current)
   }
 }
 
@@ -293,11 +315,15 @@ actor RefreshCredentialUseCaseMock: RefreshVerifiableCredentialUseCaseProtocol {
     self.failingId = failingId
   }
 
-  func callAsFunction(_ credential: VerifiableCredential) async throws -> VerifiableCredential {
+  func callAsFunction(_ credential: VerifiableCredential, userInitiated: Bool) async throws -> VerifiableCredential {
     await checkpoint.pause()
     if credential.id == failingId {
       throw TestingError.error
     }
     return credential
+  }
+
+  func callAsFunction(credentialId: UUID) async throws -> VerifiableCredential {
+    throw TestingError.error
   }
 }

@@ -92,7 +92,6 @@ struct BackupRecoveryKeyViewModelTests {
 
     #expect(pasteboard.string == recoveryKey)
     #expect(viewModel.toast?.message == L10n.tkBackupRecoveryKeyCopied)
-    #expect(viewModel.toast?.type == .success)
   }
 
   @Test

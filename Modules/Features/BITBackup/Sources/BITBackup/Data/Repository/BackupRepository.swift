@@ -1,7 +1,7 @@
 import BITAnalytics
 import BITCore
-import BITDataStore
 import BITEntities
+import BITSwiyuSharedKMP
 import FactoryKit
 import Foundation
 
@@ -17,7 +17,7 @@ class BackupRepository: BackupRepositoryProtocol, @unchecked Sendable {
       return recoveryKey
     }
 
-    let recoveryKey = UUID().uuidString
+    let recoveryKey = try BackupRecoveryKey.shared.generate()
     entity.recoveryKey = recoveryKey
     try database.save(entity)
 
@@ -26,7 +26,7 @@ class BackupRepository: BackupRepositoryProtocol, @unchecked Sendable {
 
   func rotateRecoveryKey() throws -> String {
     let entity = try database.get(BackupMetadataEntity.self).first.map { BackupMetadataEntity(value: $0) } ?? BackupMetadataEntity()
-    let recoveryKey = UUID().uuidString
+    let recoveryKey = try BackupRecoveryKey.shared.generate()
     entity.recoveryKey = recoveryKey
     try database.save(entity)
 
@@ -43,9 +43,13 @@ class BackupRepository: BackupRepositoryProtocol, @unchecked Sendable {
   }
 
   func updateLastCreatedAt() throws {
-    let entity = try database.get(BackupMetadataEntity.self).first.map { BackupMetadataEntity(value: $0) } ?? BackupMetadataEntity()
-    entity.lastCreatedAt = Container.shared.currentDate()
-    try database.save(entity)
+    do {
+      let entity = try database.get(BackupMetadataEntity.self).first.map { BackupMetadataEntity(value: $0) } ?? BackupMetadataEntity()
+      entity.lastCreatedAt = Container.shared.currentDate()
+      try database.save(entity)
+    } catch {
+      throw BackupError.metadataUpdateFailed(error)
+    }
   }
 
   // MARK: Private

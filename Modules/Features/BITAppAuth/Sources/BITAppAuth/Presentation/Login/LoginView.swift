@@ -24,9 +24,6 @@ struct LoginView: View {
           .resizable()
           .ignoresSafeArea()
           .accessibilityHidden(true))
-      .task {
-        UIAccessibility.post(notification: .screenChanged, argument: L10n.tkLoginPasswordAlt)
-      }
       .accessibilityElement(children: .contain)
       .accessibilityIdentifier(AccessibilityIdentifier.content.rawValue)
   }
@@ -232,6 +229,7 @@ extension LoginView {
         Text(L10n.tkLoginFacenotrecognised2Body)
       }
       .accessibilityElement(children: .combine)
+      .accessibilityAddTraits(.isHeader)
       .accessibilitySortPriority(1000)
     }
 
@@ -279,20 +277,21 @@ extension LoginView {
         inputFocused = true
       }
     }
-    .onChange(of: viewModel.attemptsLeft) {
-      UIAccessibility.post(notification: .announcement, argument: viewModel.inputFieldMessage)
+    .onChange(of: viewModel.attemptsLeft) { previous, current in
+      guard current < previous, let message = viewModel.inputFieldMessage else { return }
+      VoiceOverAnnouncement.post(message)
     }
     .accessibilityPriorityFocus()
     .secureTextFieldAccessibilityIdentifier(AccessibilityIdentifier.pinField.rawValue)
     .secureTextFieldContentType(.password)
-    .accessibilityLabel(L10n.tkLoginPasswordAlt)
+    .accessibilityLabel(viewModel.passwordAccessibilityLabel)
     .accessibilitySortPriority(800)
   }
 
   @ViewBuilder
   private func attemptsMessageView() -> some View {
-    if viewModel.attemptsLeft < viewModel.attemptsLimit {
-      Text(viewModel.inputFieldMessage)
+    if let message = viewModel.inputFieldMessage {
+      Text(message)
         .font(.custom.footnote)
         .multilineTextAlignment(.leading)
         .accessibilitySortPriority(700)

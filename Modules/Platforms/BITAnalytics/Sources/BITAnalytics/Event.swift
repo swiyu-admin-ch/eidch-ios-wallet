@@ -1,9 +1,5 @@
 import Foundation
 
-// MARK: - AnalyticsEvent
-
-public struct AnalyticsEvent {}
-
 // MARK: - AnalyticsEventProtocol
 
 public protocol AnalyticsEventProtocol {
@@ -27,14 +23,7 @@ extension AnalyticsEventProtocol {
 // MARK: - AnalyticsErrorEventProtocol
 
 public protocol AnalyticsErrorEventProtocol: AnalyticsEventProtocol {
-  func name(_ error: CustomStringConvertible & Error, _ provider: AnalyticsProviderProtocol.Type) -> String
   func error() -> Error
-}
-
-extension AnalyticsErrorEventProtocol {
-  public func name(_ error: CustomStringConvertible & Error, _ provider: AnalyticsProviderProtocol.Type) -> String {
-    String(reflecting: error)
-  }
 }
 
 extension Encodable where Self: AnalyticsEventProtocol {

@@ -67,34 +67,32 @@ struct CameraPermissionModifier: ViewModifier {
 
   private var deniedView: some View {
     NavigationStack {
-      InformationView2(
-        image: ThemingAssets.camera.swiftUIImage,
-        contents: [
-          .title(L10n.tkReceiveCameraaccessneeded3Title),
-          .body(L10n.tkReceiveCameraaccessneeded3Body),
-        ],
-        actions: [
-          .primary(L10n.tkGlobalTothesettings, alt: L10n.tkGlobalTothesettings, hint: L10n.tkGlobalExternalLinkHint) { _ in
-            openSettings()
-          },
-        ])
-        .closeButtonToolbar { dismiss() }
+      InformationView {
+        InformationHero(image: ThemingAssets.camera.swiftUIImage)
+      } content: {
+        InformationTitle(L10n.cameraAccessDeniedTitle)
+        InformationBody(L10n.cameraAccessDeniedBody)
+      } actions: {
+        InformationButton(L10n.globalSettingsButton, alt: L10n.globalSettingsButton, hint: L10n.tkGlobalExternalLinkHint) {
+          openSettings()
+        }
+      }
+      .closeButtonToolbar { dismiss() }
     }
   }
 
   private var notDeterminedView: some View {
     NavigationStack {
-      InformationView2(
-        image: ThemingAssets.camera.swiftUIImage,
-        contents: [
-          .title(L10n.tkReceiveCameraaccessneeded1Title),
-          .body(L10n.tkReceiveCameraaccessneeded1Body),
-        ],
-        actions: [
-          .primary(L10n.tkGlobalContinue) { _ in
-            Task { await requestPermission() }
-          },
-        ])
+      InformationView {
+        InformationHero(image: ThemingAssets.camera.swiftUIImage)
+      } content: {
+        InformationTitle(L10n.cameraAccessNeededTitle)
+        InformationBody(L10n.cameraAccessNeededBody)
+      } actions: {
+        InformationButton(L10n.tkGlobalContinue) {
+          Task { await requestPermission() }
+        }
+      }
     }
   }
 

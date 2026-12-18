@@ -7,20 +7,15 @@ struct BetaIdView: View {
   // MARK: Internal
 
   var body: some View {
-    InformationView(
-      image: Assets.betaId.swiftUIImage,
-      backgroundColor: ThemingAssets.Background.secondary.swiftUIColor,
-      content: {
-        DefaultInformationContentView(
-          primary: L10n.getBetaIdTitle,
-          secondary: L10n.getBetaIdBody)
-      },
-      footer: {
-        DefaultInformationFooterView(
-          primaryButtonLabel: L10n.getBetaIdButton,
-          primaryButtonAction: openBetaIdLink)
-      })
-      .closeButtonToolbar { dismiss() }
+    InformationView {
+      InformationHero(image: Assets.betaId.swiftUIImage, background: .color(ThemingAssets.Background.secondary.swiftUIColor))
+    } content: {
+      InformationTitle(L10n.getBetaIdTitle)
+      InformationBody(L10n.getBetaIdBody)
+    } actions: {
+      InformationButton(L10n.getBetaIdButton, action: openBetaIdLink)
+    }
+    .closeButtonToolbar { dismiss() }
   }
 
   // MARK: Private

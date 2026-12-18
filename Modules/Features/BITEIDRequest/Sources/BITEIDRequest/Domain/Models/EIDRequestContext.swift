@@ -4,7 +4,12 @@ class EIDRequestContext: @unchecked Sendable {
 
   // MARK: Lifecycle
 
-  init(hasLegalRepresentant: Bool = false, identityType: IdentityType? = nil, caseId: String? = nil, autoVerificationResponse: AutoVerificationResponse? = nil) {
+  init(
+    hasLegalRepresentant: Bool = false,
+    identityType: IdentityType? = nil,
+    caseId: String? = nil,
+    autoVerificationResponse: AutoVerificationResponse? = nil)
+  {
     self.hasLegalRepresentant = hasLegalRepresentant
     self.identityType = identityType
     self.caseId = caseId
@@ -17,5 +22,6 @@ class EIDRequestContext: @unchecked Sendable {
   var identityType: IdentityType?
   var caseId: String?
   var autoVerificationResponse: AutoVerificationResponse?
+  var isSDKInitialized = false
 
 }

@@ -15,7 +15,7 @@ struct OpenID4VPRepository: OpenID4VPRepositoryProtocol {
   func fetch(from url: URL) async throws -> AuthorizationRequestJWS {
     do {
       let data = try await networkService.request(PresentationEndpoint.authorizationRequest(url: url)).data
-      return try jwsDecoder.decode(AuthorizationRequestJWT.self, from: data)
+      return try await jwsDecoder.decodeVerified(AuthorizationRequestJWT.self, from: data)
     } catch let error as NetworkError where error.status == .gone {
       throw OpenID4VPRepositoryError.authorizationRequestExpired
     } catch let error as NetworkError where error.status == .notFound {

@@ -13,7 +13,14 @@ import Spyable
 
 @Spyable(behindPreprocessorFlag: "DEBUG")
 protocol RefreshVerifiableCredentialUseCaseProtocol: Sendable {
-  func callAsFunction(_ credential: VerifiableCredential) async throws -> VerifiableCredential
+  func callAsFunction(_ credential: VerifiableCredential, userInitiated: Bool) async throws -> VerifiableCredential
+  func callAsFunction(credentialId: UUID) async throws -> VerifiableCredential
+}
+
+extension RefreshVerifiableCredentialUseCaseProtocol {
+  func callAsFunction(_ credential: VerifiableCredential) async throws -> VerifiableCredential {
+    try await callAsFunction(credential, userInitiated: true)
+  }
 }
 
 // MARK: - RefreshVerifiableCredentialUseCase
@@ -22,7 +29,7 @@ struct RefreshVerifiableCredentialUseCase: RefreshVerifiableCredentialUseCasePro
 
   // MARK: Internal
 
-  func callAsFunction(_ credential: VerifiableCredential) async throws -> VerifiableCredential {
+  func callAsFunction(_ credential: VerifiableCredential, userInitiated: Bool) async throws -> VerifiableCredential {
     guard await canBeRefreshed(credential) else { return credential }
     do {
       let metadataJws = try await fetchMetadataUseCase(for: credential.issuerUrl)
@@ -38,13 +45,19 @@ struct RefreshVerifiableCredentialUseCase: RefreshVerifiableCredentialUseCasePro
       return try await refresh(
         credential,
         metadataWrapper: metadataWrapper,
-        holderBindings: holderBindings)
+        holderBindings: holderBindings,
+        userInitiated: userInitiated)
     } catch {
-      var updatedCredential = credential
-      updatedCredential.lastRefreshAttemptAt = Container.shared.currentDate()
-      try await credentialRepository.update(verifiableCredential: updatedCredential)
+      try await credentialRepository.recordRefreshAttempt(credentialId: credential.id, at: Container.shared.currentDate())
       throw error
     }
+  }
+
+  func callAsFunction(credentialId: UUID) async throws -> VerifiableCredential {
+    guard let credential = try await credentialRepository.get(id: credentialId) as? VerifiableCredential else {
+      throw CredentialRepositoryError.unsupportedCredential
+    }
+    return try await callAsFunction(credential)
   }
 
   // MARK: Private
@@ -72,13 +85,14 @@ struct RefreshVerifiableCredentialUseCase: RefreshVerifiableCredentialUseCasePro
       credential.authentication.refreshToken != nil
     else { return false }
     // Revoked credentials will never recover thus check it here. If check fails, assume it's not revoked.
-    return (try? await credentialStatusValidator(credential)) != .revoked
+    return (try? await credentialStatusValidator(credential))?.values.contains { $0 != .revoked } ?? true
   }
 
   private func refresh(
     _ credential: VerifiableCredential,
     metadataWrapper: CredentialIssuerMetadataWrapper,
-    holderBindings: [HolderBinding]) async throws
+    holderBindings: [HolderBinding],
+    userInitiated: Bool) async throws
     -> VerifiableCredential
   {
     do {
@@ -93,7 +107,7 @@ struct RefreshVerifiableCredentialUseCase: RefreshVerifiableCredentialUseCasePro
         metadataWrapper: metadataWrapper,
         holderBindings: holderBindings,
         authorization: authorization)
-      let authentication = try createAuthentication(from: result.authorization)
+      let authentication = CredentialAuthentication(result.authorization, dpopBinding: result.authorization.dpopKeyPair.map { keyBindingGenerator.generate(from: $0) })
 
       switch result.credentials {
       case .credential(let credentials):
@@ -104,7 +118,8 @@ struct RefreshVerifiableCredentialUseCase: RefreshVerifiableCredentialUseCasePro
           from: credentialsWithKeyBindings,
           currentCredential: credential,
           metadataWrapper: metadataWrapper,
-          authentication: authentication)
+          authentication: authentication,
+          userInitiated: userInitiated)
 
       case .deferred:
         throw RefreshVerifiableCredentialUseCaseError.deferredCredentialResponseNotSupported
@@ -126,23 +141,12 @@ struct RefreshVerifiableCredentialUseCase: RefreshVerifiableCredentialUseCasePro
     return try CredentialIssuerMetadataWrapper(credentialConfigurationId: selectedConfigurationId, metadataJws: metadataJws)
   }
 
-  private func createAuthentication(from authorization: IssuanceAuthorization) throws
-    -> CredentialAuthentication
-  {
-    let dpopBinding = try keyBindingGenerator.generate(from: authorization.dpopKeyPair)
-
-    return CredentialAuthentication(
-      accessToken: authorization.accessToken.accessToken,
-      tokenType: authorization.accessToken.tokenType,
-      refreshToken: authorization.accessToken.refreshToken,
-      dpopBinding: dpopBinding)
-  }
-
   private func refreshCredential(
     from credentialsWithKeyBindings: [CredentialWithKeyBinding],
     currentCredential: VerifiableCredential,
     metadataWrapper: CredentialIssuerMetadataWrapper,
-    authentication: CredentialAuthentication) async throws
+    authentication: CredentialAuthentication,
+    userInitiated: Bool) async throws
     -> VerifiableCredential
   {
     guard let firstCredentialWithKeyBinding = credentialsWithKeyBindings.first else {
@@ -170,7 +174,7 @@ struct RefreshVerifiableCredentialUseCase: RefreshVerifiableCredentialUseCasePro
     let updatedCredential = VerifiableCredential(
       id: currentCredential.id,
       createdAt: currentCredential.createdAt,
-      refreshedAt: date,
+      refreshedAt: userInitiated ? date : currentCredential.refreshedAt,
       lastRefreshAttemptAt: date,
       progressionState: currentCredential.progressionState,
       bundleItems: generatedCredential.bundleItems,
@@ -182,14 +186,13 @@ struct RefreshVerifiableCredentialUseCase: RefreshVerifiableCredentialUseCasePro
       issuer: generatedCredential.issuer,
       batchData: generatedCredential.batchData,
       authentication: authentication,
-      rawCredentialData: generatedCredential.rawCredentialData,
       issuerDisplays: generatedCredential.issuerDisplays,
       displays: generatedCredential.displays,
       validFrom: generatedCredential.validFrom,
-      validUntil: generatedCredential.validUntil)
+      validUntil: generatedCredential.validUntil,
+      media: generatedCredential.media)
 
-    let savedCredential = try await credentialRepository.update(verifiableCredential: updatedCredential)
-    currentCredential.keyBindings.forEach(deleteKeyBinding)
+    let savedCredential = try await credentialRepository.applyRefresh(updatedCredential)
     return (try? await checkAndUpdateCredentialStatusUseCase(for: savedCredential)) ?? savedCredential
   }
 
@@ -211,14 +214,6 @@ struct RefreshVerifiableCredentialUseCase: RefreshVerifiableCredentialUseCasePro
     return try mapCredentialsToKeyBindingsUseCase(
       credentials: credentials,
       keyPairs: holderBindings.map(\.keyPair))
-  }
-
-  private func deleteKeyBinding(_ keyBinding: KeyBinding) {
-    guard let algorithm = try? VaultAlgorithm(fromSignatureAlgorithm: keyBinding.algorithm) else {
-      return
-    }
-
-    try? keyManager.deleteKeyPair(withIdentifier: keyBinding.id.uuidString, algorithm: algorithm)
   }
 
   private func deleteHolderBindings(_ holderBindings: [HolderBinding]) {

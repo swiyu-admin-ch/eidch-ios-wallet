@@ -50,12 +50,15 @@ class CredentialDetailViewModel: ViewModel {
   var toast: Toast?
   var activities = [ActivityCellViewModel]()
   var isActivityHistoryEnabled = true
-  private(set) var destination: CredentialExternalDestinations?
 
   var credential: CredentialProtocol? {
     didSet {
       updateCredentialViewModel(with: colorScheme)
     }
+  }
+
+  var isIssuerReportAvailable: Bool {
+    isNonComplianceReportEnabled && credential is VerifiableCredential
   }
 
   var isBatchPrivacyWarningVisible: Bool {
@@ -77,7 +80,7 @@ class CredentialDetailViewModel: ViewModel {
     isLoading = credential == nil
     guard await fetchCredential() else { return }
 
-    fetchActivities()
+    await fetchActivities()
     await updateCredentialStatus()
     isLoading = false
   }
@@ -91,7 +94,6 @@ class CredentialDetailViewModel: ViewModel {
 
     guard let credential else {
       credentialViewModel = nil
-      destination = nil
       return
     }
 
@@ -102,11 +104,19 @@ class CredentialDetailViewModel: ViewModel {
       DeferredCredentialViewModel(credential: deferredCredential, colorScheme: colorScheme)
     default: nil
     }
-    destination = resolveIssuerReport(for: credential)
   }
 
-  func handleCredentialRefreshed(_ refreshedCredential: VerifiableCredential) {
-    credential = refreshedCredential
+  func issuerReport() async -> CredentialExternalDestinations? {
+    guard isNonComplianceReportEnabled, let credential = credential as? VerifiableCredential else { return nil }
+
+    let evidence = NonComplianceIssuerEvidence(credential: credential)
+    return .nonCompliantIssuerReport(
+      evidence: evidence,
+      actor: credential.issuerDisplays.findActorDisplayWithFallback().map { NonComplianceActorDisplay(name: $0.name, image: $0.image) })
+  }
+
+  func handleCredentialRefreshed() async {
+    await reloadCredential()
     toast = Toast(L10n.tkDisplayrefreshNotificationSuccess)
   }
 
@@ -124,25 +134,16 @@ class CredentialDetailViewModel: ViewModel {
   @ObservationIgnored @Injected(\.isNonComplianceReportEnabled) private var isNonComplianceReportEnabled: Bool
   @ObservationIgnored @Injected(\.deleteCredentialUseCase) private var deleteCredentialUseCase: DeleteCredentialUseCaseProtocol
   @ObservationIgnored @Injected(\.checkAndUpdateCredentialStatusUseCase) private var checkAndUpdateCredentialStatusUseCase: CheckAndUpdateCredentialStatusUseCaseProtocol
-  @ObservationIgnored @Injected(\.getCredentialUseCase) private var getCredentialUseCase
+  @ObservationIgnored @Injected(\.getCredentialDetailUseCase) private var getCredentialDetailUseCase
   @ObservationIgnored @Injected(\.getCredentialActivitiesUseCase) private var getCredentialActivitiesUseCase
 
   @ObservationIgnored private var cancellables = Set<AnyCancellable>()
-
-  private func resolveIssuerReport(for credential: CredentialProtocol) -> CredentialExternalDestinations? {
-    guard isNonComplianceReportEnabled, let credential = credential as? VerifiableCredential else { return nil }
-
-    let issuerDisplay = credential.issuerDisplays.findDisplayWithFallback()
-
-    return .nonCompliantIssuerReport(
-      evidence: NonComplianceIssuerEvidence(credential: credential),
-      actor: issuerDisplay.map { NonComplianceActorDisplay(name: $0.name, image: $0.image) })
-  }
+  @ObservationIgnored private var latestActivitiesLoadId = UUID()
 
   private func fetchCredential() async -> Bool {
     do {
       errorEvent = nil
-      credential = try await getCredentialUseCase(id: credentialId)
+      try await loadCredential()
       return true
     } catch {
       isLoading = false
@@ -151,14 +152,20 @@ class CredentialDetailViewModel: ViewModel {
     }
   }
 
-  private func fetchActivities() {
+  private func fetchActivities() async {
     guard let credential, let verifiableCredential = credential as? VerifiableCredential else {
       return
     }
 
-    try? withAnimation {
-      self.activities = try getCredentialActivitiesUseCase(for: verifiableCredential.id, limit: 2)
-        .map(ActivityCellViewModel.init)
+    let loadId = UUID()
+    latestActivitiesLoadId = loadId
+    guard
+      let activities = try? await getCredentialActivitiesUseCase(for: verifiableCredential.id, limit: 2),
+      !Task.isCancelled,
+      loadId == latestActivitiesLoadId
+    else { return }
+    withAnimation {
+      self.activities = activities.map(ActivityCellViewModel.init)
     }
   }
 
@@ -167,12 +174,22 @@ class CredentialDetailViewModel: ViewModel {
       return
     }
 
+    let checkedCredential: VerifiableCredential
     do {
-      let credential = try await checkAndUpdateCredentialStatusUseCase(for: verifiableCredential)
-      self.credential = credential
+      checkedCredential = try await checkAndUpdateCredentialStatusUseCase(for: verifiableCredential)
     } catch {
-      analytics.log(errorEvent: AnalyticsErrorEvent.checkStatusFailed(error))
+      return analytics.log(errorEvent: AnalyticsErrorEvent.checkStatusFailed(error))
     }
+    guard checkedCredential != verifiableCredential else { return }
+    await reloadCredential()
+  }
+
+  private func loadCredential() async throws {
+    credential = try await getCredentialDetailUseCase(id: credentialId)
+  }
+
+  private func reloadCredential() async {
+    try? await loadCredential()
   }
 
   private func configureObservers(getActivityHistoryEnabledSubject: GetActivityHistoryEnabledSubjectUseCaseProtocol) {
@@ -185,7 +202,9 @@ class CredentialDetailViewModel: ViewModel {
       .receive(on: DispatchQueue.main)
       .sink(receiveValue: { [weak self] in
         self?.isActivityHistoryEnabled = $0
-        self?.fetchActivities()
+        Task { @MainActor [weak self] in
+          await self?.fetchActivities()
+        }
       }).store(in: &cancellables)
   }
 }

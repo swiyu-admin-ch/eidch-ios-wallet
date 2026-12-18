@@ -43,18 +43,18 @@ struct DocumentSelectionViewModelTests {
   }
 
   @Test
-  func euEftaPermitGoesToOnSiteProcess() {
+  func euEftaPermitOpensTheOnSiteIntroduction() {
     viewModel.didSelect(.euEftaResidentPermit)
 
-    #expect(viewModel.destination == .onSiteProcess(.euEftaResidentPermit))
+    #expect(viewModel.destination == .onSiteProcessIntroduction(.euEftaResidentPermit))
     #expect(context.identityType == .foreignerPermit)
   }
 
   @Test
-  func legitimationCardGoesToOnSiteProcess() {
+  func legitimationCardOpensTheOnSiteIntroduction() {
     viewModel.didSelect(.legitimationCard)
 
-    #expect(viewModel.destination == .onSiteProcess(.legitimationCard))
+    #expect(viewModel.destination == .onSiteProcessIntroduction(.legitimationCard))
     #expect(context.identityType == .foreignerPermit)
   }
 

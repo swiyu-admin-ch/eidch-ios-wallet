@@ -19,6 +19,8 @@ struct ActivityCredentialViewModel: Equatable {
     environment = detail.credential.environment
     clusters = detail.credential.clusters
     statusListState = detail.credential.statusListState
+    validFrom = detail.credential.validFrom
+    activityDate = detail.createdAt
   }
 
   // MARK: Internal
@@ -31,6 +33,8 @@ struct ActivityCredentialViewModel: Equatable {
   let clusters: [CredentialClaimCluster]
 
   let statusListState: CredentialStatus?
+  let validFrom: Date?
+  let activityDate: Date
 
   /// The status the badge shows, or `nil` when there is nothing to show: everything the badge
   /// needs comes from it, so it either shows in full or not at all.
@@ -38,15 +42,23 @@ struct ActivityCredentialViewModel: Equatable {
     guard let statusListState else { return nil }
 
     return switch statusListState {
-    case .revoked,
-         .suspended,
-         .valid: statusListState
     case .businessExpired,
          .expired,
          .notYetValid,
-         .unknown,
+         .revoked,
+         .suspended,
+         .valid: statusListState
+    case .unknown,
          .unsupported: nil
     }
+  }
+
+  var displayedStatusText: String? {
+    displayedStatus?.statusText(validFrom: validFrom, currentDate: activityDate)
+  }
+
+  var displayedStatusTextAlt: String? {
+    displayedStatus?.statusTextAlt(validFrom: validFrom, currentDate: activityDate)
   }
 }
 

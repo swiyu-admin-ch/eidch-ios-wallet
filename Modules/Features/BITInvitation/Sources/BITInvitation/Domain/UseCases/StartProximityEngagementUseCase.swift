@@ -59,14 +59,14 @@ struct StartProximityEngagementUseCase: StartProximityEngagementUseCaseProtocol 
   @Injected(\.proximityPresentationRepository) private var repository: ProximityPresentationRepositoryProtocol
   @Injected(\.getCompatibleCredentialsUseCase) private var getCompatibleCredentialsUseCase: GetCompatibleCredentialsUseCaseProtocol
   @Injected(\.jwsDecoder) private var jwsDecoder: JWSDecoderProtocol
-  @Injected(\.authorizationRequestValidator) private var authorizationRequestValidator: AuthorizationRequestValidatorProtocol
+  @Injected(\.authorizationRequestService) private var authorizationRequestService: AuthorizationRequestServiceProtocol
 
   private func makeContext(from parJwt: String, withOrigin: String?) async throws -> AuthorizationRequestContext {
-    let authorizationRequest = try await validatedAuthorizationRequest(from: parJwt)
+    let (authorizationRequest, query) = try await validatedAuthorizationRequest(from: parJwt)
 
     try validateOrigin(withOrigin, in: authorizationRequest)
 
-    let compatibleCredentials = try await getCompatibleCredentialsUseCase(using: authorizationRequest.payload)
+    let compatibleCredentials = try await getCompatibleCredentialsUseCase(using: query)
 
     // At this point, we trust the check app
     let context = AuthorizationRequestContext(
@@ -89,46 +89,22 @@ struct StartProximityEngagementUseCase: StartProximityEngagementUseCaseProtocol 
     }
   }
 
-  private func validatedAuthorizationRequest(from parJwt: String) async throws -> AuthorizationRequestJWS {
+  private func validatedAuthorizationRequest(from parJwt: String) async throws -> (jws: AuthorizationRequestJWS, query: DcqlQuery) {
     do {
-      let authorizationRequest = try decode(parJwt)
-      do {
-        try await authorizationRequestValidator.validate(authorizationRequest, transport: .proximity)
-      } catch {
-        throw AuthorizationRequestError(validationError: error, responseURL: nil, state: authorizationRequest.payload.state)
-      }
-      return authorizationRequest
-    } catch let error as AuthorizationRequestError {
-      switch error {
-      case .invalidRequestUrl:
-        throw StartProximityEngagementUseCaseError.invalidRequest("invalid requestUrl")
-      case .expired:
-        throw StartProximityEngagementUseCaseError.expired
-      case .invalid(_, _, let responseError):
-        repository.decline()
-        throw StartProximityEngagementUseCaseError.invalidRequest(responseError.rawValue)
+      let authorizationRequest = try jwsDecoder.decode(AuthorizationRequestJWT.self, from: Data(parJwt.utf8))
+      let query = try await authorizationRequestService.resolveQuery(for: authorizationRequest, transport: .proximity)
+      return (authorizationRequest, query)
+    } catch {
+      repository.decline()
+      if let decodingError = error as? AuthorizationRequestDecodingError { throw decodingError }
+      switch AuthorizationRequestError(validationError: error, responseURL: nil, state: nil) {
       case .transactionDataNotSupported(_, _, let responseError):
-        repository.decline()
-        throw StartProximityEngagementUseCaseError.transactionDataNotSupported(
-          responseError.rawValue)
+        throw StartProximityEngagementUseCaseError.transactionDataNotSupported(responseError.rawValue)
       case .unknownRegistry:
-        repository.decline()
         throw StartProximityEngagementUseCaseError.unknownRegistry
-      case .notFound:
-        throw StartProximityEngagementUseCaseError.notFound
-      case .noInternetConnection:
-        throw StartProximityEngagementUseCaseError.noInternetConnection
+      default:
+        throw StartProximityEngagementUseCaseError.invalidRequest(AuthorizationResponseErrorBody.Code.invalidRequest.rawValue)
       }
-    } catch {
-      throw StartProximityEngagementUseCaseError.invalidRequest(error.localizedDescription)
-    }
-  }
-
-  private func decode(_ parJwt: String) throws -> AuthorizationRequestJWS {
-    do {
-      return try jwsDecoder.decode(AuthorizationRequestJWT.self, from: Data(parJwt.utf8))
-    } catch {
-      throw AuthorizationRequestError.invalid(responseURL: nil, state: nil, responseError: .invalidRequest)
     }
   }
 

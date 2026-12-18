@@ -15,11 +15,13 @@ import Foundation
 
 enum SubmitPresentationUseCaseError: String, AppError {
   case missingSelectedCredential = "SP000"
+  case missingPresentedItem = "SP001"
   case missingResponseUri = "SP300"
 
   var failureReason: String? {
     switch self {
     case .missingSelectedCredential: "No selected credential found during presentation submission"
+    case .missingPresentedItem: "Selected credential has no presented bundle item during presentation submission"
     case .missingResponseUri: "Presentation authorization request has no response URI"
     }
   }
@@ -44,14 +46,29 @@ public struct SubmitPresentationUseCase: SubmitPresentationUseCaseProtocol {
             throw SubmitPresentationUseCaseError.missingSelectedCredential
           }
 
+          guard let presentedItem = selectedCredential.presentedItem else {
+            throw SubmitPresentationUseCaseError.missingPresentedItem
+          }
+
           let authorizationResponse = try await authorizationResponseBodyGenerator(for: selectedCredential, authorizationRequest: context.authorizationRequest, withOrigin: context.origin)
 
-          try await rotateNextPresentableBundleItemUseCase(selectedCredential.credential)
+          let target = try target(for: context)
 
-          try await submit(
-            for: context,
-            authorizationResponse: authorizationResponse,
-            continuation: continuation)
+          let presentation = PresentationRecord(context: context, presentedItem: presentedItem)
+          try await presentationRepository.countPresentation(of: presentation.batchItemIds)
+          let recordsActivity = isActivityHistoryEnabled
+          if recordsActivity {
+            try await presentationRepository.recordAcceptance(presentation)
+          }
+
+          do {
+            try await submit(to: target, authorizationResponse: authorizationResponse, continuation: continuation)
+          } catch {
+            if recordsActivity, !hasReachedVerifier(after: error) {
+              try? await presentationRepository.delete(presentation.id)
+            }
+            throw error
+          }
         } catch {
           continuation.finish(throwing: error)
         }
@@ -63,28 +80,48 @@ public struct SubmitPresentationUseCase: SubmitPresentationUseCaseProtocol {
 
   // MARK: Private
 
+  private enum Target {
+    case proximity
+    case network(responseUri: URL, encryption: AuthorizationResponseEncryption)
+  }
+
   @Injected(\.proximityPresentationRepository) private var proximityRepository: ProximityPresentationRepositoryProtocol
   @Injected(\.openID4VPRepository) private var repository
   @Injected(\.authorizationResponseBodyGenerator) private var authorizationResponseBodyGenerator
   @Injected(\.authorizationResponseEncryptionGenerator) private var authorizationResponseEncryptionGenerator
-  @Injected(\.activityService) private var activityService
-  @Injected(\.rotateNextPresentableBundleItemUseCase) private var rotateNextPresentableBundleItemUseCase: RotateNextPresentableBundleItemUseCaseProtocol
+  @Injected(\.presentationRepository) private var presentationRepository
+  @Injected(\.activityRepository) private var activityRepository
+
+  private var isActivityHistoryEnabled: Bool {
+    (try? activityRepository.isActivityHistoryEnabled()) ?? false
+  }
+
+  private func target(for context: AuthorizationRequestContext) throws -> Target {
+    switch context.transport {
+    case .proximity:
+      return .proximity
+    case .network:
+      guard let responseUri = context.authorizationRequest.responseUri else {
+        throw SubmitPresentationUseCaseError.missingResponseUri
+      }
+      return try .network(
+        responseUri: responseUri,
+        encryption: authorizationResponseEncryptionGenerator(for: context.authorizationRequest.clientMetadata))
+    }
+  }
 
   private func submit(
-    for context: AuthorizationRequestContext,
+    to target: Target,
     authorizationResponse: AuthorizationResponse,
     continuation: AsyncThrowingStream<SubmitPresentationEvent, Error>.Continuation) async throws
   {
-    switch context.transport {
+    switch target {
     case .proximity:
       try await submitOverProximity(
         authorizationResponse: authorizationResponse,
-        context: context,
         continuation: continuation)
-    case .network:
-      let presentationResponse = try await submitOverNetwork(
-        context: context,
-        authorizationResponse: authorizationResponse)
+    case .network(let responseUri, let encryption):
+      let presentationResponse = try await repository.submit(authorizationResponse: authorizationResponse, to: responseUri, encryption: encryption)
       continuation.yield(.success(presentationResponse))
       continuation.finish()
     }
@@ -92,7 +129,6 @@ public struct SubmitPresentationUseCase: SubmitPresentationUseCaseProtocol {
 
   private func submitOverProximity(
     authorizationResponse: AuthorizationResponse,
-    context: AuthorizationRequestContext,
     continuation: AsyncThrowingStream<SubmitPresentationEvent, Error>.Continuation) async throws
   {
     for try await proximityEvent in proximityRepository.submit(authorizationResponse: authorizationResponse) {
@@ -100,7 +136,6 @@ public struct SubmitPresentationUseCase: SubmitPresentationUseCaseProtocol {
       case .progress(let progress):
         continuation.yield(.progress(progress))
       case .success:
-        recordActivity(context: context)
         continuation.yield(.success(nil))
         continuation.finish()
         return
@@ -108,30 +143,7 @@ public struct SubmitPresentationUseCase: SubmitPresentationUseCaseProtocol {
     }
   }
 
-  private func submitOverNetwork(
-    context: AuthorizationRequestContext,
-    authorizationResponse: AuthorizationResponse) async throws
-    -> PresentationResponse?
-  {
-    guard let responseUri = context.authorizationRequest.responseUri else {
-      throw SubmitPresentationUseCaseError.missingResponseUri
-    }
-
-    do {
-      let encryption = try authorizationResponseEncryptionGenerator(for: context.authorizationRequest.clientMetadata)
-      let presentationResponse = try await repository.submit(authorizationResponse: authorizationResponse, to: responseUri, encryption: encryption)
-      recordActivity(context: context)
-      return presentationResponse
-    } catch {
-      if shouldRecordPresentationActivity(after: error) {
-        recordActivity(context: context)
-      }
-
-      throw error
-    }
-  }
-
-  private func shouldRecordPresentationActivity(after error: Error) -> Bool {
+  private func hasReachedVerifier(after error: Error) -> Bool {
     if error is PresentationResponseValidationError {
       return true
     }
@@ -149,12 +161,5 @@ public struct SubmitPresentationUseCase: SubmitPresentationUseCaseProtocol {
     default:
       return true
     }
-  }
-
-  private func recordActivity(context: AuthorizationRequestContext) {
-    guard let selectedCredential = context.selectedCredential else { return }
-
-    let activity = Activity(context: context, credential: selectedCredential, type: .presentationAccepted)
-    _ = try? activityService.create(activity, credentialId: selectedCredential.id)
   }
 }

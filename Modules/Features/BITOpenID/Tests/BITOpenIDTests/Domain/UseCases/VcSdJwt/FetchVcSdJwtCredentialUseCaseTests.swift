@@ -43,8 +43,6 @@ final class FetchVcSdJwtCredentialUseCaseTests: XCTestCase {
       XCTAssertEqual(deferredCrendentialRequest.endpoint, mockDeferredCrendentialRequest.endpoint)
       XCTAssertEqual(deferredCrendentialRequest.format, mockDeferredCrendentialRequest.format)
       XCTAssertEqual(deferredCrendentialRequest.interval, mockDeferredCrendentialRequest.interval)
-      let validateCallsCount = await jwsSignatureValidatorMock.validateCallsCount
-      XCTAssertEqual(validateCallsCount, 0)
     }
   }
 
@@ -67,8 +65,6 @@ final class FetchVcSdJwtCredentialUseCaseTests: XCTestCase {
     XCTAssertEqual(jwsEncoderMock.receivedAdditionalHeaderParameters["key_attestation"] as? String, fetchCredentialContextMock.holderBindings?.first?.keyAttestationJWS)
     XCTAssertEqual(jwsEncoderMock.receivedValue?.audience, fetchCredentialContextMock.credentialIssuer.absoluteString)
     XCTAssertEqual(jwsEncoderMock.receivedValue?.nonce, fetchCredentialContextMock.nonce?.cNonce)
-    let validateReceivedJws = await jwsSignatureValidatorMock.validateReceivedJws
-    XCTAssertEqual(validateReceivedJws as? VcSdJWS, vcSdJWSMock)
   }
 
   func testExecute_withoutHolderBinding_returnsVcSdJwt() async throws {
@@ -103,8 +99,6 @@ final class FetchVcSdJwtCredentialUseCaseTests: XCTestCase {
     XCTAssertTrue(jwsEncoderMock.receivedAdditionalHeaderParameters.isEmpty)
     XCTAssertNil(jwsEncoderMock.receivedValue?.audience)
     XCTAssertNil(jwsEncoderMock.receivedValue?.nonce)
-    let validateReceivedJws = await jwsSignatureValidatorMock.validateReceivedJws
-    XCTAssertEqual(validateReceivedJws as? VcSdJWS, vcSdJWSMock)
   }
 
   func testExecute_withEmptyHolderBindings_passesNilProofs() async throws {
@@ -140,8 +134,6 @@ final class FetchVcSdJwtCredentialUseCaseTests: XCTestCase {
       XCTAssertEqual(credentials.count, 2)
       XCTAssertEqual(credentials[0].raw, vcSdJWSMock.raw)
       XCTAssertEqual(credentials[1].raw, vcSdJWSMock.raw)
-      let validateCallsCount = await jwsSignatureValidatorMock.validateCallsCount
-      XCTAssertEqual(validateCallsCount, 2)
     } else {
       XCTFail("Expected batch result")
     }
@@ -157,20 +149,6 @@ final class FetchVcSdJwtCredentialUseCaseTests: XCTestCase {
     XCTAssertEqual(jwsEncoderMock.receivedKeyPair, context.holderBindings?.last?.keyPair)
   }
 
-  func testExecute_batchCredential_validationFails_throwsError() async throws {
-    repositorySpy.fetchCredentialWithCredentialRequestReturnValue = .credential([vcSdJWSMock, vcSdJWSMock])
-    jwsSignatureValidatorMock.validateThrowableError = TestingError.error
-
-    do {
-      _ = try await useCase.execute(for: FetchCredentialContext.Mock.sampleBatch)
-      XCTFail("An error was expected")
-    } catch {
-      XCTAssertEqual(error as? TestingError, .error)
-      let validateCallsCount = await jwsSignatureValidatorMock.validateCallsCount
-      XCTAssertEqual(validateCallsCount, 2)
-    }
-  }
-
   func testExecute_batchCredential_withInvalidBatchConsistency_throwsValidationFailed() async throws {
     repositorySpy.fetchCredentialWithCredentialRequestReturnValue = .credential([vcSdJWSMock, vcSdJWSMock])
     sdJwtBatchCredentialConsistencyValidator.validateThrowableError = TestingError.error
@@ -180,8 +158,6 @@ final class FetchVcSdJwtCredentialUseCaseTests: XCTestCase {
       XCTFail("An error was expected")
     } catch {
       XCTAssertEqual(error as? TestingError, .error)
-      let validateCallsCount = await jwsSignatureValidatorMock.validateCallsCount
-      XCTAssertEqual(validateCallsCount, 2)
     }
   }
 
@@ -207,30 +183,8 @@ final class FetchVcSdJwtCredentialUseCaseTests: XCTestCase {
     }
   }
 
-  func testExecute_validationReturnsFalse_throwsError() async throws {
-    jwsSignatureValidatorMock.validateThrowableError = TestingError.error
-
-    do {
-      _ = try await useCase.execute(for: fetchCredentialContextMock)
-      XCTFail("An error was expected")
-    } catch {
-      XCTAssertEqual(error as? TestingError, .error)
-    }
-  }
-
-  func testExecute_validationFailure_throwsError() async throws {
-    jwsSignatureValidatorMock.validateThrowableError = TestingError.error
-
-    do {
-      _ = try await useCase.execute(for: fetchCredentialContextMock)
-      XCTFail("An error was expected")
-    } catch {
-      XCTAssertEqual(error as? TestingError, .error)
-    }
-  }
-
   func testExecute_cannotResolveDid_throwsErrors() async throws {
-    jwsSignatureValidatorMock.validateThrowableError = JWSSignatureValidatorError.cannotResolveDid(TestingError.error)
+    repositorySpy.fetchCredentialWithCredentialRequestThrowableError = JWSSignatureValidatorError.cannotResolveDid(TestingError.error)
 
     do {
       _ = try await useCase.execute(for: fetchCredentialContextMock)
@@ -260,7 +214,6 @@ final class FetchVcSdJwtCredentialUseCaseTests: XCTestCase {
   private var useCase = FetchVcSdJwtCredentialUseCase()
   private var jwsEncoderMock = JWSEncoderMock<ProofJWT>()
   private var repositorySpy = OpenID4VCIRepositoryProtocolSpy()
-  private var jwsSignatureValidatorMock: JWSSignatureValidatorMock<VcSdJwt>!
   private var sdJwtBatchCredentialConsistencyValidator = SdJwtBatchCredentialConsistencyValidatorProtocolSpy()
 
   private func registerMocks() {
@@ -268,14 +221,11 @@ final class FetchVcSdJwtCredentialUseCaseTests: XCTestCase {
     self.jwsEncoderMock = jwsEncoderMock
     let repositorySpy = OpenID4VCIRepositoryProtocolSpy()
     self.repositorySpy = repositorySpy
-    let jwsSignatureValidatorMock = JWSSignatureValidatorMock<VcSdJwt>()
-    self.jwsSignatureValidatorMock = jwsSignatureValidatorMock
     let sdJwtBatchCredentialConsistencyValidator = SdJwtBatchCredentialConsistencyValidatorProtocolSpy()
     self.sdJwtBatchCredentialConsistencyValidator = sdJwtBatchCredentialConsistencyValidator
 
     Container.shared.jwsEncoder.register { jwsEncoderMock }
     Container.shared.openID4VCIRepository.register { repositorySpy }
-    Container.shared.jwsSignatureValidator.register { jwsSignatureValidatorMock }
     Container.shared.sdJwtBatchCredentialConsistencyValidator.register { sdJwtBatchCredentialConsistencyValidator }
   }
 

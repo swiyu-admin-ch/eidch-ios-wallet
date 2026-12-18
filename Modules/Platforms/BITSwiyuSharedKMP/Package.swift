@@ -3,8 +3,8 @@
 import PackageDescription
 
 /// Read by .resources/scripts/build_upstream_frameworks.sh, which downloads and re-links this release.
-let kmpVersion = "v0.3.0"
-let kmpChecksum = "6fdbffe09abaad86a34b5b0f7906851d584e5748a89750e110811a2efab6ff79"
+let kmpVersion = "v0.4.3"
+let kmpChecksum = "59f8fd1930c450d3a5c010f436f138eabf2478a9b36ce14ad82b08a426fc58e1"
 
 let package = Package(
   name: "BITSwiyuSharedKMP",

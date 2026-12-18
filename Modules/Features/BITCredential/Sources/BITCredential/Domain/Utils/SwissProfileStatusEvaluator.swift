@@ -25,7 +25,7 @@ struct SwissProfileStatusEvaluator: SwissProfileStatusEvaluatorProtocol {
 
   func callAsFunction(anyCredential: AnyCredential) async -> SwissProfile.Status? {
     let swissProfiles = try? await swissProfileLifecycleRepository.fetchSwissProfiles(.verifiableCredential)
-    guard let swissProfiles, swissProfiles.contains(where: { $0.type == .verifiableCredential }) else { return .current } // no info about profile version so assume it's current
+    guard let swissProfiles, swissProfiles.contains(where: { $0.type == .verifiableCredential }) else { return SwissProfile.Status(kind: .current) } // no info about profile version so assume it's current
     let version = anyCredential.swissProfileVersion
     return swissProfiles.getStatus(for: version)
   }

@@ -15,26 +15,21 @@ struct PinCodeInformationView: View {
   }
 
   var body: some View {
-    InformationView(
-      image: viewModel.image,
-      backgroundImage: viewModel.backgroundImage,
-      content: {
-        DefaultInformationContentView(
-          primary: viewModel.primaryText,
-          secondary: viewModel.secondaryText)
-      },
-      footer: {
-        DefaultInformationFooterView(
-          primaryButtonLabel: viewModel.buttonLabelText,
-          primaryButtonAction: viewModel.nextOnboardingStep)
-      })
-      .onAppear {
-        viewModel.onAppear()
-      }
-      .accessibilityElement(children: .contain)
-      .accessibilityIdentifier(AccessibilityIdentifier.content.rawValue)
-      .navigationCheckpoint(OnboardingCheckpoints.pinCodeInformation)
-      .navigate(to: $viewModel.destination)
+    InformationView {
+      InformationHero(image: viewModel.image, background: .image(viewModel.backgroundImage))
+    } content: {
+      InformationTitle(viewModel.primaryText)
+      InformationBody(viewModel.secondaryText)
+    } actions: {
+      InformationButton(viewModel.buttonLabelText, action: viewModel.nextOnboardingStep)
+    }
+    .onAppear {
+      viewModel.onAppear()
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier(AccessibilityIdentifier.content.rawValue)
+    .navigationCheckpoint(OnboardingCheckpoints.pinCodeInformation)
+    .navigate(to: $viewModel.destination)
   }
 
   // MARK: Private

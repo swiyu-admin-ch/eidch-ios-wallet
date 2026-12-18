@@ -57,6 +57,7 @@ public struct EIDRequestCaseFile: Decodable, Identifiable, Equatable, Hashable, 
   }
 
   public static let resultJsonFileName = "result.json"
+  public static let resultXmlFileName = "result.xml"
 
   public let id: UUID
 

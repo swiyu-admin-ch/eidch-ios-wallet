@@ -5,7 +5,7 @@ import Testing
 @testable import BITActivity
 @testable import BITAppAuth
 @testable import BITCore
-@testable import BITDataStore
+@testable import BITEntities
 @testable import BITOnboarding
 @testable import BITSettings
 @testable import BITTestingCore

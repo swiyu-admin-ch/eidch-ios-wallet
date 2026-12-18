@@ -14,11 +14,25 @@ public protocol GetCredentialListUseCaseProtocol: Sendable {
 
 struct GetCredentialListUseCase: GetCredentialListUseCaseProtocol {
 
+  // MARK: Internal
+
   func callAsFunction() async throws -> [CredentialProtocol] {
-    try await credentialRepository.getAll()
+    let credentials = try await credentialRepository.getAll()
+    let renderer = credentialRenderer
+    return await withTaskGroup(of: (Int, any CredentialProtocol).self) { group in
+      for (index, credential) in credentials.enumerated() {
+        group.addTask { await (index, renderer.render(credential)) }
+      }
+      var rendered = credentials
+      for await (index, credential) in group {
+        rendered[index] = credential
+      }
+      return rendered
+    }
   }
 
   // MARK: Private
 
   @Injected(\.credentialRepository) private var credentialRepository
+  @Injected(\.credentialRenderer) private var credentialRenderer
 }

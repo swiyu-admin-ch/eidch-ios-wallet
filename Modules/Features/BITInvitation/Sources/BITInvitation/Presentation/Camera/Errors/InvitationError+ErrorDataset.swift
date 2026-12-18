@@ -63,7 +63,7 @@ extension InvitationError {
   }
 
   private func makeIssuanceErrorDataSet(rawErrorCode: String?, errorDescription: String?) -> ErrorDataset {
-    var content: [InformationView2.ContentType] = [
+    var content: [ErrorDataset.Content] = [
       .title(L10n.tkCredentialOfferErrorPrimary),
       .body(L10n.tkCredentialOfferErrorSecondary),
     ]

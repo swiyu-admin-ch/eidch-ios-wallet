@@ -148,6 +148,11 @@ extension AppDelegate {
       }
     }
 
+    Container.shared.activityActorDisplayRenderer.register { Container.shared.activityActorDisplayRendererImplementation() }
+    Container.shared.activityCredentialRenderer.register { Container.shared.activityCredentialRendererImplementation() }
+    Container.shared.presentedClaimsResolver.register { Container.shared.presentedClaimsResolverImplementation() }
+    Container.shared.actorComplianceReader.register { Container.shared.actorComplianceReaderImplementation() }
+
     Container.shared.credentialExternalViewProvider.register {
       NavigationViewProvider {
         switch $0 {

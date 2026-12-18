@@ -55,49 +55,42 @@ class RecordSelfieViewModelTests: XCTestCase {
     try await super.tearDown()
   }
 
-  func testInitialization_stateIsLoading() {
-    XCTAssertEqual(viewModel.state, .loading)
+  func testInitialization_isLoading() {
+    XCTAssertTrue(viewModel.isLoading)
     XCTAssertEqual(viewModel.recordingState, .initial)
     XCTAssertNil(viewModel.toast)
     XCTAssertNil(viewModel.notification)
-    XCTAssertNotNil(avBeam.messageDelegate)
-    XCTAssertNotNil(avBeam.captureFaceDelegate)
+    XCTAssertNil(avBeam.messageDelegate)
+    XCTAssertNil(avBeam.captureFaceDelegate)
   }
 
-  func testCancelInitialization_sdkIsStopped() {
-    viewModel.cancelInitialization(Navigator(configuration: NavigationConfiguration()))
-    XCTAssertEqual(avBeam.shutdownCallsCount, 1)
+  func testStartCamera_registersDelegates() {
+    viewModel.startCamera()
+
+    XCTAssertTrue(avBeam.messageDelegate === viewModel)
+    XCTAssertTrue(avBeam.captureFaceDelegate === viewModel)
+  }
+
+  func testStartCamera_afterStop_registersDelegatesAgain() {
+    viewModel.startCamera()
+    viewModel.stop()
+
+    viewModel.startCamera()
+
+    XCTAssertTrue(avBeam.messageDelegate === viewModel)
+    XCTAssertTrue(avBeam.captureFaceDelegate === viewModel)
+  }
+
+  func testStop_removesDelegates() {
+    viewModel.startCamera()
+
+    viewModel.stop()
+
+    XCTAssertNil(avBeam.messageDelegate)
+    XCTAssertNil(avBeam.captureFaceDelegate)
   }
 
   // MARK: - SDK Initialization Tests
-
-  func testCheckInitializationState_whenAlreadyInitialized_startsCamera() {
-    avBeam.state = .initialized
-
-    viewModel.checkInitializationState()
-
-    XCTAssertFalse(avBeam.initializeUsingCalled)
-  }
-
-  func testCheckInitializationState_whenNotInitialized_initializesSDK() {
-    avBeam.state = .notInitialized
-
-    viewModel.checkInitializationState()
-
-    XCTAssertTrue(avBeam.initializeUsingCalled)
-    XCTAssertNotNil(avBeam.initializeUsingReceivedConfig)
-    XCTAssertEqual(avBeam.initializeUsingReceivedConfig?.appId, appId)
-  }
-
-  func testCheckInitializationState_failure_setsErrorDestination() {
-    avBeam.state = .notInitialized
-    avBeam.initializeUsingThrowableError = TestingError.error
-
-    viewModel.checkInitializationState()
-
-    XCTAssertNotNil(viewModel.destination)
-    XCTAssertEqual(viewModel.destination, .error(.retry(AppErrorEvent(from: TestingError.error), { _ in })))
-  }
 
   // MARK: - Record Tests
 
@@ -144,19 +137,10 @@ class RecordSelfieViewModelTests: XCTestCase {
 
   // MARK: - AVBeamMessageDelegate Tests
 
-  func testDidReceiveNotification_initialized_startsCamera() {
-    viewModel.didReceiveNotification(notification: .initialized)
-
-    // The startCamera method is called internally
-    // We can't directly test state change due to async nature
-  }
-
-  func testDidReceiveNotification_streamingStarted_noStateChange() {
-    let initialState = viewModel.state
-
+  func testDidReceiveNotification_streamingStarted_stopsLoading() {
     viewModel.didReceiveNotification(notification: .streamingStarted)
 
-    XCTAssertEqual(viewModel.state, initialState)
+    XCTAssertFalse(viewModel.isLoading)
   }
 
   func testDidReceiveNotification_faceCapturingStopped_clearsNotificationAndPopup() async {
@@ -176,6 +160,7 @@ class RecordSelfieViewModelTests: XCTestCase {
     await Task.yield()
     XCTAssertEqual(viewModel.toast, Toast(AVBeamNotification.faceCaptureTiltSmile.localizedDescription))
     XCTAssertEqual(viewModel.notification, .faceCaptureTiltSmile)
+    XCTAssertEqual(cameraAccessibilityFeedback.announceCameraStatusReceivedStatus, AVBeamNotification.faceCaptureTiltSmile.localizedDescription)
   }
 
   func testDidReceiveNotification_faceCapturingStarted_showsNotification() async {
@@ -252,10 +237,9 @@ class RecordSelfieViewModelTests: XCTestCase {
   private let avBeamFile = AVBeamFile(type: .xml, description: "input.xml", data: "input.xml".data(using: .utf8)!)
 
   private func success() {
-    avBeam.state = .initialized
     context.caseId = "test-case-id"
     viewModel = RecordSelfieViewModel()
-    XCTAssertEqual(viewModel.state, .loading)
+    XCTAssertTrue(viewModel.isLoading)
     updateInputFileUseCase.callAsFunctionReturnValue = avBeamFile
   }
 

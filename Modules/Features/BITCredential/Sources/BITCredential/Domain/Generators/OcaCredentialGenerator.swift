@@ -34,13 +34,8 @@ struct OcaCredentialGenerator: OcaCredentialGeneratorProtocol {
     // For now we assume all credentials in the batch are equivalent and use the first.
     // Claim equality across credentials will be validated in a future iteration.
     let primaryCredential = primaryCredentialWithKeyBinding.credential
-    let clusters = try ocaClusterGenerator.generate(
-      from: primaryCredential.getClaimsJSON(.nonTechnical),
-      credentialFormat: primaryCredential.format,
-      ocaBundle: ocaBundle)
-    let captureBaseDisplays = captureBaseDisplayGenerator.generate(from: ocaBundle)
-      .filter { $0.captureBaseDigest == ocaBundle.rootCaptureBaseDigest }
-    let credentialDisplays = createCredentialDisplays(from: captureBaseDisplays)
+    let claimClusters = try ocaRenderer.clusters(for: primaryCredential.getClaimsJSON(.nonTechnical), format: primaryCredential.format, ocaBundle: ocaBundle)
+    let credentialDisplays = ocaRenderer.displays(from: ocaBundle)
 
     let bundleItems = try createBundleItems(from: credentialsWithKeyBinding)
 
@@ -53,14 +48,13 @@ struct OcaCredentialGenerator: OcaCredentialGeneratorProtocol {
       progressionState: .unaccepted,
       bundleItems: bundleItems,
       nextPresentableBundleItemId: firstBundleItem.id,
-      clusters: clusters,
+      clusters: claimClusters,
       format: primaryCredential.format,
       issuerUrl: context.issuerUrl,
       selectedConfigurationId: context.credentialConfigurationId,
       issuer: primaryCredential.issuer,
       batchData: context.batchData,
       authentication: context.authentication,
-      rawCredentialData: context.rawCredentialData,
       issuerDisplays: context.issuerDisplays,
       displays: credentialDisplays,
       validFrom: primaryCredential.validFrom,
@@ -74,27 +68,22 @@ struct OcaCredentialGenerator: OcaCredentialGeneratorProtocol {
     context: CredentialGeneratorContext) throws
     -> DeferredCredential
   {
-    let captureBaseDisplays = captureBaseDisplayGenerator.generate(from: ocaBundle)
-      .filter { $0.captureBaseDigest == ocaBundle.rootCaptureBaseDigest }
-    let credentialDisplays = createCredentialDisplays(from: captureBaseDisplays)
+    let credentialDisplays = ocaRenderer.displays(from: ocaBundle)
 
     return DeferredCredential(
       transactionId: deferredCredentialContext.transactionId,
-      endpoint: deferredCredentialContext.endpoint,
       format: deferredCredentialContext.format,
       issuerUrl: context.issuerUrl,
       selectedConfigurationId: context.credentialConfigurationId,
       issuerDisplays: context.issuerDisplays,
       displays: credentialDisplays,
       keyBindings: keyBindings,
-      rawCredentialData: context.rawCredentialData,
       authentication: context.authentication)
   }
 
   // MARK: Private
 
-  @Injected(\.captureBaseDisplayGenerator) private var captureBaseDisplayGenerator: CaptureBaseDisplayGeneratorProtocol
-  @Injected(\.ocaClusterGenerator) private var ocaClusterGenerator: OcaClusterGeneratorProtocol
+  @Injected(\.ocaRenderer) private var ocaRenderer
 
   private func createBundleItems(from credentialsWithKeyBinding: [CredentialWithKeyBinding]) throws -> [BundleItem] {
     credentialsWithKeyBinding.map { credentialWithKeyBinding in
@@ -102,19 +91,6 @@ struct OcaCredentialGenerator: OcaCredentialGeneratorProtocol {
       return BundleItem(payload: payload, status: .unknown, keyBinding: credentialWithKeyBinding.keyBinding)
     }
   }
-
-  private func createCredentialDisplays(from displays: [CaptureBaseDisplay]) -> [CredentialDisplay] {
-    displays.map { display in
-      CredentialDisplay(
-        name: display.metaName,
-        backgroundColor: display.primaryBackgroundColor,
-        theme: display.theme,
-        locale: display.language,
-        logoBase64: display.logo?.dataURLData,
-        summary: display.primaryField ?? display.metaDescription)
-    }
-  }
-
 }
 
 // MARK: - OcaCredentialGeneratorError

@@ -17,10 +17,10 @@ struct FetchAuthorizationRequestUseCaseTests {
 
   // MARK: Lifecycle
 
-  init() {
+  init() throws {
     let serviceSpy = AuthorizationRequestServiceProtocolSpy()
     self.serviceSpy = serviceSpy
-    serviceSpy.fetchFromReturnValue = authorizationRequestJWSMock
+    serviceSpy.fetchFromReturnValue = try (authorizationRequestJWSMock, #require(AuthorizationRequestJWS.Mock.sampleWithoutVerifiedQuery.payload.dcqlQuery), true)
 
     let getCompatibleCredentialsUseCaseSpy = GetCompatibleCredentialsUseCaseProtocolSpy()
     self.getCompatibleCredentialsUseCaseSpy = getCompatibleCredentialsUseCaseSpy
@@ -28,7 +28,7 @@ struct FetchAuthorizationRequestUseCaseTests {
 
     let nonComplianceRepositorySpy = NonComplianceRepositoryProtocolSpy()
     self.nonComplianceRepositorySpy = nonComplianceRepositorySpy
-    nonComplianceRepositorySpy.fetchActorComplianceForReturnValue = actorComplianceMock
+    nonComplianceRepositorySpy.fetchActorComplianceForReturnValue = ActorComplianceResult(compliance: actorComplianceMock, statement: statementMock)
 
     let actorIdentityValidatorSpy = ActorIdentityValidatorProtocolSpy()
     self.actorIdentityValidatorSpy = actorIdentityValidatorSpy
@@ -53,8 +53,8 @@ struct FetchAuthorizationRequestUseCaseTests {
 
     #expect(getCompatibleCredentialsUseCaseSpy.callAsFunctionUsingCallsCount == 1)
     #expect(
-      getCompatibleCredentialsUseCaseSpy.callAsFunctionUsingReceivedAuthorizationRequest
-        == Self.authorizationRequestMock.payload)
+      getCompatibleCredentialsUseCaseSpy.callAsFunctionUsingReceivedQuery
+        == serviceSpy.fetchFromReturnValue.query)
 
     #expect(actorIdentityValidatorSpy.validateForCallsCount == 1)
     #expect(actorIdentityValidatorSpy.validateForReceivedArguments?.identityTrustStatement == Self.authorizationRequestMock.payload.identityTrustStatement)
@@ -69,7 +69,7 @@ struct FetchAuthorizationRequestUseCaseTests {
   @Test
   func execute_authorizationRequestWithClientIdPrefix_returnsContextWithVerifierInfo() async throws {
     let authorizationRequest = AuthorizationRequestJWS.Mock.clientIdDIDPrefix
-    serviceSpy.fetchFromReturnValue = authorizationRequest
+    serviceSpy.fetchFromReturnValue.jws = authorizationRequest
 
     let context = try await useCase(url: urlMock)
 
@@ -89,6 +89,17 @@ struct FetchAuthorizationRequestUseCaseTests {
     #expect(context.selectedCredential == compatibleCredentialsMock.first)
     #expect(!context.isCheckApp)
     #expect(context.actorCompliance == actorComplianceMock)
+    #expect(context.nonComplianceStatement == statementMock)
+  }
+
+  @Test(arguments: [true, false])
+  func execute_usesQueryVerificationFromService(isVerified: Bool) async throws {
+    serviceSpy.fetchFromReturnValue.hasVerifiedQuery = isVerified
+
+    let context = try await useCase(url: urlMock)
+
+    #expect(context.hasVerifiedQuery == isVerified)
+    #expect(!serviceSpy.declineUrlStateWithCalled)
   }
 
   @Test
@@ -103,8 +114,8 @@ struct FetchAuthorizationRequestUseCaseTests {
 
     #expect(getCompatibleCredentialsUseCaseSpy.callAsFunctionUsingCallsCount == 1)
     #expect(
-      getCompatibleCredentialsUseCaseSpy.callAsFunctionUsingReceivedAuthorizationRequest
-        == Self.authorizationRequestMock.payload)
+      getCompatibleCredentialsUseCaseSpy.callAsFunctionUsingReceivedQuery
+        == serviceSpy.fetchFromReturnValue.query)
 
     #expect(nonComplianceRepositorySpy.fetchActorComplianceForCallsCount == 1)
     #expect(
@@ -126,8 +137,8 @@ struct FetchAuthorizationRequestUseCaseTests {
   }
 
   @Test
-  func execute_withoutActorIdentity_throwsUnverifiedActor() async {
-    serviceSpy.fetchFromReturnValue = AuthorizationRequestJWS.Mock.sampleWithoutIdentityTrustPayload
+  func execute_withoutActorIdentity_throwsUnverifiedActor() async throws {
+    serviceSpy.fetchFromReturnValue.jws = .Mock.sampleWithoutIdentityTrustPayload
 
     await #expect(throws: FetchAuthorizationRequestUseCaseError.unverifiedActor()) {
       _ = try await useCase(url: urlMock)
@@ -168,6 +179,7 @@ struct FetchAuthorizationRequestUseCaseTests {
     let context = try await useCase(url: urlMock)
 
     #expect(context.actorCompliance == .notCompliant(nil))
+    #expect(context.nonComplianceStatement == nil)
   }
 
   @Test
@@ -186,6 +198,16 @@ struct FetchAuthorizationRequestUseCaseTests {
     await #expect(throws: FetchAuthorizationRequestUseCaseError.expired) {
       _ = try await useCase(url: urlMock)
     }
+  }
+
+  @Test(arguments: [AuthorizationRequestDecodingError.missingDcqlQuery, .verifiedAndNotVerifiedQueryPresent])
+  func execute_queryDecodingFails_preservesError(_ error: AuthorizationRequestDecodingError) async {
+    serviceSpy.fetchFromThrowableError = error
+
+    await #expect(throws: error) {
+      _ = try await useCase(url: urlMock)
+    }
+    #expect(!serviceSpy.declineUrlStateWithCalled)
   }
 
   @Test
@@ -338,6 +360,7 @@ struct FetchAuthorizationRequestUseCaseTests {
   private let compatibleCredentialsMock: [CompatibleCredential] = [CompatibleCredential.Mock.BIT]
   private let actorComplianceMock = ActorCompliance.notCompliant(
     LocalizedDisplay(values: ["en": "reason EN"]))
+  private let statementMock = Data("statement".utf8)
 
   private var serviceSpy: AuthorizationRequestServiceProtocolSpy
   private var getCompatibleCredentialsUseCaseSpy: GetCompatibleCredentialsUseCaseProtocolSpy

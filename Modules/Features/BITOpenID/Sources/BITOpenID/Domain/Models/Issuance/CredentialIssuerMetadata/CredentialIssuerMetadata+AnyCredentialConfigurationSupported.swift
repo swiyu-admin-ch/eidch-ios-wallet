@@ -11,7 +11,7 @@ extension CredentialIssuerMetadata {
     var format: CredentialFormat { get }
     var vcSchemaId: String { get }
     var scope: String? { get }
-    var protectedIssuanceAuthorizationTrustStatement: ProtectedIssuanceAuthorizationTrustStatement? { get }
+    var protectedIssuanceAuthorizationTrustStatements: [ProtectedIssuanceAuthorizationTrustStatement] { get }
     var cryptographicBindingMethodsSupported: [CryptographicBindingMethod]? { get }
     var credentialSigningAlgValuesSupported: [String]? { get }
     var proofTypesSupported: [ProofType] { get }

@@ -1,4 +1,5 @@
 // swiftlint:disable force_unwrapping implicitly_unwrapped_optional
+import BITL10n
 import FactoryKit
 import XCTest
 @testable import BITAppAuth
@@ -25,8 +26,7 @@ class PresentationRequestReviewViewModelTests: XCTestCase {
     registerMocks()
 
     context = makeContext()
-    viewModel = PresentationRequestReviewViewModel(context: context)
-    viewModel.updateCredential(with: colorSchemeMock)
+    viewModel = await makeAuthorizedViewModel(context: context)
   }
 
   override func tearDown() async throws {
@@ -61,17 +61,32 @@ class PresentationRequestReviewViewModelTests: XCTestCase {
   }
 
   @MainActor
-  func testUpdateCredential_loading_updatesStateToResult() {
+  func testUpdateCredential_beforeProtectedClaimsCheckPasses_showsResultOnceAuthorized() async {
     viewModel = PresentationRequestReviewViewModel(context: context)
-    XCTAssertEqual(viewModel.state, .loading)
 
     viewModel.updateCredential(with: colorSchemeMock)
 
-    if case .result(let viewState) = viewModel.state {
-      XCTAssertEqual(viewState.credential.colorScheme, colorSchemeMock)
-    } else {
-      XCTFail("Wrong state: \(viewModel.state)")
+    XCTAssertEqual(viewModel.state, .loading)
+
+    await viewModel.send(.onAppear)
+
+    guard case .result(let viewState) = viewModel.state else {
+      return XCTFail("Wrong state: \(viewModel.state)")
     }
+    XCTAssertEqual(viewState.credential.colorScheme, colorSchemeMock)
+  }
+
+  @MainActor
+  func testUpdateCredential_afterProtectedClaimsCheckPassed_showsResult() async {
+    viewModel = PresentationRequestReviewViewModel(context: context)
+    await viewModel.send(.onAppear)
+
+    viewModel.updateCredential(with: colorSchemeMock)
+
+    guard case .result(let viewState) = viewModel.state else {
+      return XCTFail("Wrong state: \(viewModel.state)")
+    }
+    XCTAssertEqual(viewState.credential.colorScheme, colorSchemeMock)
   }
 
   func testUpdateCredential_result_updatesCredential() {
@@ -117,55 +132,76 @@ class PresentationRequestReviewViewModelTests: XCTestCase {
     XCTAssertNil(viewModel.destination)
   }
 
-  func testOnAppear_unauthorizedVerification_navigatesToError() async {
-    validateVerificationAuthorizationTrustStatementUseCase.callAsFunctionAuthorizationRequestRequestedClaimsThrowableError =
-      ValidateVerificationAuthorizationTrustStatementUseCaseError.unauthorizedVerification()
+  func testOnAppear_withoutProtectedClaims_showsResultAndCallsValidatorOnce() async {
+    registerMocks()
+    viewModel = PresentationRequestReviewViewModel(context: context)
+    viewModel.updateCredential(with: colorSchemeMock)
 
     await viewModel.send(.onAppear)
 
-    guard case .error(_, nil) = viewModel.destination else {
-      return XCTFail("Expected error destination")
+    guard case .result = viewModel.state else {
+      return XCTFail("Wrong state: \(viewModel.state)")
     }
+    XCTAssertEqual(validateVerificationAuthorizationTrustStatementUseCase.callAsFunctionAuthorizationRequestRequestedClaimsCallsCount, 1)
   }
 
-  func testOnAppear_unauthorizedVerificationWithRedirect_navigatesToErrorWithPresentationResponse() async {
-    let presentationResponse = PresentationResponse(redirectUri: redirectUri)
+  func testOnAppear_unauthorizedVerification_navigatesToGovernanceErrorWithoutShowingConsent() async {
     validateVerificationAuthorizationTrustStatementUseCase.callAsFunctionAuthorizationRequestRequestedClaimsThrowableError =
-      ValidateVerificationAuthorizationTrustStatementUseCaseError.unauthorizedVerification(
-        presentationResponse: presentationResponse)
+      ValidateVerificationAuthorizationTrustStatementUseCaseError.unauthorizedVerification
+    viewModel = PresentationRequestReviewViewModel(context: context)
 
     await viewModel.send(.onAppear)
 
-    guard case .error(_, let destinationResponse) = viewModel.destination else {
+    XCTAssertEqual(viewModel.state, .loading)
+    viewModel.updateCredential(with: colorSchemeMock)
+    XCTAssertEqual(viewModel.state, .loading)
+
+    guard case .error(let dataset, let destinationContext) = viewModel.destination else {
       return XCTFail("Expected error destination")
     }
-    XCTAssertEqual(destinationResponse, presentationResponse)
+    XCTAssertEqual(destinationContext, context)
+    XCTAssertEqual(
+      dataset,
+      ErrorDataset.governanceError(
+        rawErrorCode: GovernanceError.unauthorizedVerification.rawValue,
+        errorDescription: L10n.tkPresentErrorUnauthorizedVerificationSecondary))
+    XCTAssertEqual(dataset.error as? ValidateVerificationAuthorizationTrustStatementUseCaseError, .unauthorizedVerification)
   }
 
-  func testOnAppear_invalidRedirect_navigatesToRedirectErrorView() async {
+  func testOnAppear_unauthorizedVerification_hidesBackButtonWithSeveralCompatibleCredentials() async {
+    let multiContext = AuthorizationRequestContext(
+      authorizationRequestJWS: AuthorizationRequestJWS.Mock.sample,
+      compatibleCredentials: CompatibleCredential.Mock.array)
+    multiContext.selectedCredential = CompatibleCredential.Mock.BIT
     validateVerificationAuthorizationTrustStatementUseCase.callAsFunctionAuthorizationRequestRequestedClaimsThrowableError =
-      PresentationResponseValidationError.invalidRedirectUri
+      ValidateVerificationAuthorizationTrustStatementUseCaseError.unauthorizedVerification
+    viewModel = PresentationRequestReviewViewModel(context: multiContext)
+    XCTAssertFalse(viewModel.isBackButtonHidden)
 
     await viewModel.send(.onAppear)
 
-    guard case .error(let dataset, _) = viewModel.destination else {
-      return XCTFail("Expected error destination")
-    }
-    XCTAssertEqual(dataset.error as? PresentationResponseValidationError, .invalidRedirectUri)
+    XCTAssertTrue(viewModel.isBackButtonHidden)
   }
 
-  func testOnAppear_pvaTSValidatorThrowsError_navigatesToError() async {
+  func testOnAppear_pvaTSValidatorThrowsError_keepsConsentHidden() async {
     validateVerificationAuthorizationTrustStatementUseCase.callAsFunctionAuthorizationRequestRequestedClaimsThrowableError = TestingError.error
+    viewModel = PresentationRequestReviewViewModel(context: context)
 
     await viewModel.send(.onAppear)
+    viewModel.updateCredential(with: colorSchemeMock)
 
-    guard case .result(let state, _) = viewModel.destination else {
+    XCTAssertEqual(viewModel.state, .loading)
+
+    guard case .error(let dataset, let destinationContext) = viewModel.destination else {
       return XCTFail("Expected error destination")
     }
-    guard case .error(let errorEvent) = state else {
-      return XCTFail("Expected error state")
-    }
-    XCTAssertEqual(errorEvent.error() as? TestingError, .error)
+    XCTAssertEqual(destinationContext, context)
+    XCTAssertEqual(
+      dataset,
+      ErrorDataset.governanceError(
+        rawErrorCode: GovernanceError.unauthorizedVerification.rawValue,
+        errorDescription: L10n.tkPresentErrorUnauthorizedVerificationSecondary))
+    XCTAssertEqual(dataset.error as? TestingError, .error)
   }
 
   func testSubmit_Success_stateIsProcessingAndNavigatesToDataTransmitted() async {
@@ -198,7 +234,7 @@ class PresentationRequestReviewViewModelTests: XCTestCase {
       if case .processing = viewModel.state {
         XCTAssertEqual(submitPresentationUseCase.executeContextCallsCount, 1)
         XCTAssertEqual(submitPresentationUseCase.executeContextReceivedContext?.authorizationRequest, context.authorizationRequest)
-        XCTAssertFalse(declinePresentationUseCase.callAsFunctionContextCalled)
+        XCTAssertFalse(declinePresentationUseCase.callAsFunctionContextRecordDeclinedActivityCalled)
         return
       }
     }
@@ -244,11 +280,7 @@ class PresentationRequestReviewViewModelTests: XCTestCase {
   }
 
   func testSubmit_businessExpiredCredential_showsAlert() async {
-    selectCredentialBundleItemUseCase.callAsFunctionClosure = { credential in
-      var bundleItem = credential.bundleItems.first!
-      bundleItem.status = .businessExpired
-      return bundleItem
-    }
+    await presentWithPresentableItem(status: .businessExpired)
 
     if case .result(let oldViewState) = viewModel.state {
       await viewModel.send(.submit(oldViewState, false))
@@ -266,8 +298,7 @@ class PresentationRequestReviewViewModelTests: XCTestCase {
 
   func testSubmit_nonCompliantActor_showsAlert() async {
     context = makeContext(actorCompliance: .notCompliant(nil))
-    viewModel = PresentationRequestReviewViewModel(context: context)
-    viewModel.updateCredential(with: colorSchemeMock)
+    viewModel = await makeAuthorizedViewModel(context: context)
 
     if case .result(let oldViewState) = viewModel.state {
       await viewModel.send(.submit(oldViewState, false))
@@ -285,8 +316,7 @@ class PresentationRequestReviewViewModelTests: XCTestCase {
 
   func testSubmit_nonCompliantActorWithForce_submits() async {
     context = makeContext(actorCompliance: .notCompliant(nil))
-    viewModel = PresentationRequestReviewViewModel(context: context)
-    viewModel.updateCredential(with: colorSchemeMock)
+    viewModel = await makeAuthorizedViewModel(context: context)
 
     if case .result(let oldViewState) = viewModel.state {
       await viewModel.send(.submit(oldViewState, true))
@@ -302,11 +332,7 @@ class PresentationRequestReviewViewModelTests: XCTestCase {
   }
 
   func testSubmit_businessExpiredCredentialWithForce_submits() async {
-    selectCredentialBundleItemUseCase.callAsFunctionClosure = { credential in
-      var bundleItem = credential.bundleItems.first!
-      bundleItem.status = .businessExpired
-      return bundleItem
-    }
+    await presentWithPresentableItem(status: .businessExpired)
 
     if case .result(let oldViewState) = viewModel.state {
       await viewModel.send(.submit(oldViewState, true))
@@ -323,8 +349,7 @@ class PresentationRequestReviewViewModelTests: XCTestCase {
 
   func testSubmit_unregisteredRequest_showsAlert() async {
     context = makeContext(hasVerifiedQuery: false)
-    viewModel = PresentationRequestReviewViewModel(context: context)
-    viewModel.updateCredential(with: colorSchemeMock)
+    viewModel = await makeAuthorizedViewModel(context: context)
 
     if case .result(let oldViewState) = viewModel.state {
       await viewModel.send(.submit(oldViewState, false))
@@ -341,11 +366,7 @@ class PresentationRequestReviewViewModelTests: XCTestCase {
   }
 
   func testSubmit_suspendedCredential_showsAlert() async {
-    selectCredentialBundleItemUseCase.callAsFunctionClosure = { credential in
-      var bundleItem = credential.bundleItems.first!
-      bundleItem.status = .suspended
-      return bundleItem
-    }
+    await presentWithPresentableItem(status: .suspended)
 
     if case .result(let oldViewState) = viewModel.state {
       await viewModel.send(.submit(oldViewState, false))
@@ -436,7 +457,7 @@ class PresentationRequestReviewViewModelTests: XCTestCase {
     }
     XCTAssertEqual(viewState, oldViewState)
     XCTAssertNil(viewModel.alert)
-    XCTAssertFalse(declinePresentationUseCase.callAsFunctionContextCalled)
+    XCTAssertFalse(declinePresentationUseCase.callAsFunctionContextRecordDeclinedActivityCalled)
 
     guard case .result(let state, let destinationContext) = viewModel.destination else {
       return XCTFail("Expected error result state")
@@ -459,14 +480,24 @@ class PresentationRequestReviewViewModelTests: XCTestCase {
     default:
       XCTFail("Expected result state destination")
     }
-    XCTAssertEqual(declinePresentationUseCase.callAsFunctionContextCallsCount, 1)
-    XCTAssertEqual(declinePresentationUseCase.callAsFunctionContextReceivedContext?.authorizationRequest, context.authorizationRequest)
+    XCTAssertEqual(declinePresentationUseCase.callAsFunctionContextRecordDeclinedActivityCallsCount, 1)
+    XCTAssertEqual(declinePresentationUseCase.callAsFunctionContextRecordDeclinedActivityReceivedArguments?.context.authorizationRequest, context.authorizationRequest)
+    XCTAssertEqual(declinePresentationUseCase.callAsFunctionContextRecordDeclinedActivityReceivedArguments?.recordDeclinedActivity, true)
     XCTAssertFalse(submitPresentationUseCase.executeContextCalled)
+  }
+
+  func testDeny_declinesTheItemShownOnConsent() async throws {
+    await viewModel.send(.deny)
+    try await viewModel.denyTask?.value
+
+    let declinedItem = declinePresentationUseCase.callAsFunctionContextRecordDeclinedActivityReceivedArguments?.context.selectedCredential?.presentedItem
+    XCTAssertNotNil(declinedItem)
+    XCTAssertEqual(declinedItem, context.selectedCredential?.presentedItem)
   }
 
   func testDeny_responseWithRedirect_navigatesToDeny() async {
     let presentationResponse = PresentationResponse(redirectUri: redirectUri)
-    declinePresentationUseCase.callAsFunctionContextReturnValue = presentationResponse
+    declinePresentationUseCase.callAsFunctionContextRecordDeclinedActivityReturnValue = presentationResponse
 
     await viewModel.send(.deny)
 
@@ -478,18 +509,18 @@ class PresentationRequestReviewViewModelTests: XCTestCase {
   }
 
   func testDeny_invalidRedirect_navigatesToRedirectErrorView() async {
-    declinePresentationUseCase.callAsFunctionContextThrowableError = PresentationResponseValidationError.invalidRedirectUri
+    declinePresentationUseCase.callAsFunctionContextRecordDeclinedActivityThrowableError = PresentationResponseValidationError.invalidRedirectUri
 
     await viewModel.send(.deny)
 
-    guard case .error(let dataset, _) = viewModel.destination else {
+    guard case .error(let dataset, nil) = viewModel.destination else {
       return XCTFail("Expected error destination")
     }
     XCTAssertEqual(dataset.error as? PresentationResponseValidationError, .invalidRedirectUri)
   }
 
   func testDeny_useCaseThrowsError_navigatesToDeny() async throws {
-    declinePresentationUseCase.callAsFunctionContextThrowableError = TestingError.error
+    declinePresentationUseCase.callAsFunctionContextRecordDeclinedActivityThrowableError = TestingError.error
 
     await viewModel.send(.deny)
     try await viewModel.denyTask?.value
@@ -512,15 +543,38 @@ class PresentationRequestReviewViewModelTests: XCTestCase {
   private var context: AuthorizationRequestContext!
   private var submitPresentationUseCase: SubmitPresentationUseCaseProtocolSpy!
   private var declinePresentationUseCase: DeclinePresentationUseCaseProtocolSpy!
-  private var selectCredentialBundleItemUseCase: SelectCredentialBundleItemUseCaseProtocolSpy!
   private var validateVerificationAuthorizationTrustStatementUseCase: ValidateVerificationAuthorizationTrustStatementUseCaseProtocolSpy!
 
-  private func makeContext(hasVerifiedQuery: Bool = true, actorCompliance: ActorCompliance = .compliant) -> AuthorizationRequestContext {
+  private func makeAuthorizedViewModel(context: AuthorizationRequestContext) async -> PresentationRequestReviewViewModel {
+    let viewModel = PresentationRequestReviewViewModel(context: context)
+    await viewModel.send(.onAppear)
+    viewModel.updateCredential(with: colorSchemeMock)
+    return viewModel
+  }
+
+  private func makeContext(
+    hasVerifiedQuery: Bool = true,
+    actorCompliance: ActorCompliance = .compliant,
+    compatibleCredential: CompatibleCredential = .Mock.BIT)
+    -> AuthorizationRequestContext
+  {
     let jws = hasVerifiedQuery ? AuthorizationRequestJWS.Mock.sample : AuthorizationRequestJWS.Mock.identityTrustedWithoutVerifiedQuery
     return AuthorizationRequestContext(
       authorizationRequestJWS: jws,
-      compatibleCredentials: [CompatibleCredential.Mock.BIT],
+      compatibleCredentials: [compatibleCredential],
       actorCompliance: actorCompliance)
+  }
+
+  private func presentWithPresentableItem(status: CredentialStatus) async {
+    var credential = CompatibleCredential.Mock.BIT.credential
+    let index = credential.bundleItems.firstIndex { $0.id == credential.nextPresentableBundleItemId }!
+    credential.bundleItems[index].status = status
+    context = makeContext(compatibleCredential: CompatibleCredential(
+      credential: credential,
+      requestedPaths: CompatibleCredential.Mock.BIT.requestedPaths,
+      presentingPaths: CompatibleCredential.Mock.BIT.presentingPaths,
+      dcqlQueryId: CompatibleCredential.Mock.BIT.dcqlQueryId))
+    viewModel = await makeAuthorizedViewModel(context: context)
   }
 
   private func registerMocks() {
@@ -528,16 +582,10 @@ class PresentationRequestReviewViewModelTests: XCTestCase {
     self.submitPresentationUseCase = submitPresentationUseCase
     let declinePresentationUseCase = DeclinePresentationUseCaseProtocolSpy()
     self.declinePresentationUseCase = declinePresentationUseCase
-    let selectCredentialBundleItemUseCase = SelectCredentialBundleItemUseCaseProtocolSpy()
-    self.selectCredentialBundleItemUseCase = selectCredentialBundleItemUseCase
     let validateVerificationAuthorizationTrustStatementUseCase = ValidateVerificationAuthorizationTrustStatementUseCaseProtocolSpy()
     self.validateVerificationAuthorizationTrustStatementUseCase = validateVerificationAuthorizationTrustStatementUseCase
-    selectCredentialBundleItemUseCase.callAsFunctionClosure = { credential in
-      credential.bundleItems.first!
-    }
     Container.shared.submitPresentationUseCase.register { submitPresentationUseCase }
     Container.shared.declinePresentationUseCase.register { declinePresentationUseCase }
-    Container.shared.selectCredentialBundleItemUseCase.register { selectCredentialBundleItemUseCase }
     Container.shared.validateVerificationAuthorizationTrustStatementUseCase.register { validateVerificationAuthorizationTrustStatementUseCase }
 
     submitPresentationUseCase.executeContextReturnValue = .just(.success(nil))

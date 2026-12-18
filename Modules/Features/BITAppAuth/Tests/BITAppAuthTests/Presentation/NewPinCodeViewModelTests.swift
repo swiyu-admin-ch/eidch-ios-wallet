@@ -73,7 +73,7 @@ struct NewPinCodeViewModelTests {
 
     viewModel.submit()
 
-    #expect(viewModel.errorMessage == L10n.globalPasswordInputErrorTooLong(2048))
+    #expect(viewModel.errorMessage == L10n.tkGlobalPasswordInputErrorTooLong(2048))
     #expect(!router.confirmNewPinCodeCalled)
     #expect(router.context.newPinCode == nil)
   }

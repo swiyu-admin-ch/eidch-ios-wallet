@@ -81,6 +81,40 @@ struct ActivityDetailViewModelTests {
   }
 
   @Test
+  func onColorScheme_useCaseThrowsError_logsTheErrorOnce() async {
+    getActivityDetailUseCaseSpy.callAsFunctionThrowableError = TestingError.error
+
+    await viewModel.send(.onColorSchemeChange(colorScheme: colorSchemeMock))
+
+    #expect(analyticsSpy.logErrorEventCallsCount == 1)
+  }
+
+  @Test
+  func onColorScheme_afterAFailure_loadsAgain() async {
+    getActivityDetailUseCaseSpy.callAsFunctionThrowableError = TestingError.error
+    await viewModel.send(.onColorSchemeChange(colorScheme: "light"))
+    getActivityDetailUseCaseSpy.callAsFunctionThrowableError = nil
+
+    await viewModel.send(.onColorSchemeChange(colorScheme: "dark"))
+
+    #expect(getActivityDetailUseCaseSpy.callAsFunctionCallsCount == 2)
+    #expect(viewModel.state.result != nil)
+  }
+
+  @Test
+  func onColorScheme_changesAgain_remapsWithoutLoadingAgain() async throws {
+    await viewModel.send(.onColorSchemeChange(colorScheme: "light"))
+    let lightResult = try #require(viewModel.state.result)
+
+    await viewModel.send(.onColorSchemeChange(colorScheme: "dark"))
+
+    let darkResult = try #require(viewModel.state.result)
+    #expect(getActivityDetailUseCaseSpy.callAsFunctionCallsCount == 1)
+    #expect(darkResult.credential == ActivityCredentialViewModel(detail: Self.activityDetailMock, colorScheme: "dark"))
+    #expect(lightResult.credential == ActivityCredentialViewModel(detail: Self.activityDetailMock, colorScheme: "light"))
+  }
+
+  @Test
   func onColorScheme_issuanceEvidence_resolvesIssuanceReportDestination() async {
     await viewModel.send(.onColorSchemeChange(colorScheme: colorSchemeMock))
 

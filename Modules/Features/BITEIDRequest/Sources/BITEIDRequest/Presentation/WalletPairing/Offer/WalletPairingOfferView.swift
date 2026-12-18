@@ -17,22 +17,29 @@ struct WalletPairingOfferView: View {
   // MARK: Internal
 
   var body: some View {
-    InformationView2(
-      contents: [
-        .heroCard { card() },
-        .title(L10n.tkWalletPairingDevicePairingQRCodePrimary, identifier: "primaryText"),
-        .body(L10n.tkWalletPairingDevicePairingQRCodeSecondary, identifier: "secondaryText"),
-      ],
-      actions: actions)
-      .background(ThemingAssets.Background.primary.swiftUIColor)
-      .task {
-        await viewModel.fetchPairingQRCode()
+    InformationView {
+      InformationHero(isDecorative: false) { card }
+    } content: {
+      InformationTitle(L10n.eidRequestWalletPairingOverviewTitle)
+      InformationBody(L10n.eidRequestWalletPairingOverviewBody)
+    } actions: {
+      if viewModel.walletPairingPollingManager.isPolling {
+        pollingStatusView
       }
-      .toolbar(.visible)
-      .defaultEidRequestToolbar(onClose: { viewModel.walletPairingPollingManager.stopPolling() })
-      .navigate(to: $viewModel.destination)
-      .navigationCheckpoint(EIDRequestCheckpoints.walletPairingOffer)
-      .navigationDismiss(trigger: $viewModel.isNavigationCloseTriggered)
+      InformationButton(L10n.tkGlobalClose, identifier: InformationButton.secondaryButton) {
+        viewModel.close()
+      }
+      .buttonStyle(.secondary)
+    }
+    .background(ThemingAssets.Background.primary.swiftUIColor)
+    .task {
+      await viewModel.fetchPairingQRCode()
+    }
+    .toolbar(.visible)
+    .defaultEidRequestToolbar(onClose: { viewModel.walletPairingPollingManager.stopPolling() })
+    .navigate(to: $viewModel.destination)
+    .navigationCheckpoint(EIDRequestCheckpoints.walletPairingOffer)
+    .navigationDismiss(trigger: $viewModel.isNavigationCloseTriggered)
   }
 
   // MARK: Private
@@ -44,33 +51,18 @@ struct WalletPairingOfferView: View {
 
 extension WalletPairingOfferView {
 
-  @ViewBuilder
-  private var actions: [InformationView2.ActionType] {
-    var actions = [InformationView2.ActionType]()
-
-    if viewModel.walletPairingPollingManager.isPolling {
-      actions.append(.anyView { pollingStatusView() })
-    }
-
-    actions.append(.secondary(L10n.tkGlobalClose, { _ in
-      viewModel.close()
-    }))
-
-    return actions
-  }
-
-  private func card() -> some View {
+  private var card: some View {
     Card(background: .color(ThemingAssets.Background.secondary.swiftUIColor)) {
       switch viewModel.state {
-      case .loading: loadingView()
-      case .error: errorView()
-      case .result: qrCodeView()
+      case .loading: loadingView
+      case .error: errorView
+      case .result: qrCodeView
       }
     }
     .disableAXResizing()
   }
 
-  private func errorView() -> some View {
+  private var errorView: some View {
     VStack(spacing: .x6) {
       VStack {
         Assets.emergency.swiftUIImage
@@ -91,26 +83,26 @@ extension WalletPairingOfferView {
     .frame(maxWidth: qrCodeSize)
   }
 
-  private func loadingView() -> some View {
+  private var loadingView: some View {
     ProgressView()
       .controlSize(.large)
   }
 
   @ViewBuilder
-  private func qrCodeView() -> some View {
+  private var qrCodeView: some View {
     if case .result(let imageData) = viewModel.state {
       Image(data: imageData)?
         .resizable()
         .frame(width: qrCodeSize, height: qrCodeSize)
-        .accessibilityLabel(L10n.tkWalletPairingDevicePairingQRCodeQrCodeAlt)
+        .accessibilityLabel(L10n.eidRequestWalletPairingOverviewQrCodeAlt)
     }
   }
 
-  private func pollingStatusView() -> some View {
+  private var pollingStatusView: some View {
     HStack {
       ProgressView()
 
-      Text(L10n.tkWalletPairingDevicePairingQRCodeFetchDeviceBody)
+      Text(L10n.eidRequestWalletPairingOverviewLoadingBody)
         .font(.custom.body)
         .foregroundStyle(ThemingAssets.Label.secondary.swiftUIColor)
         .multilineTextAlignment(.leading)

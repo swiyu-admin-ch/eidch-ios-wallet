@@ -26,11 +26,30 @@ extension VerifiableCredential: Mockable {
     public static let multiCluster: VerifiableCredential = Mocker.decode(fromFile: "credential-database-multi-cluster", bundle: .module)
     public static let nestedCluster: VerifiableCredential = Mocker.decode(fromFile: "credential-database-nested-cluster", bundle: .module)
     public static let simpleTypedCluster: VerifiableCredential = Mocker.decode(fromFile: "credential-database-simple-typed-cluster", bundle: .module)
+    public static let sampleMedia = (Mocker.decode(fromFile: "credential-database-sample", bundle: .module) as IssuanceData).rawCredentialData.media
 
     // MARK: Internal
 
     struct File {
       static let displaysAdditional = "credential-database-locale-additional"
+    }
+
+    // MARK: Private
+
+    private struct IssuanceData: Decodable {
+      struct RawCredentialData: Decodable {
+        let rawOIDMetadata: Data?
+        let rawOcaBundle: Data?
+
+        var media: [CredentialMedia] {
+          [
+            rawOIDMetadata.map { CredentialMedia(kind: .issuerMetadata, mimeType: MimeType.json.rawValue, data: $0) },
+            rawOcaBundle.map { CredentialMedia(kind: .ocaBundle, mimeType: MimeType.json.rawValue, data: $0) },
+          ].compactMap { $0 }
+        }
+      }
+
+      let rawCredentialData: RawCredentialData
     }
 
   }

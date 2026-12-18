@@ -124,12 +124,12 @@ struct ActivityDetailView: View {
               .foregroundStyle(ThemingAssets.Label.secondary.swiftUIColor)
           }
 
-          if let status = credential.displayedStatus {
-            CredentialStatusBadge(label: status.statusText(), image: status.statusImage)
+          if let status = credential.displayedStatus, let text = credential.displayedStatusText {
+            CredentialStatusBadge(label: text, image: status.statusImage)
               .badgeType(.plain(status.statusBadgeStyle))
               .font(.custom.caption1)
               .padding(.top, 2)
-              .accessibilityLabel(status.statusTextAlt())
+              .accessibilityLabel(credential.displayedStatusTextAlt ?? text)
           }
         }
         .accessibilityElement(children: .combine)
@@ -160,6 +160,6 @@ struct ActivityDetailView: View {
 
 #if DEBUG
 #Preview {
-  ActivityDetailView(Activity.Mock.default.id)
+  ActivityDetailView(UUID())
 }
 #endif

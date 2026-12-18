@@ -15,7 +15,7 @@ public enum CredentialStatus: String, Codable, CaseIterable, Sendable {
 
   // MARK: Lifecycle
 
-  public init(_ status: BundleItemEntity.CredentialStatus) {
+  public init(_ status: ActivityBundleItemEntity.CredentialStatus) {
     switch status {
     case .valid:
       self = .valid
@@ -37,7 +37,7 @@ public enum CredentialStatus: String, Codable, CaseIterable, Sendable {
   }
 }
 
-extension BundleItemEntity.CredentialStatus {
+extension ActivityBundleItemEntity.CredentialStatus {
 
   public init(_ status: CredentialStatus) {
     switch status {

@@ -26,7 +26,6 @@ public class PresentationRequestReviewViewModel: ViewModel {
       fatalError("No selected credential")
     }
     self.credential = credential
-    isBackButtonHidden = context.compatibleCredentials.count <= 1
   }
 
   // MARK: Internal
@@ -37,13 +36,15 @@ public class PresentationRequestReviewViewModel: ViewModel {
     case onAppear
   }
 
-  let isBackButtonHidden: Bool
-
   private(set) var state = PresentationRequestReviewState.loading
   var alert: PresentationRequestReviewAlert?
   var destination: PresentationDestinations?
 
   private(set) var denyTask: Task<Void, Error>?
+
+  var isBackButtonHidden: Bool {
+    context.compatibleCredentials.count <= 1 || protectedClaimsCheck == .blocked
+  }
 
   func send(_ event: Event) async {
     switch event {
@@ -57,14 +58,11 @@ public class PresentationRequestReviewViewModel: ViewModel {
   }
 
   func updateCredential(with colorScheme: String) {
+    self.colorScheme = colorScheme
+
     switch state {
     case .loading:
-      let viewState = PresentationRequestReviewState.Result(
-        credential: credential,
-        verifierDisplay: verifierDisplay,
-        colorScheme: colorScheme,
-        hasVerifiedQuery: context.hasVerifiedQuery)
-      state = .result(viewState)
+      showConsentIfAuthorized()
     case .result(let viewState):
       let credential = VerifiableCredentialViewModel(credential: viewState.credential.credential, colorScheme: colorScheme)
       state = .result(viewState.changing(\.credential, to: credential))
@@ -76,14 +74,21 @@ public class PresentationRequestReviewViewModel: ViewModel {
 
   // MARK: Private
 
+  private enum ProtectedClaimsCheck {
+    case pending
+    case authorized
+    case blocked
+  }
+
   private let credential: CompatibleCredential
   private var context: AuthorizationRequestContext
+  private var colorScheme: String?
+  private var protectedClaimsCheck = ProtectedClaimsCheck.pending
 
   @ObservationIgnored @Injected(\.submitPresentationUseCase) private var submitPresentationUseCase: SubmitPresentationUseCaseProtocol
   @ObservationIgnored @Injected(\.declinePresentationUseCase) private var declinePresentationUseCase: DeclinePresentationUseCaseProtocol
   @ObservationIgnored @Injected(\.preferredUserLanguageCodes) private var preferredUserLanguageCodes: [UserLanguageCode]
   @ObservationIgnored @Injected(\.loadingMessageDelay) private var loadingMessageDelay: Double
-  @ObservationIgnored @Injected(\.selectCredentialBundleItemUseCase) private var selectCredentialBundleItemUseCase: SelectCredentialBundleItemUseCaseProtocol
   @ObservationIgnored @Injected(\.validateVerificationAuthorizationTrustStatementUseCase) private var validateVerificationAuthorizationTrustStatementUseCase
 
   private var reviewAlert: PresentationRequestReviewAlert? {
@@ -95,7 +100,7 @@ public class PresentationRequestReviewViewModel: ViewModel {
       return .unregisteredRequest
     }
 
-    guard let bundleItem = try? selectCredentialBundleItemUseCase(credential.credential) else { return nil }
+    guard let bundleItem = credential.presentedItem else { return nil }
     switch bundleItem.status {
     case .businessExpired:
       return .businessExpiredCredential
@@ -112,23 +117,32 @@ public class PresentationRequestReviewViewModel: ViewModel {
 
   private func validateProtectedClaims() async {
     do {
-      try await validateVerificationAuthorizationTrustStatementUseCase(authorizationRequest: context.authorizationRequest, requestedClaims: credential.presentingPaths)
-    } catch let error as ValidateVerificationAuthorizationTrustStatementUseCaseError {
-      switch error {
-      case .unauthorizedVerification(let presentationResponse):
-        destination = .error(
-          .governanceError(
-            rawErrorCode: GovernanceError.unauthorizedVerification.rawValue,
-            errorDescription: L10n.tkPresentErrorUnauthorizedVerificationSecondary),
-          presentationResponse)
-      }
-    } catch let error as PresentationResponseValidationError {
-      let errorEvent = log(error)
-      destination = .error(ErrorDataset.createInvalidRedirectUri(errorEvent), nil)
+      try await validateVerificationAuthorizationTrustStatementUseCase(
+        authorizationRequest: context.authorizationRequest,
+        requestedClaims: credential.presentingPaths)
+      protectedClaimsCheck = .authorized
+      showConsentIfAuthorized()
     } catch {
+      protectedClaimsCheck = .blocked
       let errorEvent = log(error)
-      destination = .result(.error(errorEvent), context)
+      destination = .error(
+        .governanceError(
+          rawErrorCode: GovernanceError.unauthorizedVerification.rawValue,
+          errorDescription: L10n.tkPresentErrorUnauthorizedVerificationSecondary,
+          errorEvent: errorEvent),
+        context)
     }
+  }
+
+  private func showConsentIfAuthorized() {
+    guard protectedClaimsCheck == .authorized, let colorScheme else { return }
+
+    let viewState = PresentationRequestReviewState.Result(
+      credential: credential,
+      verifierDisplay: verifierDisplay,
+      colorScheme: colorScheme,
+      hasVerifiedQuery: context.hasVerifiedQuery)
+    state = .result(viewState)
   }
 
   private func submit(_ result: PresentationRequestReviewState.Result, force: Bool = false) async {

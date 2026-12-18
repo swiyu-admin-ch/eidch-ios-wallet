@@ -85,7 +85,8 @@ final class NonComplianceRepositoryTests: XCTestCase {
 
     XCTAssertEqual(mapperSpy.mapDidCallsCount, 1)
     XCTAssertEqual(mapperSpy.mapDidReceivedDid, subjectDidMock)
-    XCTAssertEqual(result, .notCompliant(NonComplianceTrustListStatementJWT.Mock.notCompliantReason))
+    XCTAssertEqual(result.compliance, .notCompliant(NonComplianceTrustListStatementJWT.Mock.notCompliantReason))
+    XCTAssertEqual(result.statement, NonComplianceTrustListStatementJWT.Mock.rawJWSData)
   }
 
   func testFetchActorCompliance_isNotListed_success() async throws {
@@ -96,7 +97,8 @@ final class NonComplianceRepositoryTests: XCTestCase {
 
     let result = try await repository.fetchActorCompliance(for: notListedDid)
 
-    XCTAssertEqual(result, .compliant)
+    XCTAssertEqual(result.compliance, .compliant)
+    XCTAssertEqual(result.statement, NonComplianceTrustListStatementJWT.Mock.rawJWSData)
   }
 
   func testFetchActorCompliance_emptyList_success() async throws {
@@ -108,7 +110,8 @@ final class NonComplianceRepositoryTests: XCTestCase {
 
     let result = try await repository.fetchActorCompliance(for: notListedDid)
 
-    XCTAssertEqual(result, .compliant)
+    XCTAssertEqual(result.compliance, .compliant)
+    XCTAssertEqual(result.statement, NonComplianceTrustListStatementJWT.Mock.rawJWSData)
   }
 
   func testFetchActorCompliance_urlMapperThrows_throws() async throws {

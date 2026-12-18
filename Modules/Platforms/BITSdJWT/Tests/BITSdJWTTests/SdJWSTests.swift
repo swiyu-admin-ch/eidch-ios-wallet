@@ -7,7 +7,7 @@ import XCTest
 @testable import BITSdJWT
 @testable import BITTestingCore
 
-// MARK: - SdJWSDecoderTests
+// MARK: - SdJWSTests
 
 final class SdJWSTests: XCTestCase {
 
@@ -169,28 +169,35 @@ final class SdJWSTests: XCTestCase {
     XCTAssertTrue(splitSdJwt.contains(ComplexJWT.Mock.objectPartlyDisclosedDisclosure1_3_2))
   }
 
+  func testCreateSelectiveDisclosure_arrayElement_returnsOnlyElementAndParentDisclosures() throws {
+    let sdJws = try decoder.decode(ComplexJWT.self, from: ComplexJWT.Mock.data)
+    let requested = [ComplexJWT.PartlyDisclosedObject.key3Path + [.index(1)]]
+
+    let presentation = sdJws.createSelectiveDisclosure(for: requested)
+
+    let components = presentation.split(separator: SdJWSDecoder.sdJWTSeparator).map(String.init)
+    XCTAssertEqual(components.first, sdJws.rawJWS)
+    XCTAssertEqual(components.count, 3)
+    XCTAssertEqual(Set(components.dropFirst()), [
+      ComplexJWT.Mock.objectPartlyDisclosedDisclosure1_3,
+      ComplexJWT.Mock.objectPartlyDisclosedDisclosure1_3_2,
+    ])
+  }
+
   func testGetPresentingPaths_withComplexObjectRequiringNestedObject_ReturnsAllPathsInNestedObject() throws {
     let sdJws = try decoder.decode(ComplexJWT.self, from: ComplexJWT.Mock.data)
 
     let result = sdJws.getPresentingPaths(for: [[.string("key_object_partly_disclosed")]])
 
-    XCTAssertEqual(result.count, 13)
-    XCTAssertTrue(result.contains(ComplexJWT.PartlyDisclosedObject.key2Path))
-    XCTAssertTrue(result.contains(ComplexJWT.PartlyDisclosedObject.key3Path + [.null]))
-
-    XCTAssertTrue(result.contains(ComplexJWT.PartlyDisclosedObject12.key1Path))
-    XCTAssertTrue(result.contains(ComplexJWT.PartlyDisclosedObject12.key2Path))
-    XCTAssertTrue(result.contains(ComplexJWT.PartlyDisclosedObject12.key3Path + [.null]))
-
-    XCTAssertTrue(result.contains(ComplexJWT.PartlyDisclosedObject12.key3Path + [.index(0)]))
-    XCTAssertTrue(result.contains(ComplexJWT.PartlyDisclosedObject12.key3Path + [.index(1)]))
-    XCTAssertTrue(result.contains(ComplexJWT.PartlyDisclosedObject123.getKeyPath(index: 0) + [.null]))
-    XCTAssertTrue(result.contains(ComplexJWT.PartlyDisclosedObject123.getKeyPath(index: 1) + [.null]))
-    XCTAssertTrue(result.contains(ComplexJWT.PartlyDisclosedObject123.getKeyPath(index: 0) + [.index(0)]))
-    XCTAssertTrue(result.contains(ComplexJWT.PartlyDisclosedObject123.getKeyPath(index: 1) + [.index(0)]))
-
-    XCTAssertTrue(result.contains(ComplexJWT.PartlyDisclosedObject.key3Path + [.index(0)]))
-    XCTAssertTrue(result.contains(ComplexJWT.PartlyDisclosedObject.key3Path + [.index(1)]))
+    XCTAssertEqual(result.count, 6)
+    XCTAssertEqual(Set(result), [
+      ComplexJWT.PartlyDisclosedObject12.key1Path,
+      ComplexJWT.PartlyDisclosedObject12.key2Path,
+      ComplexJWT.PartlyDisclosedObject123.getKeyPath(index: 0) + [.index(0)],
+      ComplexJWT.PartlyDisclosedObject123.getKeyPath(index: 1) + [.index(0)],
+      ComplexJWT.PartlyDisclosedObject.key3Path + [.index(0)],
+      ComplexJWT.PartlyDisclosedObject.key3Path + [.index(1)],
+    ])
   }
 
   func testGetPresentingPaths_withComplexObjectRequiringPartsOfObject_ReturnsOnlyPartialPaths() throws {
@@ -203,18 +210,37 @@ final class SdJWSTests: XCTestCase {
 
     let result = sdJws.getPresentingPaths(for: paths)
 
-    XCTAssertEqual(result.count, 10)
+    XCTAssertEqual(result.count, 5)
+    XCTAssertEqual(Set(result), [
+      ComplexJWT.PartlyDisclosedObject12.key1Path,
+      ComplexJWT.PartlyDisclosedObject12.key2Path,
+      ComplexJWT.PartlyDisclosedObject123.getKeyPath(index: 0) + [.index(0)],
+      ComplexJWT.PartlyDisclosedObject.key3Path + [.index(0)],
+      ComplexJWT.PartlyDisclosedObject.key3Path + [.index(1)],
+    ])
+  }
 
-    XCTAssertTrue(result.contains(ComplexJWT.PartlyDisclosedObject.key2Path))
-    XCTAssertTrue(result.contains(ComplexJWT.PartlyDisclosedObject12.key1Path))
-    XCTAssertTrue(result.contains(ComplexJWT.PartlyDisclosedObject12.key2Path))
-    XCTAssertTrue(result.contains(ComplexJWT.PartlyDisclosedObject12.key3Path + [.null]))
-    XCTAssertTrue(result.contains(ComplexJWT.PartlyDisclosedObject12.key3Path + [.index(0)]))
-    XCTAssertTrue(result.contains(ComplexJWT.PartlyDisclosedObject123.getKeyPath(index: 0) + [.null]))
-    XCTAssertTrue(result.contains(ComplexJWT.PartlyDisclosedObject123.getKeyPath(index: 0) + [.index(0)]))
-    XCTAssertTrue(result.contains(ComplexJWT.PartlyDisclosedObject.key3Path + [.null]))
-    XCTAssertTrue(result.contains(ComplexJWT.PartlyDisclosedObject.key3Path + [.index(0)]))
-    XCTAssertTrue(result.contains(ComplexJWT.PartlyDisclosedObject.key3Path + [.index(1)]))
+  func testGetPresentingPaths_arrayElement_returnsOnlyRequestedPath() throws {
+    let sdJws = try decoder.decode(ComplexJWT.self, from: ComplexJWT.Mock.data)
+    let requested = [ComplexJWT.PartlyDisclosedObject.key3Path + [.index(1)]]
+
+    let presenting = sdJws.getPresentingPaths(for: requested)
+
+    XCTAssertEqual(presenting, requested)
+  }
+
+  func testGetPresentingPaths_arrayWildcard_returnsElements() throws {
+    let sdJws = try decoder.decode(ComplexJWT.self, from: ComplexJWT.Mock.data)
+    let array = ComplexJWT.PartlyDisclosedObject.key3Path
+    let requested = [array + [.null]]
+
+    XCTAssertEqual(Set(sdJws.getPresentingPaths(for: requested)), [array + [.index(0)], array + [.index(1)]])
+    let presentation = sdJws.createSelectiveDisclosure(for: requested)
+    XCTAssertEqual(Set(presentation.split(separator: "~").dropFirst().map(String.init)), [
+      ComplexJWT.Mock.objectPartlyDisclosedDisclosure1_3,
+      ComplexJWT.Mock.objectPartlyDisclosedDisclosure1_3_1,
+      ComplexJWT.Mock.objectPartlyDisclosedDisclosure1_3_2,
+    ])
   }
 
   // MARK: Private

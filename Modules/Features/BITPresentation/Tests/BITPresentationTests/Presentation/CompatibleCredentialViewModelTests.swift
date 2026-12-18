@@ -41,10 +41,14 @@ struct CompatibleCredentialViewModelTests {
     #expect(destinationContext == context)
   }
 
-  @Test
-  func didSelect_unverifiedQuery_navigatesAndSelectsCredential() {
+  @Test(arguments: [PresentationTransport.network, .proximity])
+  func didSelect_unverifiedQuery_navigatesAndSelectsCredential(transport: PresentationTransport) {
     let selectedCredential = CompatibleCredential.Mock.diploma
-    let context = AuthorizationRequestContext(authorizationRequestJWS: .Mock.identityTrustedWithoutVerifiedQuery, compatibleCredentials: [.Mock.BIT, selectedCredential])
+    let context = AuthorizationRequestContext(
+      authorizationRequestJWS: .Mock.identityTrustedWithoutVerifiedQuery,
+      compatibleCredentials: [.Mock.BIT, selectedCredential],
+      hasVerifiedQuery: false,
+      transport: transport)
     #expect(context.selectedCredential == nil)
     let viewModel = CompatibleCredentialViewModel(context: context)
 

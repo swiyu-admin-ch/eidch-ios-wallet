@@ -1,4 +1,5 @@
 import BITAnyCredentialFormat
+import BITCore
 import BITCredentialShared
 import BITOca
 import BITOpenID
@@ -48,10 +49,15 @@ struct CredentialGenerator: CredentialGeneratorProtocol {
       metadataWrapper: metadataWrapper,
       authentication: authentication)
 
-    if let ocaBundle {
-      return try ocaCredentialGenerator.generate(for: credentialsWithKeyBinding, ocaBundle: ocaBundle, context: context)
+    var credential = if let ocaBundle {
+      try ocaCredentialGenerator.generate(for: credentialsWithKeyBinding, ocaBundle: ocaBundle, context: context)
+    } else {
+      try metadataCredentialGenerator.generate(for: credentialsWithKeyBinding, selectedCredential: metadataWrapper.selectedCredential, context: context)
     }
-    return try metadataCredentialGenerator.generate(for: credentialsWithKeyBinding, selectedCredential: metadataWrapper.selectedCredential, context: context)
+
+    let credentialJson = try credentialsWithKeyBinding.first.map { try CredentialMedia.credentialJsonMedia(for: $0.credential) }
+    credential.media = context.medias + [credentialJson].compactMap { $0 }
+    return credential
   }
 
   func generateDeferred(
@@ -69,7 +75,7 @@ struct CredentialGenerator: CredentialGeneratorProtocol {
       metadataWrapper: metadataWrapper,
       authentication: authentication)
 
-    return if let ocaBundle {
+    var credential = if let ocaBundle {
       try ocaCredentialGenerator.generateDeferred(
         deferredCredentialContext,
         keyBindings: keyBindings,
@@ -82,6 +88,13 @@ struct CredentialGenerator: CredentialGeneratorProtocol {
         selectedCredential: metadataWrapper.selectedCredential,
         context: context)
     }
+
+    credential.issuerDid = metadataWrapper.metadataJws.header.keyIdentifier?
+      .split(separator: "#", maxSplits: 1)
+      .first
+      .map(String.init)
+    credential.media = context.medias
+    return credential
   }
 
   // MARK: Private
@@ -89,6 +102,7 @@ struct CredentialGenerator: CredentialGeneratorProtocol {
   @Injected(\.ocaBundler) private var ocaBundler
   @Injected(\.ocaCredentialGenerator) private var ocaCredentialGenerator
   @Injected(\.metadataCredentialGenerator) private var metadataCredentialGenerator
+  @Injected(\.issuerDisplayGenerator) private var issuerDisplayGenerator
 
   private func generateContext(
     rawOcaBundle: RawOcaBundle?,
@@ -98,12 +112,11 @@ struct CredentialGenerator: CredentialGeneratorProtocol {
     -> (CredentialGeneratorContext, OcaBundle?)
   {
     let id = UUID()
-    let issuerDisplays = try createIssuerDisplays(from: metadataWrapper.credentialIssuerMetadata)
+    let identityTrustStatement = try identityTrustStatement(of: metadataWrapper.credentialIssuerMetadata)
+    let issuerDisplays = issuerDisplayGenerator(
+      metadataDisplays: metadataWrapper.credentialIssuerMetadata.display,
+      entityNames: identityTrustStatement.payload.entityNames.getAllDisplays())
     let ocaBundle = rawOcaBundle.flatMap { try? ocaBundler.createOcaBundle($0) }
-    let rawCredentialData = RawCredentialData(
-      rawOIDMetadata: metadataWrapper.rawData,
-      rawOcaBundle: rawOcaBundle,
-      rawVcSchema: rawVcSchema)
     let batchData = createBatchData(batchSize: metadataWrapper.credentialIssuerMetadata.batchCredentialIssuance?.batchSize)
 
     return (
@@ -114,8 +127,29 @@ struct CredentialGenerator: CredentialGeneratorProtocol {
         batchData: batchData,
         authentication: authentication,
         issuerDisplays: issuerDisplays,
-        rawCredentialData: rawCredentialData),
+        medias: createMedias(
+          metadataWrapper: metadataWrapper,
+          rawOcaBundle: rawOcaBundle,
+          rawVcSchema: rawVcSchema,
+          identityTrustStatement: CredentialMedia.identityTrustStatementMedia(identityTrustStatement))),
       ocaBundle)
+  }
+
+  private func createMedias(
+    metadataWrapper: CredentialIssuerMetadataWrapper,
+    rawOcaBundle: RawOcaBundle?,
+    rawVcSchema: VcSchema?,
+    identityTrustStatement: CredentialMedia?)
+    -> [CredentialMedia]
+  {
+    let issuerMetadata = CredentialMedia(
+      kind: .issuerMetadata,
+      mimeType: MimeType.jwt.rawValue,
+      data: Data(metadataWrapper.metadataJws.rawJWS.utf8))
+    let ocaBundle = rawOcaBundle.map { CredentialMedia(kind: .ocaBundle, mimeType: MimeType.json.rawValue, data: $0) }
+    let vcSchema = rawVcSchema.map { CredentialMedia(kind: .jsonSchema, mimeType: MimeType.json.rawValue, data: $0) }
+
+    return [issuerMetadata, ocaBundle, vcSchema, identityTrustStatement].compactMap { $0 }
   }
 
   private func createBatchData(batchSize: Int?) -> BatchData? {
@@ -126,32 +160,11 @@ struct CredentialGenerator: CredentialGeneratorProtocol {
     return BatchData(batchSize: batchSize)
   }
 
-  private func createIssuerDisplays(from issuerMetadata: CredentialIssuerMetadata) throws -> [CredentialIssuerDisplay] {
+  private func identityTrustStatement(of issuerMetadata: CredentialIssuerMetadata) throws -> IdentityTrustStatement {
     guard let trustStatement = issuerMetadata.identityTrustStatement else {
       throw GovernanceError.unverifiedActor
     }
-    let issuerNames = trustStatement.payload.entityNames.getAllDisplays()
-    let metadataDisplays = issuerMetadata.display ?? []
-    return issuerNames.keys
-      .sorted()
-      .map { locale in
-        CredentialIssuerDisplay(
-          locale: locale,
-          name: issuerNames[locale],
-          image: displayImage(for: locale, in: metadataDisplays))
-      }
+    return trustStatement
   }
 
-  private func displayImage(for locale: String, in displays: [CredentialIssuerMetadata.Display]) -> Data? {
-    if let exactMatch = displays.first(where: { $0.locale == locale }) {
-      return exactMatch.logo?.url?.dataURLData
-    }
-
-    let prefixMatch = displays.first { display in
-      guard let displayLocale = display.locale else { return false }
-      // we cannot know if the entity name locale or metadata locale is more precise
-      return displayLocale.hasPrefix(locale) || locale.hasPrefix(displayLocale)
-    }
-    return prefixMatch?.logo?.url?.dataURLData
-  }
 }

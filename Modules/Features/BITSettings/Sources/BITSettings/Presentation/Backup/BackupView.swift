@@ -36,7 +36,7 @@ struct BackupView: View {
           title: L10n.tkSettingsBackupCreateBackup,
           type: .navigation { authenticate(destination: .recoveryKey) },
           hasDivider: viewModel.lastCreatedAt != nil)
-          .disabled(authenticationTask != nil)
+          .disabled(authenticationTask != nil || viewModel.isWalletEmpty)
 
         if let lastCreatedAt = viewModel.lastCreatedAt {
           SettingsItem(
@@ -48,6 +48,13 @@ struct BackupView: View {
             title: L10n.tkSettingsBackupLastBackupTitle,
             detail: lastCreatedAt.formatted(date: .numeric, time: .shortened),
             hasDivider: false)
+        }
+      } footer: {
+        if viewModel.isWalletEmpty {
+          Text(L10n.tkSettingsBackupCreateBackupEmptyWallet)
+            .font(.custom.footnote)
+            .foregroundStyle(ThemingAssets.Label.secondary.swiftUIColor)
+            .padding(.horizontal, .x2)
         }
       }
 

@@ -24,7 +24,7 @@ class UnregisteredRequestViewModel: ViewModel {
   }
 
   func cancel(_ navigator: Navigator) {
-    navigator.returnToHomeSafely()
+    navigator.dismiss()
   }
 
   // MARK: Private

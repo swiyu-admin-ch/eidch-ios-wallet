@@ -3,7 +3,7 @@
 import PackageDescription
 
 // Read by .resources/scripts/build_upstream_frameworks.sh, which downloads and re-links these releases.
-let didResolverVersion = "2.10.1"
+let didResolverVersion = "2.11.0"
 let jsonSchemaValidatorVersion = "0.46.4"
 
 let package = Package(

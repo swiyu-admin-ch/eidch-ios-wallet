@@ -8,22 +8,19 @@ struct CompletionView: View {
   // MARK: Internal
 
   var body: some View {
-    InformationView(
-      image: Assets.checkmarkCircle.swiftUIImage,
-      backgroundColor: ThemingAssets.Background.secondary.swiftUIColor,
-      content: {
-        DefaultInformationContentView(
-          primary: L10n.tkOnboardingDonePrimary,
-          secondary: L10n.tkOnboardingDoneSecondary)
-      },
-      footer: {
-        DefaultInformationFooterView(
-          primaryButtonLabel: L10n.tkGlobalContinue,
-          primaryButtonAction: {
-            navigator.send(OnboardingEvent.finished)
-          })
-      })
-      .navigationBarBackButtonHidden()
+    InformationView {
+      InformationHero(
+        image: Assets.checkmarkCircle.swiftUIImage,
+        background: .color(ThemingAssets.Background.secondary.swiftUIColor))
+    } content: {
+      InformationTitle(L10n.tkOnboardingDonePrimary)
+      InformationBody(L10n.tkOnboardingDoneSecondary)
+    } actions: {
+      InformationButton(L10n.tkGlobalContinue) {
+        navigator.send(OnboardingEvent.finished)
+      }
+    }
+    .navigationBarBackButtonHidden()
   }
 
   // MARK: Private

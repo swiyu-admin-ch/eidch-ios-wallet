@@ -1,3 +1,4 @@
+import BITCredentialShared
 import BITEntities
 import Foundation
 
@@ -15,12 +16,18 @@ public struct CredentialIssuanceSummary: Equatable {
   }
 
   public init?(_ entity: CredentialEntity) {
-    guard let verifiableCredential = entity.verifiableCredential else { return nil }
+    guard let credential = try? VerifiableCredential(entity) else { return nil }
 
-    issuedAt = entity.createdAt
-    refreshedAt = verifiableCredential.refreshedAt
-    available = verifiableCredential.bundleItems.count(where: { !$0.presented })
-    total = verifiableCredential.bundleItems.count
+    self.init(credential)
+  }
+
+  public init(_ credential: VerifiableCredential) {
+    let bundleItems = credential.bundleItems
+    issuedAt = credential.createdAt
+    refreshedAt = credential.refreshedAt
+    available = bundleItems.count(where: { !$0.presented })
+    total = bundleItems.count
+    withExtendedLifetime(bundleItems) {} // retain the bundleItems in memory (https://livsycode.com/swift/exploring-withextendedlifetime-in-swift/)
   }
 
   // MARK: Public

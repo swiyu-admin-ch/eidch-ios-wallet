@@ -15,21 +15,19 @@ struct WelcomeIntroductionView: View {
   }
 
   var body: some View {
-    InformationView(
-      image: Assets.shieldCross.swiftUIImage,
-      content: {
-        DefaultInformationContentView(
-          primary: L10n.tkOnboardingIntroductionStepSecurityPrimary,
-          secondary: L10n.tkOnboardingIntroductionStepSecuritySecondary)
-      },
-      footer: {
-        DefaultInformationFooterView(
-          primaryButtonLabel: L10n.tkOnboardingIntroductionStepSecurityButtonPrimary,
-          primaryButtonAction: { navigator.navigate(to: OnboardingDestinations.securityIntroduction) })
-      })
-      .toolbar(.visible, for: .navigationBar)
-      .accessibilityElement(children: .contain)
-      .accessibilityIdentifier(AccessibilityIdentifier.content.rawValue)
+    InformationView {
+      InformationHero(image: Assets.shieldCross.swiftUIImage, background: .image(ThemingAssets.Gradient.gradient4.swiftUIImage))
+    } content: {
+      InformationTitle(L10n.tkOnboardingIntroductionStepSecurityPrimary)
+      InformationBody(L10n.tkOnboardingIntroductionStepSecuritySecondary)
+    } actions: {
+      InformationButton(L10n.tkOnboardingIntroductionStepSecurityButtonPrimary) {
+        navigator.navigate(to: OnboardingDestinations.securityIntroduction)
+      }
+    }
+    .toolbar(.visible, for: .navigationBar)
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier(AccessibilityIdentifier.content.rawValue)
   }
 
   // MARK: Private

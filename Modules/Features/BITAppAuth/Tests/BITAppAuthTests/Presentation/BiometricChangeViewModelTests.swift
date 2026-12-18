@@ -1,4 +1,5 @@
 // swiftlint:disable implicitly_unwrapped_optional
+import BITL10n
 import FactoryKit
 import Foundation
 import Testing
@@ -57,7 +58,7 @@ struct BiometricChangeViewModelTests {
 
     #expect(viewModel.attempts == 3)
     #expect(viewModel.inputFieldState == .normal)
-    #expect(viewModel.inputFieldMessage != nil)
+    #expect(viewModel.inputFieldMessage == L10n.tkGlobalPasswordInputErrorIncorrect(2, ""))
   }
 
   @Test
@@ -119,14 +120,15 @@ struct BiometricChangeViewModelTests {
   }
 
   @Test
-  mutating func submit_getUniquePassphraseThrows_showsAndLogsError() async {
+  mutating func submit_getUniquePassphraseThrows_showsAndLogsError() async throws {
     viewModel.pinCode = Self.pinCode
     getUniquePassphraseUseCase.callAsFunctionFromThrowableError = TestingError.error
 
     await viewModel.submit()
 
     #expect(viewModel.pinCode == Self.pinCode)
-    #expect(viewModel.inputFieldMessage?.contains(TestingError.error.code) == true)
+    let event = try #require(analytics.logErrorEventReceivedErrorEvent as? AppErrorEvent)
+    #expect(viewModel.inputFieldMessage == L10n.tkGlobalPasswordInputErrorIncorrect(3, " (\(event.displayCode))"))
     #expect(viewModel.attempts == registeredAttempts)
     #expect(viewModel.inputFieldState == .error)
     #expect(!router.popCalled)
@@ -145,7 +147,7 @@ struct BiometricChangeViewModelTests {
     await viewModel.submit()
 
     #expect(viewModel.pinCode == Self.pinCode)
-    #expect(viewModel.inputFieldMessage?.contains(UniquePassphraseRepositoryError.missingUniquePassphrase.code) == false)
+    #expect(viewModel.inputFieldMessage == L10n.tkGlobalPasswordInputErrorIncorrect(3, ""))
     #expect(viewModel.attempts == registeredAttempts)
     #expect(viewModel.inputFieldState == .error)
     #expect(!router.popCalled)
@@ -156,14 +158,15 @@ struct BiometricChangeViewModelTests {
   }
 
   @Test
-  mutating func submit_changeBiometricStatusFailure_showsError() async {
+  mutating func submit_changeBiometricStatusFailure_showsError() async throws {
     viewModel.pinCode = Self.pinCode
     changeBiometricStatusUseCase.callAsFunctionWithThrowableError = TestingError.error
 
     await viewModel.submit()
 
     #expect(viewModel.pinCode == Self.pinCode)
-    #expect(viewModel.inputFieldMessage?.contains(TestingError.error.code) == true)
+    let event = try #require(analytics.logErrorEventReceivedErrorEvent as? AppErrorEvent)
+    #expect(viewModel.inputFieldMessage == L10n.tkGlobalPasswordInputErrorIncorrect(3, " (\(event.displayCode))"))
     #expect(viewModel.attempts == registeredAttempts)
     #expect(viewModel.inputFieldState == .error)
     #expect(!router.popCalled)

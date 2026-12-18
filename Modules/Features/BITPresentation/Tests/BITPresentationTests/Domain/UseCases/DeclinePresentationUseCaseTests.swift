@@ -1,7 +1,9 @@
-// swiftlint: disable implicitly_unwrapped_optional force_unwrapping
 import FactoryKit
-import XCTest
+import FactoryTesting
+import Foundation
+import Testing
 @testable import BITActivity
+@testable import BITCredential
 @testable import BITNetworking
 @testable import BITOpenID
 @testable import BITPresentation
@@ -9,120 +11,204 @@ import XCTest
 
 // MARK: - DeclinePresentationUseCaseTests
 
-final class DeclinePresentationUseCaseTests: XCTestCase {
+@Suite(.container)
+struct DeclinePresentationUseCaseTests {
 
-  // MARK: Internal
+  // MARK: Lifecycle
 
-  override func setUp() {
-    super.setUp()
-    let authorizationRequestServiceSpy = AuthorizationRequestServiceProtocolSpy()
-    self.authorizationRequestServiceSpy = authorizationRequestServiceSpy
-    let activityServiceSpy = ActivityServiceProtocolSpy()
-    self.activityServiceSpy = activityServiceSpy
+  init() {
+    let authorizationRequestService = AuthorizationRequestServiceProtocolSpy()
     let proximityRepository = ProximityPresentationRepositoryProtocolSpy()
-    self.proximityRepository = proximityRepository
-    Container.shared.authorizationRequestService.register { authorizationRequestServiceSpy }
-    Container.shared.activityService.register { activityServiceSpy }
+    let presentationRepository = PresentationRepositoryProtocolSpy()
+    let activityRepository = ActivityRepositoryProtocolSpy()
+    authorizationRequestService.declineUrlStateWithReturnValue = Self.redirect
+    activityRepository.isActivityHistoryEnabledReturnValue = true
+
+    Container.shared.authorizationRequestService.register { authorizationRequestService }
     Container.shared.proximityPresentationRepository.register { proximityRepository }
+    Container.shared.presentationRepository.register { presentationRepository }
+    Container.shared.activityRepository.register { activityRepository }
+
+    self.authorizationRequestService = authorizationRequestService
+    self.proximityRepository = proximityRepository
+    self.presentationRepository = presentationRepository
+    self.activityRepository = activityRepository
     useCase = DeclinePresentationUseCase()
   }
 
-  @MainActor
-  func testExecute_passesArguments() async throws {
-    let redirect = PresentationResponse(redirectUri: URL(string: "https://verifier.ch"))
-    authorizationRequestServiceSpy.declineUrlStateWithReturnValue = redirect
+  // MARK: Internal
 
-    let response = try await useCase(context: contextMock)
+  @Test
+  func callAsFunction_declinesTheRequest() async throws {
+    let context = makeContext()
 
-    XCTAssertEqual(response, redirect)
-    XCTAssertEqual(authorizationRequestServiceSpy.declineUrlStateWithCallsCount, 1)
-    XCTAssertEqual(authorizationRequestServiceSpy.declineUrlStateWithReceivedArguments?.url, contextMock.authorizationRequest.responseUri)
-    XCTAssertEqual(authorizationRequestServiceSpy.declineUrlStateWithReceivedArguments?.error, .accessDenied)
-    XCTAssertEqual(authorizationRequestServiceSpy.declineUrlStateWithReceivedArguments?.state, "1234")
+    let response = try await useCase(context: context)
 
-    XCTAssertEqual(activityServiceSpy.createCredentialIdCallsCount, 1)
-    XCTAssertEqual(activityServiceSpy.createCredentialIdReceivedArguments?.activity.type, .presentationDeclined)
-    XCTAssertEqual(activityServiceSpy.createCredentialIdReceivedArguments?.credentialId, contextMock.selectedCredential?.id)
+    #expect(response == Self.redirect)
+    #expect(authorizationRequestService.declineUrlStateWithCallsCount == 1)
+    #expect(authorizationRequestService.declineUrlStateWithReceivedArguments?.url == context.authorizationRequest.responseUri)
+    #expect(authorizationRequestService.declineUrlStateWithReceivedArguments?.error == .accessDenied)
+    #expect(authorizationRequestService.declineUrlStateWithReceivedArguments?.state == "1234")
   }
 
-  @MainActor
-  func testExecute_serviceThrows_throwsError() async throws {
-    authorizationRequestServiceSpy.declineUrlStateWithThrowableError = TestingError.error
+  @Test
+  func callAsFunction_recordsTheDeclinedPresentationOfTheItemShownOnConsent() async throws {
+    let context = makeContext()
 
-    do {
-      _ = try await useCase(context: contextMock)
-    } catch {
-      XCTAssertEqual(error as? TestingError, .error)
-      XCTAssertEqual(activityServiceSpy.createCredentialIdCallsCount, 0)
+    _ = try await useCase(context: context)
+
+    let presentedItem = try #require(credential.presentedItem)
+    let presentation = try #require(presentationRepository.recordDeclineReceivedPresentation)
+    #expect(presentationRepository.recordDeclineCallsCount == 1)
+    #expect(presentation == PresentationRecord(
+      id: presentation.id,
+      verifierDid: context.authorizationRequest.clientIdentifier.clientId,
+      batchItemIds: [presentedItem.id],
+      requestObject: Data(context.authorizationRequestJWS.rawJWS.utf8)))
+    #expect(!presentationRepository.countPresentationOfCalled)
+    #expect(!presentationRepository.recordAcceptanceCalled)
+  }
+
+  @Test
+  func callAsFunction_recordsTheComplianceStatementOfTheContext() async throws {
+    let context = makeContext()
+    context.nonComplianceStatement = Data("statement".utf8)
+
+    _ = try await useCase(context: context)
+
+    #expect(presentationRepository.recordDeclineReceivedPresentation?.complianceStatement == Data("statement".utf8))
+  }
+
+  @Test
+  func callAsFunction_recordsAfterDeclining() async throws {
+    let presentationRepository = presentationRepository
+    authorizationRequestService.declineUrlStateWithClosure = { _, _, _ in
+      #expect(!presentationRepository.recordDeclineCalled)
+      return Self.redirect
     }
+
+    _ = try await useCase(context: makeContext())
+
+    #expect(authorizationRequestService.declineUrlStateWithCalled)
+    #expect(presentationRepository.recordDeclineCallsCount == 1)
   }
 
-  @MainActor
-  func testExecute_serviceThrowsNoConnection_DoesNotCreateActivity() async throws {
-    authorizationRequestServiceSpy.declineUrlStateWithThrowableError = NetworkError(status: .noConnection)
+  @Test
+  func callAsFunction_historyDisabled_recordsNothing() async throws {
+    activityRepository.isActivityHistoryEnabledReturnValue = false
 
-    do {
-      _ = try await useCase(context: contextMock)
-    } catch {
-      XCTAssertEqual((error as? NetworkError)?.status, .noConnection)
-      XCTAssertEqual(activityServiceSpy.createCredentialIdCallsCount, 0)
+    _ = try await useCase(context: makeContext())
+
+    #expect(!presentationRepository.recordDeclineCalled)
+  }
+
+  @Test
+  func callAsFunction_noCompatibleCredential_recordsNothing() async throws {
+    let context = AuthorizationRequestContext(authorizationRequestJWS: .Mock.sample, compatibleCredentials: [])
+
+    _ = try await useCase(context: context)
+
+    #expect(authorizationRequestService.declineUrlStateWithCallsCount == 1)
+    #expect(!presentationRepository.recordDeclineCalled)
+  }
+
+  @Test
+  func callAsFunction_recordDeclinedActivityDisabled_recordsNothing() async throws {
+    let response = try await useCase(context: makeContext(), recordDeclinedActivity: false)
+
+    #expect(response == Self.redirect)
+    #expect(authorizationRequestService.declineUrlStateWithCallsCount == 1)
+    #expect(!presentationRepository.recordDeclineCalled)
+  }
+
+  @Test
+  func callAsFunction_recordDeclinedActivityDisabledAndVerifierRejectsTheDecline_recordsNothing() async throws {
+    authorizationRequestService.declineUrlStateWithThrowableError = NetworkError(status: .badRequest)
+
+    await #expect(throws: NetworkError.self) {
+      try await useCase(context: makeContext(), recordDeclinedActivity: false)
     }
+
+    #expect(!presentationRepository.recordDeclineCalled)
   }
 
-  @MainActor
-  func testExecute_serviceThrowsHttpNetworkError_CreatesActivity() async throws {
-    authorizationRequestServiceSpy.declineUrlStateWithThrowableError = NetworkError(status: .badRequest)
+  @Test
+  func callAsFunction_recordingFails_stillReturnsTheResponse() async throws {
+    presentationRepository.recordDeclineThrowableError = TestingError.error
 
-    do {
-      _ = try await useCase(context: contextMock)
-    } catch {
-      XCTAssertEqual((error as? NetworkError)?.status, .badRequest)
-      XCTAssertEqual(activityServiceSpy.createCredentialIdCallsCount, 1)
-      XCTAssertEqual(activityServiceSpy.createCredentialIdReceivedArguments?.activity.type, .presentationDeclined)
-      XCTAssertEqual(activityServiceSpy.createCredentialIdReceivedArguments?.credentialId, contextMock.selectedCredential?.id)
+    let response = try await useCase(context: makeContext())
+
+    #expect(response == Self.redirect)
+  }
+
+  @Test(arguments: [NetworkErrorStatus.hostnameNotFound, .noConnection, .timeout, .unknown(message: nil)])
+  func callAsFunction_connectionError_recordsNothing(status: NetworkErrorStatus) async throws {
+    authorizationRequestService.declineUrlStateWithThrowableError = NetworkError(status: status)
+
+    await #expect(throws: NetworkError.self) {
+      try await useCase(context: makeContext())
     }
+
+    #expect(!presentationRepository.recordDeclineCalled)
   }
 
-  @MainActor
-  func testExecute_serviceThrowsPresentationResponseValidationError_CreatesActivity() async throws {
-    authorizationRequestServiceSpy.declineUrlStateWithThrowableError = PresentationResponseValidationError.invalidRedirectUri
+  @Test
+  func callAsFunction_unexpectedError_recordsNothing() async throws {
+    authorizationRequestService.declineUrlStateWithThrowableError = TestingError.error
 
-    do {
-      _ = try await useCase(context: contextMock)
-      XCTFail("Expected PresentationResponseValidationError.invalidRedirectUri")
-    } catch {
-      XCTAssertEqual(error as? PresentationResponseValidationError, .invalidRedirectUri)
-      XCTAssertEqual(activityServiceSpy.createCredentialIdCallsCount, 1)
-      XCTAssertEqual(activityServiceSpy.createCredentialIdReceivedArguments?.activity.type, .presentationDeclined)
-      XCTAssertEqual(activityServiceSpy.createCredentialIdReceivedArguments?.credentialId, contextMock.selectedCredential?.id)
+    await #expect(throws: TestingError.error) {
+      try await useCase(context: makeContext())
     }
+
+    #expect(!presentationRepository.recordDeclineCalled)
   }
 
-  @MainActor
-  func testExecute_Proximity_UsesRepositoryOnly() async throws {
-    let proximityContext = AuthorizationRequestContext(
-      authorizationRequestJWS: contextMock.authorizationRequestJWS,
-      compatibleCredentials: contextMock.compatibleCredentials,
-      transport: .proximity)
-    proximityContext.selectedCredential = contextMock.selectedCredential
+  @Test
+  func callAsFunction_verifierRejectsTheDecline_recordsIt() async throws {
+    authorizationRequestService.declineUrlStateWithThrowableError = NetworkError(status: .badRequest)
 
-    let response = try await useCase(context: proximityContext)
+    await #expect(throws: NetworkError.self) {
+      try await useCase(context: makeContext())
+    }
 
-    XCTAssertNil(response)
-    XCTAssertTrue(proximityRepository.declineCalled)
-    XCTAssertFalse(authorizationRequestServiceSpy.declineUrlStateWithCalled)
-    XCTAssertEqual(activityServiceSpy.createCredentialIdCallsCount, 1)
-    XCTAssertEqual(activityServiceSpy.createCredentialIdReceivedArguments?.activity.type, .presentationDeclined)
-    XCTAssertEqual(activityServiceSpy.createCredentialIdReceivedArguments?.credentialId, contextMock.selectedCredential?.id)
+    #expect(presentationRepository.recordDeclineCallsCount == 1)
+  }
+
+  @Test
+  func callAsFunction_invalidRedirect_recordsIt() async throws {
+    authorizationRequestService.declineUrlStateWithThrowableError = PresentationResponseValidationError.invalidRedirectUri
+
+    await #expect(throws: PresentationResponseValidationError.invalidRedirectUri) {
+      try await useCase(context: makeContext())
+    }
+
+    #expect(presentationRepository.recordDeclineCallsCount == 1)
+  }
+
+  @Test
+  func callAsFunction_proximity_declinesOverProximityAndRecordsIt() async throws {
+    let response = try await useCase(context: makeContext(transport: .proximity))
+
+    #expect(response == nil)
+    #expect(proximityRepository.declineCalled)
+    #expect(!authorizationRequestService.declineUrlStateWithCalled)
+    #expect(presentationRepository.recordDeclineCallsCount == 1)
   }
 
   // MARK: Private
 
-  private let contextMock = AuthorizationRequestContext.Mock.vcSdJwtSample
+  private static let redirect = PresentationResponse(redirectUri: URL(string: "https://verifier.ch"))
 
-  private var authorizationRequestServiceSpy: AuthorizationRequestServiceProtocolSpy!
-  private var activityServiceSpy: ActivityServiceProtocolSpy!
-  private var proximityRepository: ProximityPresentationRepositoryProtocolSpy!
+  private let credential = CompatibleCredential.Mock.BIT
+  private let authorizationRequestService: AuthorizationRequestServiceProtocolSpy
+  private let proximityRepository: ProximityPresentationRepositoryProtocolSpy
+  private let presentationRepository: PresentationRepositoryProtocolSpy
+  private let activityRepository: ActivityRepositoryProtocolSpy
+  private let useCase: DeclinePresentationUseCase
 
-  private var useCase: DeclinePresentationUseCase!
+  private func makeContext(transport: PresentationTransport = .network) -> AuthorizationRequestContext {
+    let context = AuthorizationRequestContext(authorizationRequestJWS: .Mock.sample, compatibleCredentials: [credential], transport: transport)
+    context.selectedCredential = credential
+    return context
+  }
 }

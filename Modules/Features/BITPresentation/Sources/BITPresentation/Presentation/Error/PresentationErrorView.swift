@@ -1,7 +1,7 @@
 import BITL10n
 import BITNavigation
-import BITOpenID
 import BITTheming
+import FactoryKit
 import NavigatorUI
 import SwiftUI
 import UIKit
@@ -10,37 +10,51 @@ struct PresentationErrorView: View {
 
   // MARK: Lifecycle
 
-  init(dataset: ErrorDataset, presentationResponse: PresentationResponse?) {
-    self.dataset = dataset
-    self.presentationResponse = presentationResponse
+  init(dataset: ErrorDataset, context: AuthorizationRequestContext?) {
+    _viewModel = State(wrappedValue: Container.shared.presentationErrorViewModel((dataset, context)))
   }
 
   // MARK: Internal
 
   var body: some View {
-    ErrorView(dataset: dataset)
+    ErrorView(
+      dataset: viewModel.dataset,
+      onClose: {
+        Task { await close() }
+        return false
+      })
       .safeAreaInset(edge: .bottom) {
-        DefaultInformationFooterView(
-          primaryButtonLabel: L10n.tkGlobalContinue,
-          primaryButtonAction: close)
+        ButtonSheet {
+          InformationButton(L10n.tkGlobalContinue) { await close() }
+            .buttonStyle(.primary)
+        }
+        .disabled(viewModel.isDeclining)
       }
+      .navigate(to: $viewModel.destination)
   }
 
   // MARK: Private
 
   @Environment(\.navigator) private var navigator
 
-  private let dataset: ErrorDataset
-  private let presentationResponse: PresentationResponse?
+  @State private var viewModel: PresentationErrorViewModel
 
-  private func close() {
-    guard let redirectUri = presentationResponse?.redirectUri else {
-      navigator.returnToHomeSafely()
+  private func close() async {
+    guard !viewModel.isDeclining else { return }
+
+    await viewModel.decline()
+
+    if viewModel.destination != nil {
+      return
+    }
+
+    guard let redirectUri = viewModel.redirectUri else {
+      navigator.dismiss()
       return
     }
 
     UIApplication.shared.open(redirectUri) { _ in
-      navigator.returnToHomeSafely()
+      navigator.dismiss()
     }
   }
 }

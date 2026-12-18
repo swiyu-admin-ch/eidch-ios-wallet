@@ -26,12 +26,14 @@ class ActivityListViewModel: ViewModel {
   var toast: Toast?
 
   func fetchActivities() async {
-    withAnimation {
-      do {
-        let activities = try getCredentialActivitiesUseCase(for: credentialId).map(ActivityCellViewModel.init)
+    do {
+      let activities = try await getCredentialActivitiesUseCase(for: credentialId).map(ActivityCellViewModel.init)
+      withAnimation {
         state = .result(activities)
-      } catch {
-        let errorEvent = log(error)
+      }
+    } catch {
+      let errorEvent = log(error)
+      withAnimation {
         state = .error(errorEvent)
       }
     }

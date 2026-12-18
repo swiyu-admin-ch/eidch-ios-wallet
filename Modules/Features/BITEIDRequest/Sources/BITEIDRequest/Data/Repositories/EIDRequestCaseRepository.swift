@@ -1,5 +1,4 @@
 import BITCore
-import BITDataStore
 import BITEIDRequestShared
 import BITEntities
 import FactoryKit
@@ -116,8 +115,12 @@ struct EIDRequestCaseRepository: EIDRequestCaseRepositoryProtocol {
 
   func save(files: [EIDRequestCaseFile], forRequestCaseId id: String) async throws {
     let entity = try getEntity(id)
-    try database.write {
-      entity.files.append(objectsIn: files.map(EIDRequestCaseFileEntity.init))
+    try database.write { realm in
+      let linkedIds = Set(entity.files.map(\.id))
+      let newFiles = files
+        .filter { !linkedIds.contains($0.id) }
+        .map { EIDRequestCaseFileEntity($0).saved(in: realm) }
+      entity.files.append(objectsIn: newFiles)
     }
   }
 

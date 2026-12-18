@@ -15,31 +15,35 @@ struct AVIdentityCheckView: View {
   // MARK: Internal
 
   var body: some View {
-    InformationView2(
-      image: Assets.idCheck.swiftUIImage,
-      contents: [
-        .title(L10n.tkEidRequestAutoVerificationIdentityCheckPrimary, identifier: AccessibilityIdentifier.primaryText.rawValue),
-        .body(L10n.tkEidRequestAutoVerificationIdentityCheckSecondary, identifier: AccessibilityIdentifier.secondaryText.rawValue),
-        .spacer(),
-        .bodyBold(L10n.tkEidRequestAutoVerificationIdentityCheckTertiaryTip, identifier: AccessibilityIdentifier.tertiaryTipText.rawValue),
-        .caption(L10n.tkEidRequestAutoVerificationIdentityCheckTertiary, identifier: AccessibilityIdentifier.tertiaryText.rawValue),
-      ],
-      actions: [
-        .primaryAsync(L10n.tkEidRequestAutoVerificationIdentityCheckButton, actionOptions: [.showProgressView], { _ in
-          await viewModel.primaryAction()
-        }),
-      ])
-      .navigationBarBackButtonHidden()
-      .defaultEidRequestToolbar()
-      .navigate(to: $viewModel.destination)
+    InformationView {
+      InformationHero(image: Assets.idCheck.swiftUIImage)
+    } content: {
+      InformationTitle(L10n.tkEidRequestAutoVerificationIdentityCheckPrimary)
+      InformationBody(L10n.tkEidRequestAutoVerificationIdentityCheckSecondary)
+      Spacer().frame(height: .x4)
+      InformationBody(
+        L10n.tkEidRequestAutoVerificationIdentityCheckTertiaryTip,
+        identifier: AccessibilityIdentifier.tertiaryTipText.rawValue)
+        .emphasized()
+      InformationCaption(L10n.tkEidRequestAutoVerificationIdentityCheckTertiary)
+    } actions: {
+      InformationButton(L10n.tkEidRequestAutoVerificationIdentityCheckButton, showsProgressView: false) {
+        await viewModel.primaryAction()
+      }
+    }
+    .onDisappear {
+      viewModel.onDisappear()
+    }
+    .loadingOverlay(isPresented: viewModel.isLoading)
+    .disabled(viewModel.isLoading)
+    .navigationBarBackButtonHidden()
+    .defaultEidRequestToolbar()
+    .navigate(to: $viewModel.destination)
   }
 
   // MARK: Private
 
   private enum AccessibilityIdentifier: String {
-    case primaryText
-    case secondaryText
-    case tertiaryText
     case tertiaryTipText
   }
 

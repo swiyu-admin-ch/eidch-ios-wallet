@@ -1,7 +1,7 @@
 import BITAnalytics
 import BITAppInfo
 import BITCore
-import BITDataStore
+import BITEntities
 import BITL10n
 import Combine
 import FactoryKit
@@ -75,29 +75,19 @@ public class LoginViewModel: ViewModel {
   var isBiometricAuthenticationAvailable = false
   var isBiometricTriggered = false
   var biometricType = BiometricType.faceID
-  var pinCodeErrorCode: String?
   var biometricAttempts = 0
   var attempts = 0
   var countdown: TimeInterval?
+  var pinCode: PinCode = ""
 
-  @ObservationIgnored @Injected(\.attemptsLimit) var attemptsLimit: Int
-
-  var pinCode: PinCode = "" {
-    didSet {
-      guard !pinCode.isEmpty, pinCodeErrorCode != nil else { return }
-      Task { @MainActor in
-        try? await Task.sleep(for: .seconds(pinCodeObserverDelay))
-        guard !pinCode.isEmpty else { return }
-        pinCodeErrorCode = nil
-      }
-    }
+  var inputFieldMessage: String? {
+    guard state == .loginPassword, let pinCodeErrorCode else { return nil }
+    return L10n.tkGlobalPasswordInputErrorIncorrect(attemptsLeft, pinCodeErrorCode)
   }
 
-  var inputFieldMessage: String {
-    guard let pinCodeErrorCode else {
-      return L10n.tkLoginPasswordfailedIosSubtitle(attemptsLeft)
-    }
-    return L10n.tkLoginPasswordfailedNotification + pinCodeErrorCode
+  var passwordAccessibilityLabel: String {
+    guard attempts > 0 else { return L10n.tkLoginPasswordAlt }
+    return "\(remainingAttemptsMessage) \(L10n.tkLoginPasswordAlt)"
   }
 
   var timeLeft: String? {
@@ -107,16 +97,18 @@ public class LoginViewModel: ViewModel {
     let formatter = DateComponentsFormatter()
     formatter.allowedUnits = timeLeft <= 60 ? [.second] : [.minute]
     let value = formatter.string(from: timeLeft) ?? ""
-    return timeLeft <= 60 ? L10n.tkLoginLockedBodySecondsIos(value) : L10n.tkLoginLockedBodyIos(value)
+    let message = timeLeft <= 60 ? L10n.tkLoginLockedBodySecondsIos(value) : L10n.tkLoginLockedBodyIos(value)
+    guard attempts >= attemptsLimit else { return message }
+    return message + (pinCodeErrorCode ?? "")
+  }
+
+  var attemptsLeft: Int {
+    max(0, attemptsLimit - attempts)
   }
 
   var isLocked: Bool {
     guard let countdown else { return false }
     return countdown >= 1 && countdown <= lockDelay
-  }
-
-  var attemptsLeft: Int {
-    attemptsLimit - attempts
   }
 
   func openHelp() {
@@ -147,7 +139,7 @@ public class LoginViewModel: ViewModel {
 
   @ObservationIgnored @Injected(\.loginUseCases) private var useCases: LoginUseCasesProtocol
   @ObservationIgnored @Injected(\.awaitTimeBeforeBiometrics) private var awaitTimeOnAppear: UInt64
-  @ObservationIgnored @Injected(\.pinCodeObserverDelay) private var pinCodeObserverDelay: CGFloat
+  @ObservationIgnored @Injected(\.attemptsLimit) private var attemptsLimit: Int
   @ObservationIgnored @Injected(\.lockDelay) private var lockDelay: TimeInterval
   @ObservationIgnored @Injected(\.pinCodeSize) private var pinCodeSize: Int
   @ObservationIgnored @Injected(\.warmDatabaseUseCase) private var warmDatabaseUseCase: WarmDatabaseUseCaseProtocol
@@ -155,7 +147,12 @@ public class LoginViewModel: ViewModel {
 
   @ObservationIgnored private var timer: Timer?
 
+  private var pinCodeErrorCode: String?
   private let mode: AuthenticationMode
+
+  private var remainingAttemptsMessage: String {
+    L10n.tkGlobalPasswordInputErrorIncorrect(attemptsLeft, "")
+  }
 
   private func configureObservers() {
     NotificationCenter.default.addObserver(forName: .willEnterForeground, object: nil, queue: .main) { [weak self] _ in
@@ -198,11 +195,12 @@ public class LoginViewModel: ViewModel {
 
   private func handlePinCodeError(_ error: Error) {
     vibrate()
-    var displayCode = ""
-    if error as? UniquePassphraseRepositoryError != .missingUniquePassphrase {
-      displayCode = " (\(log(error).displayCode))"
+    pinCodeErrorCode = switch error {
+    case UniquePassphraseRepositoryError.missingUniquePassphrase:
+      ""
+    default:
+      " (\(log(error).displayCode))"
     }
-    pinCodeErrorCode = displayCode
 
     withAnimation {
       pinCode = ""

@@ -15,22 +15,8 @@ import NavigatorUI
 @Observable
 final class NFCScanViewModel: ViewModel {
 
-  // MARK: Lifecycle
-
-  override init() {
-    super.init()
-    avBeam.messageDelegate = self
-    avBeam.nfcDelegate = self
-  }
-
   // MARK: Internal
 
-  enum State {
-    case loading
-    case ready
-  }
-
-  var state = State.loading
   var destination: EIDRequestDestinations?
 
   var identityType: IdentityType {
@@ -45,28 +31,10 @@ final class NFCScanViewModel: ViewModel {
     }
   }
 
-  func checkInitializationState() {
-    switch avBeam.state {
-    case .notInitialized:
-      avBeam.shutdown()
-      do {
-        let config = AVBeamInitConfig(appId: avBeamAppID)
-        try avBeam.initialize(using: config)
-      } catch {
-        handleError(error) { navigator in
-          navigator.pop()
-        }
-      }
-
-    case .initializing:
-      state = .loading
-
-    case .initialized:
-      state = .ready
-    }
-  }
-
   func startNFCScan() async {
+    avBeam.messageDelegate = self
+    avBeam.nfcDelegate = self
+
     do {
       guard let caseId = context.caseId else {
         throw EIDRequestError.missingCaseId
@@ -74,6 +42,12 @@ final class NFCScanViewModel: ViewModel {
 
       guard let authenticationToken = context.autoVerificationResponse?.jwt else {
         throw EIDRequestError.missingAuthenticationToken
+      }
+
+      let status = try await fetchEIDRequestStatusUseCase.execute(for: caseId)
+
+      guard status.state == .autoVerification else {
+        return destination = .timeout
       }
 
       let config = try await avBeamNFCConfigurator.configure(for: caseId, authenticationToken: authenticationToken)
@@ -91,17 +65,22 @@ final class NFCScanViewModel: ViewModel {
     }
   }
 
+  func onDisappear() {
+    avBeam.messageDelegate = nil
+    avBeam.nfcDelegate = nil
+  }
+
   // MARK: Private
 
   private var failedNFCScanAttempts = 0
   private var scanResult: AVBeamPackageResult?
 
   @ObservationIgnored @Injected(\.avBeam) private var avBeam: AVBeamProtocol
-  @ObservationIgnored @Injected(\.avBeamAppID) private var avBeamAppID: String
   @ObservationIgnored @Injected(\.analytics) private var analytics: AnalyticsProtocol
   @ObservationIgnored @Injected(\.eidRequestContext) private var context: EIDRequestContext
   @ObservationIgnored @Injected(\.maxFailedNFCScanAttempts) private var maxFailedNFCScanAttempts: Int
   @ObservationIgnored @Injected(\.avBeamNFCConfigurator) private var avBeamNFCConfigurator: AVBeamNFCConfiguratorProtocol
+  @ObservationIgnored @Injected(\.fetchEIDRequestStatusUseCase) private var fetchEIDRequestStatusUseCase
 }
 
 // MARK: AVBeamMessageDelegate
@@ -111,13 +90,7 @@ extension NFCScanViewModel: AVBeamMessageDelegate {
     log(error)
   }
 
-  func didReceiveNotification(notification: AVBeamNotification) {
-    switch notification {
-    case .initialized:
-      state = .ready
-    default: break
-    }
-  }
+  func didReceiveNotification(notification: AVBeamNotification) {}
 }
 
 // MARK: AVBeamNfcDelegate

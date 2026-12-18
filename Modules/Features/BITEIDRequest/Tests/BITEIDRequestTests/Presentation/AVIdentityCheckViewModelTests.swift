@@ -14,11 +14,12 @@ struct AVIdentityCheckViewModelTests {
   init() {
     let context = EIDRequestContext()
     context.caseId = "caseId"
+    context.isSDKInitialized = true
     let startAutoVerificationUseCase = StartAutoVerificationUseCaseProtocolSpy()
     let compareWalletPairingUseCase = CompareWalletPairingUseCaseProtocolSpy()
     let cancelRequestCaseUseCase = CancelRequestCaseUseCaseProtocolSpy()
     let avBeam = AVBeamProtocolSpy()
-    avBeam.state = .initialized
+    avBeam.initializeUsingSendsNotification = false
 
     Container.shared.eidRequestContext.register { context }
     Container.shared.startAutoVerificationUseCase.register { startAutoVerificationUseCase }
@@ -95,6 +96,7 @@ struct AVIdentityCheckViewModelTests {
     #expect(viewModel.destination == .avIntroSelfieVideo)
     #expect(context.autoVerificationResponse == mockAutoVerificationAllBooleanFalseSample)
     #expect(context.identityType == .identityCard)
+    #expect(!viewModel.isLoading)
 
     assertPrimaryAction_autoVerificationState_avBeamState()
   }
@@ -115,6 +117,7 @@ struct AVIdentityCheckViewModelTests {
     await viewModel.primaryAction()
 
     #expect(viewModel.destination == .error(.retry(AppErrorEvent(from: TestingError.error), { _ in })))
+    #expect(!viewModel.isLoading)
   }
 
   @Test
@@ -164,6 +167,92 @@ struct AVIdentityCheckViewModelTests {
     #expect(cancelRequestCaseUseCase.callAsFunctionForCallsCount == 0)
   }
 
+  @Test
+  func primaryAction_sdkNotInitialized_staysLoadingUntilInitializedNotification() async {
+    context.isSDKInitialized = false
+    startAutoVerificationUseCase.executeForReturnValue = mockAutoVerificationAllBooleanFalseSample
+
+    await viewModel.primaryAction()
+
+    #expect(viewModel.isLoading)
+    #expect(viewModel.destination == nil)
+
+    viewModel.didReceiveNotification(notification: .initialized)
+
+    #expect(viewModel.destination == .avIntroSelfieVideo)
+    #expect(context.isSDKInitialized)
+    #expect(!viewModel.isLoading)
+  }
+
+  @Test
+  func primaryAction_whileLoading_isIgnored() async {
+    context.isSDKInitialized = false
+    startAutoVerificationUseCase.executeForReturnValue = mockAutoVerificationAllBooleanFalseSample
+
+    await viewModel.primaryAction()
+    await viewModel.primaryAction()
+
+    #expect(startAutoVerificationUseCase.executeForCallsCount == 1)
+    #expect(viewModel.isLoading)
+  }
+
+  @Test
+  func primaryAction_sdkNeverInitializes_routeToErrorAfterTimeout() async {
+    Container.shared.sdkInitializationTimeout.register { 0 }
+    let viewModel = AVIdentityCheckViewModel(caseId: "caseId")
+    context.isSDKInitialized = false
+    startAutoVerificationUseCase.executeForReturnValue = mockAutoVerificationAllBooleanFalseSample
+
+    await viewModel.primaryAction()
+    _ = await viewModel.timeoutTask?.result
+
+    #expect(viewModel.destination == .error(.retry(AppErrorEvent(from: EIDRequestError.sdkInitializationTimeout), { _ in })))
+    #expect(!viewModel.isLoading)
+  }
+
+  @Test
+  func primaryAction_sdkInitializationFails_routeToErrorAndDoesNotNavigate() async {
+    context.isSDKInitialized = false
+    avBeam.initializeUsingThrowableError = TestingError.error
+    startAutoVerificationUseCase.executeForReturnValue = mockAutoVerificationAllBooleanFalseSample
+
+    await viewModel.primaryAction()
+    viewModel.didReceiveError(error: .moduleNotInitialized)
+    viewModel.didReceiveNotification(notification: .initialized)
+
+    if case .error = viewModel.destination {
+      #expect(true)
+    } else {
+      Issue.record("Destination should be .error")
+    }
+    #expect(!viewModel.isLoading)
+  }
+
+  @Test
+  func primaryAction_errorThenSDKInitialized_keepsErrorDestination() async {
+    context.isSDKInitialized = false
+    startAutoVerificationUseCase.executeForThrowableError = TestingError.error
+
+    await viewModel.primaryAction()
+    viewModel.didReceiveNotification(notification: .initialized)
+
+    #expect(viewModel.destination == .error(.retry(AppErrorEvent(from: TestingError.error), { _ in })))
+    #expect(context.isSDKInitialized)
+    #expect(!viewModel.isLoading)
+  }
+
+  @Test
+  func onDisappear_removesDelegate() async {
+    context.isSDKInitialized = false
+    startAutoVerificationUseCase.executeForReturnValue = mockAutoVerificationAllBooleanFalseSample
+    await viewModel.primaryAction()
+    #expect(avBeam.messageDelegate === viewModel)
+
+    viewModel.onDisappear()
+
+    #expect(avBeam.messageDelegate == nil)
+  }
+
   // MARK: Private
 
   private static let appId = "test-app-id"
@@ -183,7 +272,6 @@ struct AVIdentityCheckViewModelTests {
   private func assertPrimaryAction_autoVerificationState_avBeamState(sourceLocation: SourceLocation = #_sourceLocation) {
     #expect(startAutoVerificationUseCase.executeForCallsCount == 1, sourceLocation: sourceLocation)
     #expect(startAutoVerificationUseCase.executeForReceivedCaseId == context.caseId, sourceLocation: sourceLocation)
-    #expect(avBeam.initializeUsingCallsCount == 1, sourceLocation: sourceLocation)
-    #expect(avBeam.initializeUsingReceivedConfig?.appId == Self.appId, sourceLocation: sourceLocation)
+    #expect(avBeam.initializeUsingCallsCount == 0, sourceLocation: sourceLocation)
   }
 }

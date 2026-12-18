@@ -14,16 +14,21 @@ struct ScanDocumentView: View {
 
   var body: some View {
     GeometryReader { geo in
-      content()
+      scannerView
+        .loadingOverlay(isPresented: viewModel.isLoading, message: L10n.tkLoaderInitializationPrimary)
+        .disabled(viewModel.isLoading)
         .cameraPermission { state in
           if state == .authorized {
-            viewModel.checkInitializationState()
+            if isCameraAuthorized {
+              viewModel.startCamera()
+            }
+
+            isCameraAuthorized = true
           }
         }
         .disablePhoneLock()
         .foregroundStyle(ThemingAssets.Label.primary.swiftUIColor)
         .font(.custom.body)
-        .animation(.easeInOut(duration: 0.4), value: viewModel.state)
         .readSize { size in
           self.size = size
           let frame = CGRect(x: 0, y: 0, width: size.width, height: size.height)
@@ -36,7 +41,7 @@ struct ScanDocumentView: View {
         .defaultEidRequestToolbar()
         .navigationBarBackButtonHidden()
         .navigationTitle(navigationTitle)
-        .focusAccessibilityOnNavigationTitle(viewModel.title, when: viewModel.state == .camera)
+        .focusAccessibilityOnNavigationTitle(viewModel.title)
         .navigationBarTitleDisplayMode(.inline)
         .navigate(to: $viewModel.destination)
         .transparentToolbarBackground(isActive: true, topInset: geo.safeAreaInsets.top)
@@ -46,34 +51,10 @@ struct ScanDocumentView: View {
     }
   }
 
-  func content() -> some View {
-    ZStack {
-      Color.clear
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipShape(RoundedCorner(radius: .x6, corners: [.topLeft, .topRight]))
-        .ignoresSafeArea(edges: .bottom)
-
-      switch viewModel.state {
-      case .camera:
-        scannerView()
-          .transition(.opacity)
-      case .loading:
-        LoadingView(
-          primary: L10n.tkLoaderInitializationPrimary,
-          secondary: L10n.tkLoaderInitializationSecondary,
-          action: LoadingView.Action(
-            action: { viewModel.cancelInitialization(navigator) },
-            buttonText: L10n.tkGlobalCancel))
-          .transition(.opacity)
-      }
-    }
-  }
-
   // MARK: Private
 
   @State private var size = CGSize.zero
-
-  @Environment(\.navigator) private var navigator
+  @State private var isCameraAuthorized = false
 
   @InjectedObservable(\.scanDocumentViewModel) private var viewModel: ScanDocumentViewModel
 
@@ -91,17 +72,24 @@ struct ScanDocumentView: View {
     viewModel.scanningState == .verso
   }
 
-  private func scannerView() -> some View {
+  private var scannerView: some View {
     ZStack(alignment: .center) {
-      GLViewWrapper(viewModel.avBeam.getGLView)
-        .background(ThemingAssets.Background.secondary.swiftUIColor)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .ignoresSafeArea()
+      if isCameraAuthorized {
+        GLViewWrapper(viewModel.avBeam.getGLView, viewDidLoad: viewModel.startCamera)
+          .background(ThemingAssets.Background.secondary.swiftUIColor)
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .ignoresSafeArea()
+      } else {
+        ThemingAssets.Background.secondary.swiftUIColor
+          .ignoresSafeArea()
+      }
 
-      cameraOverlay()
+      if !viewModel.isLoading {
+        cameraOverlay
+      }
 
       if orientation.isLandscape {
-        recordingButtonView()
+        recordingButtonView
           .frame(maxWidth: .infinity, alignment: .trailing)
           .padding(.trailing, .x10)
       }
@@ -109,7 +97,7 @@ struct ScanDocumentView: View {
     .ignoresSafeArea(edges: orientation.isLandscape ? [.horizontal] : [])
     .safeAreaInset(edge: .bottom) {
       if !orientation.isLandscape {
-        recordingButtonView()
+        recordingButtonView
       }
     }
     .popup(isPresented: $viewModel.isNotificationPresented, view: {
@@ -123,13 +111,13 @@ struct ScanDocumentView: View {
     }
   }
 
-  private func recordingButtonView() -> some View {
+  private var recordingButtonView: some View {
     RecordingButton(state: $viewModel.buttonState, onTapInitial: viewModel.startScan, onTapRecord: viewModel.stopScan)
       .accessibilityLabel(viewModel.buttonStateAccessibilityLabel)
       .accessibilitySortPriority(AccessibilityPriority.x3.rawValue)
   }
 
-  private func cameraOverlay() -> some View {
+  private var cameraOverlay: some View {
     ZStack {
       viewModel.overlayImage.front
         .resizable()
@@ -137,6 +125,7 @@ struct ScanDocumentView: View {
         .padding(.x4)
         .rotationEffect(.degrees(imageOverlayOrientation))
         .opacity(isBackOverlayVisible ? 0 : 1)
+        .accessibilityRemoveTraits(.isImage)
         .accessibilityLabel(L10n.tkEidRequestScanDocumentOverlayFrontAlt)
 
       viewModel.overlayImage.back
@@ -145,15 +134,16 @@ struct ScanDocumentView: View {
         .padding(.x4)
         .rotationEffect(.degrees(imageOverlayOrientation))
         .opacity(isBackOverlayVisible ? 1 : 0)
-        .accessibilityLabel(L10n.tkEidRequestScanDocumentOverlayFrontAlt)
+        .accessibilityRemoveTraits(.isImage)
+        .accessibilityLabel(L10n.tkEidRequestScanDocumentOverlayBackAlt)
     }
+    .accessibilitySortPriority(AccessibilityPriority.x2.rawValue)
   }
 }
 
 extension ScanDocumentView {
   private var navigationTitle: Text {
-    guard viewModel.state == .camera else { return Text("") }
-    return Text(viewModel.title)
+    Text(viewModel.title)
       .accessibilityLabel("\(viewModel.title). \(L10n.eidRequestCameraOnAlt)")
   }
 
@@ -169,7 +159,6 @@ extension ScanDocumentView {
         .clipShape(.capsule)
     }
   }
-
 }
 
 #if DEBUG

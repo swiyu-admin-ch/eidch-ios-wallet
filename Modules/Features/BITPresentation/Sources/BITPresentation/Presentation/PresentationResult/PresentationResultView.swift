@@ -241,11 +241,11 @@ struct PresentationResultView: View {
       return navigator.returnToCheckpointSafely(PresentationCheckpoints.didFinish, value: viewModel.state)
     }
 
-    if navigator.canReturnToCheckpoint(Checkpoints.home) {
-      return navigator.returnToHomeSafely(with: homeState)
+    if let homeState {
+      navigator.dismiss(sending: homeState)
+    } else {
+      navigator.dismiss()
     }
-
-    navigator.dismiss()
   }
 }
 

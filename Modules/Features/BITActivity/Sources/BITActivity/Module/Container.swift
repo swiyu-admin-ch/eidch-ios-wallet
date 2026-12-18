@@ -6,10 +6,6 @@ extension Container {
 
   // MARK: Public
 
-  public var activityService: Factory<ActivityServiceProtocol> {
-    self { ActivityService() }
-  }
-
   public var getCredentialActivitiesUseCase: Factory<GetCredentialActivitiesUseCaseProtocol> {
     self { GetCredentialActivitiesUseCase() }
   }
@@ -42,16 +38,28 @@ extension Container {
     self { ActivityRepository() }.cached
   }
 
-  public var activityActorDisplayFactory: Factory<ActivityActorDisplayFactoryProtocol> {
-    self { ActivityActorDisplayFactory() }
-  }
-
   public var activityDetailFactory: Factory<ActivityDetailFactoryProtocol> {
     self { ActivityDetailFactory() }
   }
 
   public var activityListItemFactory: Factory<ActivityListItemFactoryProtocol> {
     self { ActivityListItemFactory() }
+  }
+
+  public var activityActorDisplayRenderer: Factory<ActivityActorDisplayRendererProtocol> {
+    self { UnregisteredActivityService() }
+  }
+
+  public var activityCredentialRenderer: Factory<ActivityCredentialRendererProtocol> {
+    self { UnregisteredActivityService() }
+  }
+
+  public var presentedClaimsResolver: Factory<PresentedClaimsResolverProtocol> {
+    self { UnregisteredActivityService() }
+  }
+
+  public var actorComplianceReader: Factory<ActorComplianceReaderProtocol> {
+    self { UnregisteredActivityService() }
   }
 
   // MARK: Internal
@@ -61,11 +69,7 @@ extension Container {
     self { ActivityListViewModel($0) }
   }
 
-  var activityDetailCredentialFactory: Factory<ActivityDetailCredentialFactoryProtocol> {
-    self { ActivityDetailCredentialFactory() }
-  }
-
-  var nonComplianceReasonDisplayFactory: Factory<NonComplianceReasonDisplayFactoryProtocol> {
-    self { NonComplianceReasonDisplayFactory() }
+  var checkAppRequestDetector: Factory<CheckAppRequestDetectorProtocol> {
+    self { CheckAppRequestDetector() }
   }
 }

@@ -15,7 +15,7 @@ struct VersionEnforcementSignatureValidatorTests {
     didResolverHelper.getDidFromReturnValue = Self.versioningServiceDid
     self.didResolverHelper = didResolverHelper
 
-    let signatureValidator = JWSSignatureValidatorMock<RegisteredClaimsJWT>()
+    let signatureValidator = JWSSignatureValidatorProtocolSpy()
     self.signatureValidator = signatureValidator
 
     Container.shared.didResolverHelper.register { didResolverHelper }
@@ -33,7 +33,7 @@ struct VersionEnforcementSignatureValidatorTests {
 
     try await validator.validate(Self.payload, detachedJWS: detachedJWS)
 
-    let arguments = try #require(await signatureValidator.validateDetachedJWSReceivedArguments)
+    let arguments = try #require(signatureValidator.validatePayloadReceivedArguments)
     #expect(arguments.detachedJWS.rawJWS == detachedJWS)
     #expect(arguments.payload == Self.payload)
     #expect(didResolverHelper.getDidFromReceivedKid == Self.versioningServiceKeyIdentifier)
@@ -47,7 +47,7 @@ struct VersionEnforcementSignatureValidatorTests {
     await #expect(throws: VersionEnforcementSignatureValidatorError.untrustedSigner) {
       try await validator.validate(Self.payload, detachedJWS: detachedJWS)
     }
-    #expect(await !signatureValidator.validateDetachedJWSCalled)
+    #expect(!signatureValidator.validatePayloadCalled)
   }
 
   @Test
@@ -70,7 +70,7 @@ struct VersionEnforcementSignatureValidatorTests {
 
   @Test
   func validate_invalidSignature_throwsSignatureValidatorError() async throws {
-    signatureValidator.validateDetachedJWSThrowableError = JWSSignatureValidatorError.invalidSignature
+    signatureValidator.validatePayloadThrowableError = JWSSignatureValidatorError.invalidSignature
     let detachedJWS = try DetachedJWS.Mock.rawJWS(keyIdentifier: Self.versioningServiceKeyIdentifier)
 
     await #expect(throws: JWSSignatureValidatorError.invalidSignature) {
@@ -87,6 +87,6 @@ struct VersionEnforcementSignatureValidatorTests {
 
   private let validator: VersionEnforcementSignatureValidator
   private let didResolverHelper: DidResolverHelperProtocolSpy
-  private let signatureValidator: JWSSignatureValidatorMock<RegisteredClaimsJWT>
+  private let signatureValidator: JWSSignatureValidatorProtocolSpy
 
 }

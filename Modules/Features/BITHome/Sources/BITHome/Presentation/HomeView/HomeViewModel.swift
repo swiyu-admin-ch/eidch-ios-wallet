@@ -50,6 +50,7 @@ final class HomeViewModel: ViewModel {
   func onAppear() async {
     if isUserLoggedInUseCase() {
       await fetchData()
+      await checkPushTokenValidity()
     }
   }
 
@@ -58,7 +59,9 @@ final class HomeViewModel: ViewModel {
   }
 
   func didLogin() async {
+    hasCheckedPushToken = false
     await refresh()
+    await checkPushTokenValidity()
   }
 
   func stopRefresh() {
@@ -77,6 +80,7 @@ final class HomeViewModel: ViewModel {
   // MARK: Private
 
   private var colorScheme = String()
+  @ObservationIgnored private var hasCheckedPushToken = false
   @ObservationIgnored private var notificationTasks = [Task<Void, Never>]()
   @ObservationIgnored private var fetchDataTask: Task<Void, Never>?
   @ObservationIgnored @Injected(\.getCredentialListUseCase) private var getCredentialListUseCase: GetCredentialListUseCaseProtocol
@@ -132,7 +136,6 @@ final class HomeViewModel: ViewModel {
       })
   }
 
-  @MainActor
   private func setState(_ newState: State) {
     withAnimation {
       self.state = newState
@@ -210,20 +213,17 @@ extension HomeViewModel {
 
 
 extension HomeViewModel {
-  @MainActor
   private func getEIDRequestCases() async {
     do {
       let temporaryRequestCases = try await getEIDRequestCaseListUseCase()
       updateView(with: temporaryRequestCases)
 
       await refreshRequestCases()
-      await checkPushTokenValidity()
     } catch {
       analytics.log(errorEvent: AnalyticsErrorEvent.couldNotGetEIDRequestCases(error: error))
     }
   }
 
-  @MainActor
   private func refreshRequestCases() async {
     do {
       try await updateEIDRequestCaseStatusUseCase.execute(requestCases.map(\.id))
@@ -244,8 +244,13 @@ extension HomeViewModel {
   }
 
   private func checkPushTokenValidity() async {
+    if hasCheckedPushToken {
+      return
+    }
+
     do {
       try await updatePushTokenUseCase()
+      hasCheckedPushToken = true
     } catch {
       analytics.log(errorEvent: AnalyticsErrorEvent.couldNotUpdatePushToken(error: error))
     }
@@ -257,8 +262,9 @@ extension HomeViewModel {
 extension HomeViewModel: RequestCaseViewStateDelegate {
   func didDeleteRequestCase() {
     Task {
-      await getEIDRequestCases()
-      await refreshCredentials()
+      async let requestCases: Void = getEIDRequestCases()
+      async let credentials: Void = refreshCredentials()
+      _ = await (requestCases, credentials)
     }
   }
 
@@ -312,6 +318,9 @@ extension HomeViewModel {
 
       case .startRequestCasePolling(let caseId):
         startRequestCasePolling(for: caseId)
+
+      case .refresh:
+        break // Do nothing as refresh already called below
       }
     }
 

@@ -16,19 +16,23 @@ struct LegalRepresentantQRCodeView: View {
   // MARK: Internal
 
   var body: some View {
-    InformationView2(
-      contents: [
-        .heroCard { card() },
-        .title(L10n.tkEidRequestGuardianConsentPrimary, identifier: "primaryText"),
-        .body(L10n.tkEidRequestGuardianConsentSecondary, identifier: "secondaryText"),
-      ],
-      actions: actions)
-      .toolbar(.visible)
-      .navigationDismiss(trigger: $viewModel.isNavigationCloseTriggered)
-      .navigate(to: $viewModel.destination)
-      .task {
-        await viewModel.getVerificationQRCode()
+    InformationView {
+      InformationHero { card }
+    } content: {
+      InformationTitle(L10n.tkEidRequestGuardianConsentPrimary)
+      InformationBody(L10n.tkEidRequestGuardianConsentSecondary)
+    } actions: {
+      shareActionView
+      InformationButton(L10n.tkEidRequestGuardianConsentButtonFinish) {
+        await viewModel.finish()
       }
+    }
+    .toolbar(.visible)
+    .navigationDismiss(trigger: $viewModel.isNavigationCloseTriggered)
+    .navigate(to: $viewModel.destination)
+    .task {
+      await viewModel.getVerificationQRCode()
+    }
   }
 
   // MARK: Private
@@ -40,26 +44,17 @@ struct LegalRepresentantQRCodeView: View {
 
 extension LegalRepresentantQRCodeView {
 
-  private var actions: [InformationView2.ActionType] {
-    [
-      .anyView { shareActionView() },
-      .primaryAsync(L10n.tkEidRequestGuardianConsentButtonFinish, actionOptions: [.showProgressView], { _ in
-        await viewModel.finish()
-      }),
-    ]
-  }
-
-  private func card() -> some View {
+  private var card: some View {
     Card(background: .color(ThemingAssets.Background.secondary.swiftUIColor)) {
       switch viewModel.state {
-      case .loading: loadingView()
-      case .error: errorView()
-      case .result: qrCodeView()
+      case .loading: loadingView
+      case .error: errorView
+      case .result: qrCodeView
       }
     }
   }
 
-  private func errorView() -> some View {
+  private var errorView: some View {
     VStack(spacing: .x6) {
       VStack {
         Assets.emergency.swiftUIImage
@@ -80,13 +75,13 @@ extension LegalRepresentantQRCodeView {
     .frame(maxWidth: qrCodeSize)
   }
 
-  private func loadingView() -> some View {
+  private var loadingView: some View {
     ProgressView()
       .controlSize(.large)
   }
 
   @ViewBuilder
-  private func qrCodeView() -> some View {
+  private var qrCodeView: some View {
     if case .result(let imageData, _) = viewModel.state {
       Image(data: imageData)
         .frame(maxWidth: qrCodeSize, maxHeight: qrCodeSize)
@@ -95,7 +90,7 @@ extension LegalRepresentantQRCodeView {
   }
 
   @ViewBuilder
-  private func shareActionView() -> some View {
+  private var shareActionView: some View {
     if case .result(_, let qrCodeURL) = viewModel.state {
       ShareLink(item: qrCodeURL) {
         Button(action: { }) {

@@ -13,9 +13,7 @@ struct BackupRecoveryKeyConfirmationView: View {
       .background(ThemingAssets.Background.system.swiftUIColor.ignoresSafeArea())
       .navigationTitle(L10n.tkBackupConfirmRecoveryKeyTitle)
       .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        CloseButtonToolbar { navigator.dismiss() }
-      }
+      .closeButtonToolbar { navigator.dismiss() }
       .task {
         await viewModel.onAppear()
         try? await Task.sleep(for: .milliseconds(100))
@@ -25,7 +23,7 @@ struct BackupRecoveryKeyConfirmationView: View {
       .onChange(of: viewModel.isConfirmed) { _, isConfirmed in
         guard isConfirmed else { return }
         isFocused = false
-        navigator.navigate(to: BackupDestinations.creation)
+        navigator.navigate(to: BackupDestinations.creation(recoveryKey: viewModel.recoveryKeyInput))
       }
   }
 

@@ -40,6 +40,7 @@ struct BITAppErrorDocsGenerator {
     "Carthage",
     ".git",
     "Tests",
+    "swiyuDebugger",
   ]
 
   private static func run() throws {

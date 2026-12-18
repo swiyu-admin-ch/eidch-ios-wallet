@@ -42,6 +42,10 @@ public struct ClientIdentifier: Equatable, Codable {
   public let clientId: String
   public let raw: String
 
+  public var isVerifierAttestation: Bool {
+    prefix == .verifierAttestation
+  }
+
   public func encode(to encoder: Encoder) throws {
     var container = encoder.singleValueContainer()
     try container.encode(raw)

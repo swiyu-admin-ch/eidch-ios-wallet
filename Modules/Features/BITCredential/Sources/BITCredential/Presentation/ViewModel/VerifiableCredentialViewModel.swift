@@ -16,7 +16,7 @@ public struct VerifiableCredentialViewModel: CredentialCardViewModelProtocol, Cr
   public init(credential: VerifiableCredential, colorScheme: String = String()) {
     self.credential = credential
     environment = credential.environment
-    issuerDisplay = credential.issuerDisplays.findDisplayWithFallback()
+    issuerDisplay = credential.issuerDisplays.findActorDisplayWithFallback()
     id = credential.id
     self.colorScheme = colorScheme
 
@@ -47,21 +47,21 @@ public struct VerifiableCredentialViewModel: CredentialCardViewModelProtocol, Cr
 
   public var statusText: String {
     guard credential.progressionState == .accepted else { return L10n.tkCredentialProgressionStateUnaccepted }
-    return selectedCredentialStatus.statusText(validFrom: credential.validFrom, currentDate: currentDate, calendar: calendar)
+    return credential.status.statusText(validFrom: credential.validFrom, currentDate: currentDate, calendar: calendar)
   }
 
   public var statusTextAlt: String {
-    selectedCredentialStatus.statusTextAlt(validFrom: credential.validFrom, currentDate: currentDate, calendar: calendar)
+    credential.status.statusTextAlt(validFrom: credential.validFrom, currentDate: currentDate, calendar: calendar)
   }
 
   public var statusImage: Image {
     guard credential.progressionState == .accepted else { return Assets.statusReadyToAdd.swiftUIImage }
-    return selectedCredentialStatus.statusImage
+    return credential.status.statusImage
   }
 
   public var statusBadgeStyle: BadgeStyle {
     guard credential.progressionState == .accepted else { return .success }
-    return selectedCredentialStatus.statusBadgeStyle
+    return credential.status.statusBadgeStyle
   }
 
   public var statusBadgeType: BadgeType {
@@ -92,11 +92,6 @@ public struct VerifiableCredentialViewModel: CredentialCardViewModelProtocol, Cr
   @Injected(\.currentDate) private var currentDate: Date
   @Injected(\.isBatchIssuanceEnabled) private var isBatchIssuanceEnabled: Bool
   @Injected(\.getCredentialDisplayUseCase) private var getCredentialDisplayUseCase: GetCredentialDisplayUseCaseProtocol
-  @Injected(\.selectCredentialBundleItemUseCase) private var selectCredentialBundleItemUseCase: SelectCredentialBundleItemUseCaseProtocol
-
-  private var selectedCredentialStatus: CredentialStatus {
-    (try? selectCredentialBundleItemUseCase(credential).status) ?? CredentialStatus.unknown
-  }
 
 }
 

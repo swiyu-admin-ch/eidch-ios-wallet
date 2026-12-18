@@ -26,8 +26,8 @@ struct PresentationDestinationsView: View {
       ActorInformationView(actorInformation: actorInformation)
     case .claimInformation(let isSensitive, let claimName):
       ClaimInformationView(isSensitive: isSensitive, claimName: claimName)
-    case .error(let dataset, let presentationResponse):
-      PresentationErrorView(dataset: dataset, presentationResponse: presentationResponse)
+    case .error(let dataset, let context):
+      PresentationErrorView(dataset: dataset, context: context)
     case .result(let state, let context):
       PresentationResultView(state: state, context: context)
     case .external(let externalDestination):

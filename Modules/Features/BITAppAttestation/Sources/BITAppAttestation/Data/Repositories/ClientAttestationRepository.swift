@@ -1,6 +1,5 @@
 import BITCore
 import BITCrypto
-import BITDataStore
 import BITEntities
 import BITJWT
 import BITLocalAuthentication

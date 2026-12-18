@@ -1,3 +1,4 @@
+import BITCore
 import FactoryKit
 import FactoryTesting
 import Foundation
@@ -60,20 +61,32 @@ struct ActivityCredentialViewModelTests {
     #expect(viewModel.displayedStatus == nil)
   }
 
-  @Test(arguments: [CredentialStatus.valid, .suspended, .revoked])
-  func init_statusListState_displaysIt(statusListState: CredentialStatus) {
+  @Test(arguments: [CredentialStatus.valid, .suspended, .revoked, .expired, .businessExpired, .notYetValid])
+  func init_statusAtActivityTime_displaysIt(statusListState: CredentialStatus) {
     let viewModel = ActivityCredentialViewModel(detail: makeDetail(statusListState: statusListState), colorScheme: "light")
 
     #expect(viewModel.statusListState == statusListState)
     #expect(viewModel.displayedStatus == statusListState)
   }
 
-  @Test(arguments: [CredentialStatus.expired, .businessExpired, .notYetValid, .unsupported, .unknown])
-  func init_statusOutsideTheStatusList_displaysNothing(statusListState: CredentialStatus) {
+  @Test(arguments: [CredentialStatus.unsupported, .unknown])
+  func init_unresolvedStatus_displaysNothing(statusListState: CredentialStatus) {
     let viewModel = ActivityCredentialViewModel(detail: makeDetail(statusListState: statusListState), colorScheme: "light")
 
     #expect(viewModel.statusListState == statusListState)
-    #expect(viewModel.displayedStatus == nil, "\(statusListState) is not a status-list state and has nothing to show")
+    #expect(viewModel.displayedStatus == nil)
+    #expect(viewModel.displayedStatusText == nil)
+  }
+
+  @Test
+  func init_notYetValidAtActivityTime_showsTheValidityStartSeenFromTheActivityDate() {
+    let activityDate = Date(timeIntervalSinceReferenceDate: 0)
+    let validFrom = Date(timeIntervalSinceReferenceDate: 3 * 24 * 3600)
+    let viewModel = ActivityCredentialViewModel(
+      detail: makeDetail(statusListState: .notYetValid, validFrom: validFrom, createdAt: activityDate),
+      colorScheme: "light")
+
+    #expect(viewModel.displayedStatusText == L10n.tkCredentialStatusNotYetValid(DateFormatter.shortDateFormatter.string(from: validFrom)))
   }
 
   // MARK: Private
@@ -88,16 +101,16 @@ struct ActivityCredentialViewModelTests {
     #expect(cluster.claims.count == 3)
   }
 
-  private func makeDetail(statusListState: CredentialStatus) -> ActivityDetail {
+  private func makeDetail(statusListState: CredentialStatus, validFrom: Date? = nil, createdAt: Date = Date()) -> ActivityDetail {
     ActivityDetail(
       id: UUID(),
       type: .issuance,
-      createdAt: Date(),
+      createdAt: createdAt,
       actorDisplay: nil,
       actorTrust: .trusted,
       actorCompliance: .compliant,
       nonComplianceReasonDisplay: nil,
-      credential: ActivityDetailCredential(id: UUID(), displays: [], environment: .swiyu, clusters: [], statusListState: statusListState),
+      credential: ActivityDetailCredential(id: UUID(), displays: [], environment: .swiyu, clusters: [], statusListState: statusListState, validFrom: validFrom),
       reportEvidence: .issuance(IssuanceActivityEvidence.Mock.default))
   }
 }

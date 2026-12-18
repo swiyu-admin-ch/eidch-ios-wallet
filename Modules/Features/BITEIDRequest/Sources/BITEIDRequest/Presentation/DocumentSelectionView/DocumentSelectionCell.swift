@@ -31,7 +31,7 @@ struct DocumentSelectionCell: View {
 
         VStack(alignment: .leading, spacing: .x1) {
           if isRecommended {
-            Badge(label: L10n.globalRecommended)
+            Badge(label: L10n.eidRequestDocumentSelectionRecommendedBody)
               .badgeType(.filled(.success))
           }
 

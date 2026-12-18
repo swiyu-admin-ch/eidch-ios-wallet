@@ -8,7 +8,8 @@ import Spyable
 
 @Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol AuthorizationRequestServiceProtocol: Sendable {
-  func fetch(from url: URL) async throws -> AuthorizationRequestJWS
+  func fetch(from url: URL) async throws -> (jws: AuthorizationRequestJWS, query: DcqlQuery, hasVerifiedQuery: Bool)
+  func resolveQuery(for jws: AuthorizationRequestJWS, transport: PresentationTransport) async throws -> DcqlQuery
   func decline(url: URL, state: String?, with error: AuthorizationResponseErrorBody.Code) async throws -> PresentationResponse?
 }
 
@@ -18,17 +19,29 @@ struct AuthorizationRequestService: AuthorizationRequestServiceProtocol {
 
   // MARK: Internal
 
-  func fetch(from url: URL) async throws -> AuthorizationRequestJWS {
+  func fetch(from url: URL) async throws -> (jws: AuthorizationRequestJWS, query: DcqlQuery, hasVerifiedQuery: Bool) {
+    let requestURL: AuthorizationRequestUrl
+    let jws: AuthorizationRequestJWS
     do {
-      let requestURL = try urlParser.parse(url)
-      let jws = try await repository.fetch(from: requestURL.url)
-
-      try await validate(jws, for: requestURL)
-
-      return jws
+      requestURL = try urlParser.parse(url)
+      jws = try await repository.fetch(from: requestURL.url)
+    } catch let error as AuthorizationRequestDecodingError {
+      throw error
     } catch {
       throw mapError(error)
     }
+
+    do {
+      try validate(jws.payload, for: requestURL)
+      let (query, hasVerifiedQuery) = try await validatedQuery(for: jws, transport: .network)
+      return (jws, query, hasVerifiedQuery)
+    } catch {
+      throw AuthorizationRequestError(validationError: error, responseURL: jws.payload.responseUri, state: jws.payload.state)
+    }
+  }
+
+  func resolveQuery(for jws: AuthorizationRequestJWS, transport: PresentationTransport) async throws -> DcqlQuery {
+    try await validatedQuery(for: jws, transport: transport).query
   }
 
   func decline(url: URL, state: String?, with error: AuthorizationResponseErrorBody.Code) async throws -> PresentationResponse? {
@@ -40,14 +53,35 @@ struct AuthorizationRequestService: AuthorizationRequestServiceProtocol {
   @Injected(\.authorizationRequestUrlParser) private var urlParser
   @Injected(\.openID4VPRepository) private var repository
   @Injected(\.authorizationRequestValidator) private var authorizationRequestValidator
+  @Injected(\.trustStatementValidator) private var trustStatementValidator
 
-  private func validate(_ jws: AuthorizationRequestJWS, for url: AuthorizationRequestUrl) async throws {
-    do {
-      try validate(jws.payload, for: url)
-      try await authorizationRequestValidator.validate(jws, transport: .network)
-    } catch {
-      throw mapValidationError(error, for: jws.payload)
+  private func validatedQuery(for jws: AuthorizationRequestJWS, transport: PresentationTransport) async throws -> (query: DcqlQuery, hasVerifiedQuery: Bool) {
+    try await authorizationRequestValidator.validate(jws, transport: transport)
+    let result: (query: DcqlQuery, hasVerifiedQuery: Bool)
+    switch transport {
+    case .network:
+      result = try await resolveNetworkQuery(in: jws.payload)
+    case .proximity:
+      guard let query = jws.payload.dcqlQuery else { throw AuthorizationRequestDecodingError.missingDcqlQuery }
+      result = (query, true)
     }
+    try jws.payload.validateState(for: result.query)
+    return result
+  }
+
+  private func resolveNetworkQuery(in request: AuthorizationRequest) async throws -> (query: DcqlQuery, hasVerifiedQuery: Bool) {
+    let did = request.clientIdentifier.clientId.normalizedDid()
+    let statements = request.verificationQueryPublicStatements.filter { request.scope == nil || $0.payload.request.scope == request.scope }
+    for statement in statements {
+      let statementQuery = statement.payload.request.dcqlQuery
+      if let inlineQuery = request.dcqlQuery, !inlineQuery.matches(statementQuery) { continue }
+      guard (try? await trustStatementValidator.validate(statement, for: did)) != nil else { continue }
+      return (request.dcqlQuery ?? statementQuery, true)
+    }
+    guard let query = request.dcqlQuery ?? statements.first?.payload.request.dcqlQuery else {
+      throw AuthorizationRequestDecodingError.missingDcqlQuery
+    }
+    return (query, false)
   }
 
   private func validate(_ authorizationRequest: AuthorizationRequest, for url: AuthorizationRequestUrl) throws {
@@ -80,9 +114,6 @@ struct AuthorizationRequestService: AuthorizationRequestServiceProtocol {
     }
   }
 
-  private func mapValidationError(_ error: Error, for authorizationRequest: AuthorizationRequest) -> AuthorizationRequestError {
-    AuthorizationRequestError(validationError: error, responseURL: authorizationRequest.responseUri, state: authorizationRequest.state)
-  }
 }
 
 // MARK: - AuthorizationRequestServiceError

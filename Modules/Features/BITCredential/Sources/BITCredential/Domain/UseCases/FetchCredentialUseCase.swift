@@ -1,4 +1,3 @@
-import BITActivity
 import BITAnalytics
 import BITAnyCredentialFormat
 import BITCore
@@ -48,7 +47,6 @@ struct FetchCredentialUseCase: FetchCredentialUseCaseProtocol {
   @Injected(\.credentialGenerator) private var credentialGenerator
   @Injected(\.credentialRepository) private var credentialRepository
   @Injected(\.checkAndUpdateCredentialStatusUseCase) private var checkAndUpdateCredentialStatusUseCase
-  @Injected(\.activityService) private var activityService
   @Injected(\.mapCredentialsToKeyBindingsUseCase) private var mapCredentialsToKeyBindingsUseCase
   @Injected(\.keyBindingGenerator) private var keyBindingGenerator
   @Injected(\.actorIdentityValidator) private var actorIdentityValidator
@@ -81,7 +79,7 @@ struct FetchCredentialUseCase: FetchCredentialUseCaseProtocol {
             throw FetchCredentialUseCaseError.invalidBatchSize
           }
         }
-        let authentication = try createAuthentication(from: authorization)
+        let authentication = CredentialAuthentication(authorization, dpopBinding: authorization.dpopKeyPair.map { keyBindingGenerator.generate(from: $0) })
         return try await generateCredential(
           from: credentials,
           metadata: metadataWrapper,
@@ -89,7 +87,7 @@ struct FetchCredentialUseCase: FetchCredentialUseCaseProtocol {
           holderBindings: holderBindings,
           context: context)
       case .deferred(let deferredCredentialContext):
-        let authentication = try createAuthentication(from: deferredCredentialContext.authorization)
+        let authentication = CredentialAuthentication(deferredCredentialContext.authorization, dpopBinding: deferredCredentialContext.authorization.dpopKeyPair.map { keyBindingGenerator.generate(from: $0) })
         return try await generateDeferredCredential(
           from: deferredCredentialContext,
           authentication: authentication,
@@ -118,7 +116,7 @@ struct FetchCredentialUseCase: FetchCredentialUseCaseProtocol {
     -> DeferredCredential
   {
     let (rawVcSchema, rawOcaBundle) = try await fetchVcMetadataUseCase.execute(metadata: metadata.selectedCredential)
-    let keyBindings = try holderBindings.compactMap { try keyBindingGenerator.generate(from: $0.keyPair) }
+    let keyBindings = holderBindings.map { keyBindingGenerator.generate(from: $0.keyPair) }
     return try await credentialGenerator.generateDeferred(
       deferredCredentialContext,
       keyBindings: keyBindings,
@@ -158,18 +156,6 @@ struct FetchCredentialUseCase: FetchCredentialUseCaseProtocol {
 
     let savedCredential = try await credentialRepository.create(verifiableCredential: credential)
     return (try? await checkAndUpdateCredentialStatusUseCase(for: savedCredential)) ?? savedCredential
-  }
-
-  private func createAuthentication(from authorization: IssuanceAuthorization) throws
-    -> CredentialAuthentication
-  {
-    let dpopBinding = try keyBindingGenerator.generate(from: authorization.dpopKeyPair)
-
-    return CredentialAuthentication(
-      accessToken: authorization.accessToken.accessToken,
-      tokenType: authorization.accessToken.tokenType,
-      refreshToken: authorization.accessToken.refreshToken,
-      dpopBinding: dpopBinding)
   }
 }
 

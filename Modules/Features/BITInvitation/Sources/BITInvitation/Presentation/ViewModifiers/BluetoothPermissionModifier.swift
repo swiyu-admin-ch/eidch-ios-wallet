@@ -80,35 +80,33 @@ struct BluetoothPermissionModifier: ViewModifier {
 
   private var deniedView: some View {
     NavigationStack {
-      InformationView2(
-        image: Assets.bluetooth.swiftUIImage,
-        contents: [
-          .title(L10n.tkReceiveBluetoothPermissionPrimary),
-          .body(L10n.tkReceiveBluetoothPermissionSecondary),
-        ],
-        actions: [
-          .primary(state.label, alt: state.label, hint: state.labelHint) { _ in
-            openSettings()
-          },
-        ])
-        .closeButtonToolbar(cancelPermission)
+      InformationView {
+        InformationHero(image: Assets.bluetooth.swiftUIImage)
+      } content: {
+        InformationTitle(L10n.tkReceiveBluetoothPermissionPrimary)
+        InformationBody(L10n.tkReceiveBluetoothPermissionSecondary)
+      } actions: {
+        InformationButton(state.label, alt: state.label, hint: state.labelHint) {
+          openSettings()
+        }
+      }
+      .closeButtonToolbar(cancelPermission)
     }
   }
 
   private var notDeterminedView: some View {
     NavigationStack {
-      InformationView2(
-        image: Assets.bluetooth.swiftUIImage,
-        contents: [
-          .title(L10n.tkReceiveBluetoothPermissionPrimary),
-          .body(L10n.tkReceiveBluetoothPermissionSecondary),
-        ],
-        actions: [
-          .primary(state.label) { _ in
-            requestPermission()
-          },
-        ])
-        .closeButtonToolbar(cancelPermission)
+      InformationView {
+        InformationHero(image: Assets.bluetooth.swiftUIImage)
+      } content: {
+        InformationTitle(L10n.tkReceiveBluetoothPermissionPrimary)
+        InformationBody(L10n.tkReceiveBluetoothPermissionSecondary)
+      } actions: {
+        InformationButton(state.label) {
+          requestPermission()
+        }
+      }
+      .closeButtonToolbar(cancelPermission)
     }
   }
 

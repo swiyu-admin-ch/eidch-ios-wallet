@@ -82,7 +82,7 @@ final class ScanDocumentSubmitViewModel: ViewModel {
   private static let firstFullFrameScanImageName = "fullFrameFirstPage.png"
   private static let secondFullFrameScanImageName = "fullFrameSecondPage.png"
 
-  private static let singleScanKey = L10n.tkEidRequestScanDocumentSubmitTitle
+  private static let singleScanKey = L10n.eidRequestDocScanResultYourScanCellTitle
   private static let firstScanKey = L10n.tkEidRequestScanDocumentSubmitFirstScanImageTitle
   private static let secondScanKey = L10n.tkEidRequestScanDocumentSubmitSecondScanImageTitle
 

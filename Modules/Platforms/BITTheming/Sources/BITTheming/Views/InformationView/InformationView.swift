@@ -1,106 +1,84 @@
-import BITL10n
 import SwiftUI
 
 // MARK: - InformationView
 
-public struct InformationView<Content: View, Footer: View>: View {
+public struct InformationView<Hero: View, Content: View, Actions: View>: View {
 
   // MARK: Lifecycle
 
   public init(
-    image: Image,
-    backgroundImage: Image = ThemingAssets.Gradient.gradient4.swiftUIImage,
+    @ViewBuilder hero: () -> Hero,
     @ViewBuilder content: () -> Content,
-    @ViewBuilder footer: () -> Footer = { EmptyView() })
+    @ViewBuilder actions: () -> Actions)
   {
-    self.init(image: image, backgroundImage: backgroundImage, backgroundColor: nil, content: content, footer: footer)
-  }
-
-  public init(
-    image: Image,
-    backgroundColor: Color,
-    @ViewBuilder content: () -> Content,
-    @ViewBuilder footer: () -> Footer = { EmptyView() })
-  {
-    self.init(image: image, backgroundImage: nil, backgroundColor: backgroundColor, content: content, footer: footer)
-  }
-
-  private init(
-    image: Image,
-    backgroundImage: Image?,
-    backgroundColor: Color?,
-    @ViewBuilder content: () -> Content,
-    @ViewBuilder footer: () -> Footer = { EmptyView() })
-  {
-    self.image = image
-    self.backgroundImage = backgroundImage
-    self.backgroundColor = backgroundColor
-
+    self.hero = hero()
     self.content = content()
-    self.footer = footer()
+    self.actions = actions()
+    hasActions = true
   }
 
   // MARK: Public
 
   public var body: some View {
     AdaptiveColumnsView(
-      primaryContent: leftContent,
-      secondaryContent: rightContent,
-      footer: footerContent)
-  }
-
-  // MARK: Internal
-
-  enum AccessibilityIdentifier: String {
-    case image
+      primaryContent: { hero },
+      secondaryContent: contentColumn,
+      footer: { actionSheet().buttonStyle(.primary) })
+      .navigationBar(.default, scrollEdgeAppearance: .default)
   }
 
   // MARK: Private
 
-  @Orientation private var orientation
-
-  private let footer: Footer
+  private let hero: Hero
   private let content: Content
+  private let actions: Actions
+  private let hasActions: Bool
 
-  private let image: Image
-  private let backgroundImage: Image?
-  private let backgroundColor: Color?
-}
-
-// MARK: - Components
-
-extension InformationView {
-
-  private func leftContent() -> some View {
-    card()
+  private func contentColumn() -> some View {
+    VStack(alignment: .leading, spacing: .x6) {
+      content
+    }
+    .padding(.horizontal, .x6)
+    .accessibilityElement(children: .contain)
+    .frame(maxWidth: .infinity)
   }
-
-  private func rightContent() -> some View {
-    content
-      .padding(.horizontal, .x6)
-      .accessibilityPriorityFocus()
-  }
-
-  private func footerContent() -> some View {
-    footer
-  }
-
-}
-
-extension InformationView {
 
   @ViewBuilder
-  private func card() -> some View {
-    if let backgroundImage {
-      Card(background: .image(backgroundImage), image: image)
-        .foregroundStyle(ThemingAssets.Grays.white.swiftUIColor)
-        .accessibilityHidden(true)
-        .accessibilityIdentifier(AccessibilityIdentifier.image.rawValue)
-    } else if let backgroundColor {
-      Card(background: .color(backgroundColor), image: image)
-        .foregroundStyle(ThemingAssets.Grays.white.swiftUIColor)
-        .accessibilityHidden(true)
-        .accessibilityIdentifier(AccessibilityIdentifier.image.rawValue)
+  private func actionSheet() -> some View {
+    if hasActions {
+      if #available(iOS 18, *) {
+        Group(subviews: actions) { subviews in
+          if subviews.count > 1 {
+            buttonSheet(subviews)
+          } else {
+            VStack(spacing: .x4) { subviews }
+              .padding(.horizontal, .x6)
+              .padding(.vertical, .x4)
+          }
+        }
+      } else {
+        buttonSheet(actions)
+      }
     }
+  }
+
+  private func buttonSheet(_ content: some View) -> some View {
+    ButtonSheet {
+      VStack(spacing: .x4) {
+        content
+      }
+    }
+  }
+}
+
+extension InformationView where Actions == EmptyView {
+  public init(
+    @ViewBuilder hero: () -> Hero,
+    @ViewBuilder content: () -> Content)
+  {
+    self.hero = hero()
+    self.content = content()
+    actions = EmptyView()
+    hasActions = false
   }
 }

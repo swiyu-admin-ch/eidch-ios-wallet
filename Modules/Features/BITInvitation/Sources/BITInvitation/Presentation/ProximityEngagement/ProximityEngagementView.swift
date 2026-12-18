@@ -20,7 +20,7 @@ struct ProximityEngagementView: View {
   var body: some View {
     Content(
       state: viewModel.state,
-      closeAction: { navigator.returnToHomeSafely() },
+      closeAction: { navigator.dismiss() },
       closeErrorViewAction: viewModel.closeErrorView)
       .navigate(to: $viewModel.destination)
       .bluetoothPermission { state in

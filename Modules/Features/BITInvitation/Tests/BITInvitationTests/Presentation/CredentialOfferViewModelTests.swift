@@ -55,6 +55,38 @@ final class CredentialOfferViewModelTests: XCTestCase {
     XCTAssertEqual(checkIdentityTrustAndActorComplianceUseCase.callAsFunctionForReceivedCredential, mockCredential)
   }
 
+  func testOnAppear_credentialWithoutClaims_rendersClaims() async {
+    var cardOnlyCredential = mockCredential
+    cardOnlyCredential.clusters = []
+    viewModel = CredentialOfferViewModel(credential: cardOnlyCredential)
+
+    await viewModel.onAppear()
+
+    XCTAssertEqual(getCredentialDetailUseCase.callAsFunctionIdReceivedId, cardOnlyCredential.id)
+    XCTAssertEqual(viewModel.credential.clusters, mockCredential.clusters)
+    XCTAssertEqual(viewModel.state, .result)
+  }
+
+  func testOnAppear_loadingClaimsFails_navigatesToError() async {
+    var cardOnlyCredential = mockCredential
+    cardOnlyCredential.clusters = []
+    getCredentialDetailUseCase.callAsFunctionIdThrowableError = TestingError.error
+    viewModel = CredentialOfferViewModel(credential: cardOnlyCredential)
+
+    await viewModel.onAppear()
+
+    guard case .offerError = viewModel.destination else {
+      return XCTFail("Expected offerError destination")
+    }
+  }
+
+  func testOnAppear_credentialWithClaims_doesNotLoadAgain() async {
+    await viewModel.onAppear()
+
+    XCTAssertFalse(getCredentialDetailUseCase.callAsFunctionIdCalled)
+    XCTAssertEqual(viewModel.credential, mockCredential)
+  }
+
   func testOnAppear_fetchTrustInformationFails_navigatesToError() async {
     checkIdentityTrustAndActorComplianceUseCase.callAsFunctionForThrowableError = TestingError.error
 
@@ -80,15 +112,15 @@ final class CredentialOfferViewModelTests: XCTestCase {
 
     await viewModel.confirmAccept()
 
-    XCTAssertEqual(acceptCredentialUseCase.callAsFunctionActorComplianceReceivedArguments?.credential, mockCredential)
-    XCTAssertEqual(acceptCredentialUseCase.callAsFunctionActorComplianceReceivedArguments?.actorCompliance, mockActorCompliance)
-    XCTAssertEqual(acceptCredentialUseCase.callAsFunctionActorComplianceCallsCount, 1)
+    XCTAssertEqual(acceptCredentialUseCase.callAsFunctionComplianceStatementReceivedArguments?.credential, mockCredential)
+    XCTAssertEqual(acceptCredentialUseCase.callAsFunctionComplianceStatementReceivedArguments?.complianceStatement, mockStatement)
+    XCTAssertEqual(acceptCredentialUseCase.callAsFunctionComplianceStatementCallsCount, 1)
     XCTAssertEqual(viewModel.state, .result)
     XCTAssertTrue(viewModel.isOfferAccepted)
   }
 
   func testConfirmAccept_acceptCredentialFails_navigatesToError() async {
-    acceptCredentialUseCase.callAsFunctionActorComplianceThrowableError = TestingError.error
+    acceptCredentialUseCase.callAsFunctionComplianceStatementThrowableError = TestingError.error
 
     await viewModel.confirmAccept()
 
@@ -129,7 +161,7 @@ final class CredentialOfferViewModelTests: XCTestCase {
     XCTAssertEqual(evidence.issuerDid, mockCredential.issuer)
     XCTAssertEqual(evidence.issuerUrl, mockCredential.issuerUrl.absoluteString)
     XCTAssertEqual(evidence.createdAt, mockCredential.createdAt)
-    XCTAssertEqual(actor?.name, mockCredential.issuerDisplays.findDisplayWithFallback()?.name)
+    XCTAssertEqual(actor?.name, mockCredential.issuerDisplays.findActorDisplayWithFallback()?.name)
   }
 
   func testConfirmDeclineAndReportIssuer_capturesTheCredentialItselfForIllegalContentReports() async {
@@ -139,7 +171,23 @@ final class CredentialOfferViewModelTests: XCTestCase {
       return XCTFail("Expected the declined offer report destination")
     }
     XCTAssertEqual(evidence.issuedCredential, mockCredential.bundleItems.first.map { String(decoding: $0.payload, as: UTF8.self) })
-    XCTAssertEqual(evidence.ocaBundle, mockCredential.rawCredentialData?.rawOcaBundle.map { String(decoding: $0, as: UTF8.self) })
+  }
+
+  func testConfirmDeclineAndReportIssuer_capturesTheIssuanceMedia() async {
+    var credential = mockCredential
+    credential.media = [
+      CredentialMedia(kind: .issuerMetadata, mimeType: MimeType.jwt.rawValue, data: Data("metadata-jws".utf8)),
+      CredentialMedia(kind: .ocaBundle, mimeType: MimeType.json.rawValue, data: Data("oca-bundle".utf8)),
+    ]
+    viewModel = CredentialOfferViewModel(credential: credential)
+
+    await viewModel.confirmDeclineAndReportIssuer()
+
+    guard case .external(.declinedOfferReport(let evidence, _)) = viewModel.destination else {
+      return XCTFail("Expected the declined offer report destination")
+    }
+    XCTAssertEqual(evidence.signedMetadataJwt, "metadata-jws")
+    XCTAssertEqual(evidence.ocaBundle, "oca-bundle")
   }
 
   func testConfirmDeclineAndReportIssuer_deleteCredentialFails_navigatesToError() async {
@@ -162,14 +210,14 @@ final class CredentialOfferViewModelTests: XCTestCase {
   }
 
   func testAccept() async {
-    viewModel.actorCompliance = .compliant
+    viewModel.actorComplianceResult = ActorComplianceResult(compliance: .compliant, statement: mockStatement)
     viewModel.state = .result
 
     await viewModel.accept()
 
-    XCTAssertEqual(acceptCredentialUseCase.callAsFunctionActorComplianceReceivedArguments?.credential, mockCredential)
-    XCTAssertEqual(acceptCredentialUseCase.callAsFunctionActorComplianceReceivedArguments?.actorCompliance, .compliant)
-    XCTAssertEqual(acceptCredentialUseCase.callAsFunctionActorComplianceCallsCount, 1)
+    XCTAssertEqual(acceptCredentialUseCase.callAsFunctionComplianceStatementReceivedArguments?.credential, mockCredential)
+    XCTAssertEqual(acceptCredentialUseCase.callAsFunctionComplianceStatementReceivedArguments?.complianceStatement, mockStatement)
+    XCTAssertEqual(acceptCredentialUseCase.callAsFunctionComplianceStatementCallsCount, 1)
     XCTAssertEqual(viewModel.state, .result)
   }
 
@@ -177,7 +225,7 @@ final class CredentialOfferViewModelTests: XCTestCase {
     await viewModel.accept()
 
     XCTAssertEqual(viewModel.alert, .nonCompliantActor)
-    XCTAssertFalse(acceptCredentialUseCase.callAsFunctionActorComplianceCalled)
+    XCTAssertFalse(acceptCredentialUseCase.callAsFunctionComplianceStatementCalled)
   }
 
   func testAccept_nonCompliantActorWithForce_accepts() async {
@@ -186,9 +234,9 @@ final class CredentialOfferViewModelTests: XCTestCase {
     await viewModel.accept(force: true)
 
     XCTAssertNil(viewModel.alert)
-    XCTAssertEqual(acceptCredentialUseCase.callAsFunctionActorComplianceReceivedArguments?.credential, mockCredential)
-    XCTAssertEqual(acceptCredentialUseCase.callAsFunctionActorComplianceReceivedArguments?.actorCompliance, mockActorCompliance)
-    XCTAssertEqual(acceptCredentialUseCase.callAsFunctionActorComplianceCallsCount, 1)
+    XCTAssertEqual(acceptCredentialUseCase.callAsFunctionComplianceStatementReceivedArguments?.credential, mockCredential)
+    XCTAssertEqual(acceptCredentialUseCase.callAsFunctionComplianceStatementReceivedArguments?.complianceStatement, mockStatement)
+    XCTAssertEqual(acceptCredentialUseCase.callAsFunctionComplianceStatementCallsCount, 1)
     XCTAssertEqual(viewModel.state, .result)
   }
 
@@ -208,31 +256,38 @@ final class CredentialOfferViewModelTests: XCTestCase {
 
   private lazy var viewModel: CredentialOfferViewModel = {
     let viewModel = CredentialOfferViewModel(credential: mockCredential)
-    viewModel.actorCompliance = mockActorCompliance
+    viewModel.actorComplianceResult = mockActorComplianceResult
     return viewModel
   }()
 
   private let mockCredential = VerifiableCredential.Mock.sample
   private let mockActorCompliance = ActorCompliance.notCompliant(LocalizedDisplay(values: ["en": "reason EN"]))
+  private let mockStatement = Data("statement".utf8)
+  private lazy var mockActorComplianceResult = ActorComplianceResult(compliance: mockActorCompliance, statement: mockStatement)
   private let themeMock = "light"
 
   private var acceptCredentialUseCase: AcceptCredentialUseCaseProtocolSpy!
   private var deleteCredentialUseCase: DeleteCredentialUseCaseProtocolSpy!
   private var checkIdentityTrustAndActorComplianceUseCase: CheckIdentityTrustAndActorComplianceUseCaseProtocolSpy!
+  private var getCredentialDetailUseCase: GetCredentialDetailUseCaseProtocolSpy!
 
   private func registerMocks() {
     let deleteCredentialUseCase = DeleteCredentialUseCaseProtocolSpy()
     self.deleteCredentialUseCase = deleteCredentialUseCase
     let acceptCredentialUseCase = AcceptCredentialUseCaseProtocolSpy()
     self.acceptCredentialUseCase = acceptCredentialUseCase
-    acceptCredentialUseCase.callAsFunctionActorComplianceReturnValue = mockCredential
+    acceptCredentialUseCase.callAsFunctionComplianceStatementReturnValue = mockCredential
     let checkIdentityTrustAndActorComplianceUseCase = CheckIdentityTrustAndActorComplianceUseCaseProtocolSpy()
     self.checkIdentityTrustAndActorComplianceUseCase = checkIdentityTrustAndActorComplianceUseCase
-    checkIdentityTrustAndActorComplianceUseCase.callAsFunctionForReturnValue = mockActorCompliance
+    checkIdentityTrustAndActorComplianceUseCase.callAsFunctionForReturnValue = mockActorComplianceResult
+    let getCredentialDetailUseCase = GetCredentialDetailUseCaseProtocolSpy()
+    self.getCredentialDetailUseCase = getCredentialDetailUseCase
+    getCredentialDetailUseCase.callAsFunctionIdReturnValue = mockCredential
 
     Container.shared.deleteCredentialUseCase.register { deleteCredentialUseCase }
     Container.shared.acceptCredentialUseCase.register { acceptCredentialUseCase }
     Container.shared.checkIdentityTrustAndActorComplianceUseCase.register { checkIdentityTrustAndActorComplianceUseCase }
+    Container.shared.getCredentialDetailUseCase.register { getCredentialDetailUseCase }
     Container.shared.preferredUserLanguageCodes.register { ["de"] }
   }
 

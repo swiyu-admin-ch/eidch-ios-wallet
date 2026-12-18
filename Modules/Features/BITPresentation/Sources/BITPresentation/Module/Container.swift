@@ -1,5 +1,7 @@
+import BITActivity
 import BITSwiyuShared
 import BITSwiyuSharedKMP
+import BITTheming
 import FactoryKit
 import NavigatorUI
 
@@ -22,6 +24,10 @@ extension Container {
 
   var presentationResultViewModel: ParameterFactory<(state: PresentationResult, context: AuthorizationRequestContext), PresentationResultViewModel> {
     self { PresentationResultViewModel(state: $0, context: $1) }
+  }
+
+  var presentationErrorViewModel: ParameterFactory<(dataset: ErrorDataset, context: AuthorizationRequestContext?), PresentationErrorViewModel> {
+    self { PresentationErrorViewModel(dataset: $0, context: $1) }
   }
 
   var declinePresentationUseCase: Factory<DeclinePresentationUseCaseProtocol> {
@@ -57,6 +63,10 @@ extension Container {
     self { DcqlCredentialMatcher() }
   }
 
+  public var presentedClaimsResolverImplementation: Factory<PresentedClaimsResolverProtocol> {
+    self { PresentedClaimsResolver() }
+  }
+
   public var authorizationResponseBodyGenerator: Factory<AuthorizationResponseBodyGeneratorProtocol> {
     self { AuthorizationResponseBodyGenerator() }
   }
@@ -66,6 +76,10 @@ extension Container {
   }
 
   // MARK: Internal
+
+  var dcqlPayloadMatcher: Factory<DcqlPayloadMatcherProtocol> {
+    self { DcqlPayloadMatcher() }
+  }
 
   var proximityPresentationController: Factory<ProximityPresentationControllerProtocol> {
     self {

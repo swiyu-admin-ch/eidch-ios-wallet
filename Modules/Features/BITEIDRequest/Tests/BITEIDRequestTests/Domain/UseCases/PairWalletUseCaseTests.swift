@@ -29,8 +29,7 @@ final class PairWalletUseCaseTests: XCTestCase {
     XCTAssertEqual(credentialOfferInvitationUrlValidator.validateCallsCount, 1)
     XCTAssertEqual(createCredentialOfferUseCase.callAsFunctionUrlCallsCount, 1)
     XCTAssertEqual(fetchCredentialUseCase.callAsFunctionFromCallsCount, 1)
-    XCTAssertEqual(eIDRequestCaseRepository.getIdCallsCount, 1)
-    XCTAssertEqual(eIDRequestCaseRepository.updateCallsCount, 1)
+    XCTAssertEqual(credentialRepository.createDeferredCredentialLinkedToEIDRequestCaseWithIdCallsCount, 1)
   }
 
   func testExecute_success_assertParameters() async throws {
@@ -47,9 +46,8 @@ final class PairWalletUseCaseTests: XCTestCase {
     XCTAssertEqual(createCredentialOfferUseCase.callAsFunctionUrlReceivedUrl, mockWalletPairingResponse.credentialOfferLink)
     XCTAssertEqual(fetchCredentialUseCase.callAsFunctionFromReceivedOffer, mockCredentialOffer)
 
-    XCTAssertEqual(eIDRequestCaseRepository.getIdReceivedId, caseId)
-    XCTAssertEqual(eIDRequestCaseRepository.updateReceivedEIDRequestCase?.deferredCredential, mockDeferredCredential)
-
+    XCTAssertEqual(credentialRepository.createDeferredCredentialLinkedToEIDRequestCaseWithIdReceivedArguments?.deferredCredential, mockDeferredCredential)
+    XCTAssertEqual(credentialRepository.createDeferredCredentialLinkedToEIDRequestCaseWithIdReceivedArguments?.caseId, caseId)
   }
 
   func testExecute_receiveCredential_throws() async throws {
@@ -113,19 +111,8 @@ final class PairWalletUseCaseTests: XCTestCase {
     }
   }
 
-  func testExecute_getEidRequestCaseThrowsError_throwsError() async throws {
-    eIDRequestCaseRepository.getIdThrowableError = TestingError.error
-
-    do {
-      _ = try await useCase.execute(for: caseId)
-      XCTFail("Expected an error")
-    } catch {
-      XCTAssertEqual(error as? TestingError, .error)
-    }
-  }
-
-  func testExecute_updateRequestCaseThrowsError_throwsError() async throws {
-    eIDRequestCaseRepository.updateThrowableError = TestingError.error
+  func testExecute_createCredentialThrowsError_throwsError() async throws {
+    credentialRepository.createDeferredCredentialLinkedToEIDRequestCaseWithIdThrowableError = TestingError.error
 
     do {
       _ = try await useCase.execute(for: caseId)
@@ -141,13 +128,12 @@ final class PairWalletUseCaseTests: XCTestCase {
   private let mockCredentialOffer = CredentialOffer.Mock.sample
   private var mockDeferredCredential = DeferredCredential.Mock.sample
   private let mockWalletPairingResponse = WalletPairingResponse.Mock.sample
-  private let mockEIDRequestCase = EIDRequestCase.Mock.sampleAgentReview
 
   private var useCase: PairWalletUseCase!
 
   private var sidRepository: SIDRepositoryProtocolSpy!
   private var fetchCredentialUseCase: FetchCredentialUseCaseProtocolSpy!
-  private var eIDRequestCaseRepository: EIDRequestCaseRepositoryProtocolSpy!
+  private var credentialRepository: CredentialRepositoryProtocolSpy!
   private var credentialOfferInvitationUrlValidator: CredentialOfferInvitationUrlValidatorProtocolSpy!
   private var createCredentialOfferUseCase: CreateCredentialOfferUseCaseProtocolSpy!
 
@@ -156,8 +142,8 @@ final class PairWalletUseCaseTests: XCTestCase {
     self.sidRepository = sidRepository
     let fetchCredentialUseCase = FetchCredentialUseCaseProtocolSpy()
     self.fetchCredentialUseCase = fetchCredentialUseCase
-    let eIDRequestCaseRepository = EIDRequestCaseRepositoryProtocolSpy()
-    self.eIDRequestCaseRepository = eIDRequestCaseRepository
+    let credentialRepository = CredentialRepositoryProtocolSpy()
+    self.credentialRepository = credentialRepository
     let credentialOfferInvitationUrlValidator = CredentialOfferInvitationUrlValidatorProtocolSpy()
     self.credentialOfferInvitationUrlValidator = credentialOfferInvitationUrlValidator
     let createCredentialOfferUseCase = CreateCredentialOfferUseCaseProtocolSpy()
@@ -165,7 +151,7 @@ final class PairWalletUseCaseTests: XCTestCase {
 
     Container.shared.sidRepository.register { sidRepository }
     Container.shared.fetchCredentialUseCase.register { fetchCredentialUseCase }
-    Container.shared.eIDRequestCaseRepository.register { eIDRequestCaseRepository }
+    Container.shared.credentialRepository.register { credentialRepository }
     Container.shared.credentialOfferInvitationUrlValidator.register { credentialOfferInvitationUrlValidator }
     Container.shared.createCredentialOfferUseCase.register { createCredentialOfferUseCase }
   }
@@ -174,8 +160,6 @@ final class PairWalletUseCaseTests: XCTestCase {
     sidRepository.pairWalletCaseIdReturnValue = mockWalletPairingResponse
     createCredentialOfferUseCase.callAsFunctionUrlReturnValue = mockCredentialOffer
     fetchCredentialUseCase.callAsFunctionFromReturnValue = mockDeferredCredential
-    eIDRequestCaseRepository.getIdReturnValue = mockEIDRequestCase
-    eIDRequestCaseRepository.updateReturnValue = mockEIDRequestCase
   }
 
 }

@@ -73,3 +73,11 @@ public struct NetworkError: AppError {
     status.localizedDescription
   }
 }
+
+// MARK: CustomStringConvertible
+
+extension NetworkError: CustomStringConvertible {
+  public var description: String {
+    String(describing: status)
+  }
+}

@@ -6,6 +6,7 @@ import NavigatorUI
 import XCTest
 @testable import BITAVWrapper
 @testable import BITEIDRequest
+@testable import BITEIDRequestShared
 @testable import BITTestingCore
 @testable import BITTheming
 
@@ -31,11 +32,36 @@ class NFCScanViewModelTests: XCTestCase {
     try await super.tearDown()
   }
 
-  func testInitialState_whenSDKInitialized_stateIsReady() {
-    XCTAssertNotNil(avBeam.messageDelegate)
-    XCTAssertNotNil(avBeam.nfcDelegate)
-    XCTAssertEqual(viewModel.state, .loading)
+  func testInitialState_destinationIsNil() {
+    XCTAssertNil(avBeam.messageDelegate)
+    XCTAssertNil(avBeam.nfcDelegate)
     XCTAssertNil(viewModel.destination)
+  }
+
+  func testStartNFCScan_registersDelegates() async {
+    await viewModel.startNFCScan()
+
+    XCTAssertTrue(avBeam.messageDelegate === viewModel)
+    XCTAssertTrue(avBeam.nfcDelegate === viewModel)
+  }
+
+  func testStartNFCScan_afterOnDisappear_registersDelegatesAgain() async {
+    await viewModel.startNFCScan()
+    viewModel.onDisappear()
+
+    await viewModel.startNFCScan()
+
+    XCTAssertTrue(avBeam.messageDelegate === viewModel)
+    XCTAssertTrue(avBeam.nfcDelegate === viewModel)
+  }
+
+  func testOnDisappear_removesDelegates() async {
+    await viewModel.startNFCScan()
+
+    viewModel.onDisappear()
+
+    XCTAssertNil(avBeam.messageDelegate)
+    XCTAssertNil(avBeam.nfcDelegate)
   }
 
   func testIdentityType_contextWithoutIdentityType_isPassport() {
@@ -68,35 +94,6 @@ class NFCScanViewModelTests: XCTestCase {
     XCTAssertEqual(viewModel.title, L10n.eidRequestNfcScanResidentPermitTitle)
   }
 
-  func testInitializateSDK_notInitialized_callInitialize() {
-    avBeam.state = .notInitialized
-
-    viewModel.checkInitializationState()
-
-    XCTAssertEqual(avBeam.initializeUsingCallsCount, 1)
-  }
-
-  func testInitializateSDK_initialized_stateIsReady() {
-    avBeam.state = .initialized
-
-    viewModel.checkInitializationState()
-
-    XCTAssertEqual(viewModel.state, .ready)
-  }
-
-  func testInitializateSDK_initializeThrowsError_routeToError() {
-    avBeam.state = .notInitialized
-    avBeam.initializeUsingThrowableError = TestingError.error
-
-    viewModel.checkInitializationState()
-
-    if case .error = viewModel.destination {
-      XCTAssertTrue(true)
-    } else {
-      XCTFail("viewModel.destination should be .error")
-    }
-  }
-
   func testStartNFCScan_success() async {
     await viewModel.startNFCScan()
 
@@ -106,6 +103,47 @@ class NFCScanViewModelTests: XCTestCase {
     XCTAssertEqual(avBeamNFCConfigurator.configureForAuthenticationTokenCallsCount, 1)
     XCTAssertEqual(avBeamNFCConfigurator.configureForAuthenticationTokenReceivedArguments?.authenticationToken, mockAutoVerificationResponse.jwt)
     XCTAssertEqual(avBeamNFCConfigurator.configureForAuthenticationTokenReceivedArguments?.caseId, mockCaseId)
+  }
+
+  func testStartNFCScan_fetchesRequestStatus() async {
+    await viewModel.startNFCScan()
+
+    XCTAssertEqual(fetchEIDRequestStatusUseCase.executeForCallsCount, 1)
+    XCTAssertEqual(fetchEIDRequestStatusUseCase.executeForReceivedCaseId, mockCaseId)
+  }
+
+  func testStartNFCScan_stateNotAutoVerification_routeToTimeout() async {
+    fetchEIDRequestStatusUseCase.executeForReturnValue = .Mock.createSample(state: .expired)
+
+    await viewModel.startNFCScan()
+
+    XCTAssertEqual(viewModel.destination, .timeout)
+    XCTAssertFalse(avBeamNFCConfigurator.configureForAuthenticationTokenCalled)
+    XCTAssertFalse(avBeam.startNfcScanConfigCalled)
+  }
+
+  func testStartNFCScan_fetchStatusFails_routeToError() async {
+    fetchEIDRequestStatusUseCase.executeForThrowableError = TestingError.error
+
+    await viewModel.startNFCScan()
+
+    guard case .error(.retry) = viewModel.destination else {
+      return XCTFail("viewModel.destination should be .error(.retry)")
+    }
+    XCTAssertFalse(avBeamNFCConfigurator.configureForAuthenticationTokenCalled)
+    XCTAssertFalse(avBeam.startNfcScanConfigCalled)
+  }
+
+  func testStartNFCScan_moduleNotInitialized_routeToError() async {
+    avBeam.startNfcScanConfigThrowableError = AVBeamError.moduleNotInitialized
+
+    await viewModel.startNFCScan()
+
+    if case .error = viewModel.destination {
+      XCTAssertTrue(true)
+    } else {
+      XCTFail("viewModel.destination should be .error")
+    }
   }
 
   func testStartNFCScan_missingCaseId_routeToError() async {
@@ -142,14 +180,6 @@ class NFCScanViewModelTests: XCTestCase {
     } else {
       XCTFail("viewModel.destination should be .error")
     }
-  }
-
-  func testDidReceiveNotification_initialized_setsReadyState() async {
-    viewModel.didReceiveNotification(notification: .initialized)
-
-    await Task.yield()
-
-    XCTAssertEqual(viewModel.state, .ready)
   }
 
   func testDidCompleteNfcScan_successfully_routeToNfcResult() async {
@@ -267,6 +297,7 @@ class NFCScanViewModelTests: XCTestCase {
   private var avBeam: AVBeamProtocolSpy!
   private var analytics: AnalyticsProtocolSpy!
   private var avBeamNFCConfigurator: AVBeamNFCConfiguratorProtocolSpy!
+  private var fetchEIDRequestStatusUseCase: FetchEIDRequestStatusUseCaseProtocolSpy!
 
   private var loggedErrors: [EIDRequestError] {
     analytics.logErrorEventReceivedInvocations.compactMap { ($0 as? AppErrorEvent)?.error() as? EIDRequestError }
@@ -280,7 +311,8 @@ class NFCScanViewModelTests: XCTestCase {
     self.avBeamNFCConfigurator = avBeamNFCConfigurator
     let avBeam = AVBeamProtocolSpy()
     self.avBeam = avBeam
-    avBeam.state = .initialized
+    let fetchEIDRequestStatusUseCase = FetchEIDRequestStatusUseCaseProtocolSpy()
+    self.fetchEIDRequestStatusUseCase = fetchEIDRequestStatusUseCase
 
     let mockContext = EIDRequestContext(caseId: mockCaseId, autoVerificationResponse: mockAutoVerificationResponse)
     self.mockContext = mockContext
@@ -288,6 +320,7 @@ class NFCScanViewModelTests: XCTestCase {
     Container.shared.eidRequestContext.register { mockContext }
     Container.shared.avBeam.register { avBeam }
     Container.shared.avBeamNFCConfigurator.register { avBeamNFCConfigurator }
+    Container.shared.fetchEIDRequestStatusUseCase.register { fetchEIDRequestStatusUseCase }
     Container.shared.maxFailedNFCScanAttempts.register { 3 }
     Container.shared.eidRequestFlowCoordinator.register { EIDRequestFlowCoordinatorProtocolSpy() }
   }
@@ -319,20 +352,6 @@ class NFCScanViewModelTests: XCTestCase {
 
   private func createSuccessCase() {
     avBeamNFCConfigurator.configureForAuthenticationTokenReturnValue = mockNfcConfiguration
-  }
-}
-
-// MARK: - NFCScanViewModel.State + Equatable
-
-extension NFCScanViewModel.State: Equatable {
-  public static func == (lhs: NFCScanViewModel.State, rhs: NFCScanViewModel.State) -> Bool {
-    switch (lhs, rhs) {
-    case (.loading, .loading):
-      true
-    case (.ready, .ready):
-      true
-    default:
-      false
-    }
+    fetchEIDRequestStatusUseCase.executeForReturnValue = .Mock.sampleAutoVerification
   }
 }

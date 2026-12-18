@@ -1,17 +1,17 @@
+import BITCore
 import BITCredentialShared
-import BITDataStore
-import BITEntities
 import FactoryKit
 import FactoryTesting
 import Foundation
 import RealmSwift
 import Testing
 @testable import BITActivity
+@testable import BITEntities
 
 // MARK: - ActivityRepositoryTests
 
 @MainActor
-@Suite(.container)
+@Suite(.container, .serialized)
 struct ActivityRepositoryTests {
 
   // MARK: Lifecycle
@@ -19,17 +19,6 @@ struct ActivityRepositoryTests {
   init() throws {
     Container.shared.configureInMemoryDataStore()
     realm = try Realm(configuration: Container.shared.realmDataStoreConfiguration())
-
-    let listItemFactorySpy = ActivityListItemFactoryProtocolSpy()
-    listItemFactorySpy.callAsFunctionReturnValue = Self.activityListItemMock
-    let detailFactorySpy = ActivityDetailFactoryProtocolSpy()
-    detailFactorySpy.callAsFunctionReturnValue = Self.activityDetailMock
-
-    Container.shared.activityListItemFactory.register { listItemFactorySpy }
-    Container.shared.activityDetailFactory.register { detailFactorySpy }
-
-    self.listItemFactorySpy = listItemFactorySpy
-    self.detailFactorySpy = detailFactorySpy
     repository = ActivityRepository()
   }
 
@@ -44,193 +33,15 @@ struct ActivityRepositoryTests {
     #expect(repository.activityHistoryEnabledSubject.value == isEnabled)
   }
 
-  @Test
-  func create_success() throws {
-    _ = try CredentialEntity.Mock.create(id: Self.credentialIdMock)
-
-    let id = try repository.create(.Mock.default, credentialId: Self.credentialIdMock)
-
-    let images = realm.objects(ImageEntity.self)
-    #expect(images.count == 1)
-    #expect(images[0].contentHash == ImageEntity.contentHash(of: Activity.Mock.default.actorDisplays.first?.image))
-    let credential = realm.object(ofType: CredentialEntity.self, forPrimaryKey: Self.credentialIdMock)
-    #expect(credential?.activities.count == 1)
-    #expect(credential?.activities[0].id == id)
-    #expect(realm.objects(CredentialActivityEntity.self).count == 1)
-  }
-
-  @Test
-  func create_snapshotsCredentialRenderingAndIssuer() throws {
-    let verifiableCredential = try VerifiableCredentialEntity.Mock.create(issuer: Self.issuerMock, createParent: false)
-    let rendering = try CredentialRenderingEntity.Mock.create(displays: [CredentialDisplayEntity.Mock.create(locale: "locale", createParent: false)])
-    _ = try CredentialEntity.Mock.create(id: Self.credentialIdMock, verifiableCredential: verifiableCredential, rendering: rendering)
-
-    let id = try repository.create(.Mock.default, credentialId: Self.credentialIdMock)
-
-    let activity = realm.object(ofType: CredentialActivityEntity.self, forPrimaryKey: id)
-    #expect(activity?.credentialRendering?.contentHash == rendering.contentHash)
-    #expect(activity?.issuer == Self.issuerMock)
-    #expect(activity?.claims.count == 3)
-  }
-
-  @Test
-  func create_bundleItemSnapshot_isPersisted() throws {
-    _ = try CredentialEntity.Mock.create(id: Self.credentialIdMock)
-    let bundleItem = ActivityBundleItem(payload: Self.payloadMock, statusListState: .revoked)
-    let activity = Activity(type: .issuance, isCheckApp: false, bundleItem: bundleItem)
-
-    let id = try repository.create(activity, credentialId: Self.credentialIdMock)
-
-    let entity = realm.object(ofType: CredentialActivityEntity.self, forPrimaryKey: id)
-    #expect(entity?.bundleItem?.statusListState == .revoked)
-    #expect(entity?.bundleItem?.payload == Self.payloadMock)
-  }
-
-  @Test
-  func create_noBundleItemSnapshot_persistsNoBundleItem() throws {
-    _ = try CredentialEntity.Mock.create(id: Self.credentialIdMock)
-
-    let id = try repository.create(.Mock.default, credentialId: Self.credentialIdMock)
-
-    let entity = realm.object(ofType: CredentialActivityEntity.self, forPrimaryKey: id)
-    #expect(entity?.bundleItem == nil)
-  }
-
-  @Test
-  func getDetail_success() throws {
-    let activity = try createActivity(id: Self.activityIdMock)
-
-    let fetched = try repository.getDetail(Self.activityIdMock)
-
-    #expect(fetched == Self.activityDetailMock)
-    #expect(detailFactorySpy.callAsFunctionReceivedEntity == activity)
-  }
-
-  @Test
-  func getDetail_withoutActivity_throwsNotFound() throws {
-    #expect(throws: ActivityRepositoryError.activityNotFound) {
-      _ = try repository.getDetail(UUID())
-    }
-  }
-
-  @Test(arguments: [Int.max, 1, 3])
-  func getAll_returnsTheMostRecentActivitiesUpToTheLimit(limit: Int) throws {
-    let earlierActivity = try createActivity(createdAt: Date())
-    let laterActivity = try createActivity(createdAt: Date().addingTimeInterval(10))
-    _ = try CredentialEntity.Mock.create(id: Self.credentialIdMock, activities: [earlierActivity, laterActivity])
-
-    let activities = try repository.getAll(for: Self.credentialIdMock, limit: limit)
-
-    let expectedIds = limit == 1 ? [laterActivity.id] : [laterActivity.id, earlierActivity.id]
-    #expect(listItemFactorySpy.callAsFunctionReceivedInvocations.map(\.id) == expectedIds)
-    #expect(activities == Array(repeating: Self.activityListItemMock, count: expectedIds.count))
-  }
-
-  @Test
-  func getAll_withoutCredential_throwsNotFound() throws {
-    #expect(throws: ActivityRepositoryError.credentialNotFound) {
-      _ = try repository.getAll(for: UUID())
-    }
-  }
-
-  @Test
-  func delete_success() throws {
-    let created = try createActivity()
-
-    try repository.delete(created.id)
-
-    #expect(realm.objects(CredentialActivityEntity.self).isEmpty)
-  }
-
-  @Test
-  func delete_withoutActivity_throwsNotFound() throws {
-    #expect(throws: ActivityRepositoryError.activityNotFound) {
-      _ = try repository.delete(UUID())
-    }
-  }
-
-  @Test(arguments: [true, false])
-  func delete_image_isRemovedOnlyWhenNoActivityStillReferencesIt(isStillReferenced: Bool) throws {
-    let created = try createActivity(imageHash: imageHashMock)
-    if isStillReferenced {
-      let other = try createActivity(imageHash: imageHashMock)
-      _ = try CredentialEntity.Mock.create(activities: [created, other])
-    }
-    _ = try ImageEntity.Mock.create(contentHash: imageHashMock)
-    #expect(realm.object(ofType: ImageEntity.self, forPrimaryKey: imageHashMock) != nil)
-
-    try repository.delete(created.id)
-
-    #expect((realm.object(ofType: ImageEntity.self, forPrimaryKey: imageHashMock) != nil) == isStillReferenced)
-  }
-
-  @Test(arguments: [true, false])
-  func delete_snapshotRendering_isRemovedOnlyWhenItsCredentialNoLongerPointsAtIt(isStillReferenced: Bool) throws {
-    let rendering = try CredentialRenderingEntity.Mock.create(displays: [CredentialDisplayEntity.Mock.create(locale: "locale", createParent: false)])
-    let contentHash = rendering.contentHash
-    let created = try createActivity(rendering: rendering)
-    if isStillReferenced {
-      _ = try CredentialEntity.Mock.create(rendering: rendering, activities: [created])
-    }
-
-    try repository.delete(created.id)
-
-    #expect((realm.object(ofType: CredentialRenderingEntity.self, forPrimaryKey: contentHash) != nil) == isStillReferenced)
-    if !isStillReferenced {
-      #expect(realm.objects(CredentialDisplayEntity.self).isEmpty)
-    }
-  }
-
-  @Test
-  func deleteAll_success() throws {
-    _ = try CredentialEntity.Mock.create(id: Self.credentialIdMock, activities: [createActivity(), createActivity()])
-    _ = try CredentialEntity.Mock.create(activities: [createActivity()])
-
-    try repository.deleteAll()
-
-    let credential = realm.object(ofType: CredentialEntity.self, forPrimaryKey: Self.credentialIdMock)
-    #expect(credential?.activities.isEmpty == true)
-    #expect(realm.objects(CredentialActivityEntity.self).isEmpty)
-  }
-
-  @Test
-  func deleteAll_removesCachedImages() throws {
-    let imageData = Data("image".utf8)
-    let hash = ImageEntity.contentHash(of: imageData)
-    let activity1 = try createActivity(imageHash: hash)
-    let activity2 = try createActivity(imageHash: hash)
-    _ = try CredentialEntity.Mock.create(activities: [activity1, activity2])
-
-    try repository.deleteAll()
-
-    #expect(realm.object(ofType: ImageEntity.self, forPrimaryKey: hash) == nil)
-  }
-
-  @Test
-  func deleteAll_removesSnapshotRenderingsNoCredentialPointsAt() throws {
-    let snapshot = try CredentialRenderingEntity.Mock.create(displays: [CredentialDisplayEntity.Mock.create(locale: "snapshot", createParent: false)])
-    let current = try CredentialRenderingEntity.Mock.create(displays: [CredentialDisplayEntity.Mock.create(locale: "current", createParent: false)])
-    let snapshotContentHash = snapshot.contentHash
-    let activity = try createActivity(rendering: snapshot)
-    _ = try CredentialEntity.Mock.create(rendering: current, activities: [activity])
-
-    try repository.deleteAll()
-
-    #expect(realm.object(ofType: CredentialRenderingEntity.self, forPrimaryKey: snapshotContentHash) == nil)
-    #expect(realm.object(ofType: CredentialRenderingEntity.self, forPrimaryKey: current.contentHash) != nil)
-  }
-
   @Test(arguments: [true, false])
   func isActivityHistoryEnabled_returnsTheStoredPreference(isEnabled: Bool) throws {
     UserDefaults.standard.set(isEnabled, forKey: Self.activityHistoryEnabledKey)
 
-    let result = try repository.isActivityHistoryEnabled()
-
-    #expect(result == isEnabled)
+    #expect(try repository.isActivityHistoryEnabled() == isEnabled)
   }
 
   @Test
-  func setActivityHistoryEnabled_disabled_passesArguments() throws {
+  func setActivityHistoryEnabled_storesAndPublishesTheValue() throws {
     UserDefaults.standard.set(false, forKey: Self.activityHistoryEnabledKey)
     let repository = ActivityRepository()
 
@@ -240,39 +51,315 @@ struct ActivityRepositoryTests {
     #expect(repository.activityHistoryEnabledSubject.value)
   }
 
-  // MARK: Private
+  @Test
+  func getAll_mergesIssuancesAndPresentationsOfTheCredentialNewestFirst() async throws {
+    let fixture = try makeCredential()
+    let issuance = try addIssuance(of: fixture.batch, createdAt: Self.date(1))
+    let accepted = try addPresentation(of: fixture.item, state: .accepted, createdAt: Self.date(3))
+    let declined = try addPresentation(of: fixture.item, state: .declined, createdAt: Self.date(2))
+    let otherCredential = try makeCredential()
+    _ = try addIssuance(of: otherCredential.batch, createdAt: Self.date(4))
+    _ = try addPresentation(of: otherCredential.item, state: .accepted, createdAt: Self.date(5))
 
-  private static let activityHistoryEnabledKey = "isActivityHistoryEnabled"
-  private static let imageDataMock = Data("image".utf8)
-  private static let activityIdMock = UUID(uuidString: "9d0e30cd-e8ff-43b4-ba46-efe9047770a2") ?? UUID()
-  private static let credentialIdMock = UUID(uuidString: "9d0e30cd-e8ff-43b4-ba46-efe9047770a1") ?? UUID()
-  private static let issuerMock = "issuer"
-  private static let payloadMock = Data("presented-token".utf8)
-  private static let activityListItemMock = ActivityListItem.Mock.acceptedPresentation
-  private static let activityDetailMock = ActivityDetail.Mock.trustedIssuance
+    let records = try await repository.getAll(for: fixture.credentialId, limit: Int.max)
 
-  private let realm: Realm
-  private let listItemFactorySpy: ActivityListItemFactoryProtocolSpy
-  private let detailFactorySpy: ActivityDetailFactoryProtocolSpy
-  private let repository: ActivityRepositoryProtocol
-
-  private var imageHashMock: String {
-    ImageEntity.contentHash(of: Self.imageDataMock)
+    #expect(records == [
+      ActivityRecord(id: accepted.id, type: .presentationAccepted, createdAt: Self.date(3), actor: .verifier(requestObject: Self.requestObject)),
+      ActivityRecord(id: declined.id, type: .presentationDeclined, createdAt: Self.date(2), actor: .verifier(requestObject: Self.requestObject)),
+      ActivityRecord(id: issuance.id, type: .issuance, createdAt: Self.date(1), actor: .issuer(batchId: fixture.batch.id)),
+    ])
   }
 
-  private func createActivity(
-    id: UUID = UUID(),
-    createdAt: Date = Date(),
-    imageHash: String? = nil,
-    rendering: CredentialRenderingEntity? = nil) throws
-    -> CredentialActivityEntity
+  @Test
+  func getAll_limit_keepsTheNewestRecords() async throws {
+    let fixture = try makeCredential()
+    _ = try addIssuance(of: fixture.batch, createdAt: Self.date(1))
+    let newest = try addPresentation(of: fixture.item, state: .accepted, createdAt: Self.date(3))
+    let second = try addPresentation(of: fixture.item, state: .declined, createdAt: Self.date(2))
+
+    let records = try await repository.getAll(for: fixture.credentialId, limit: 2)
+
+    #expect(records.map(\.id) == [newest.id, second.id])
+  }
+
+  @Test
+  func getAll_noActivity_returnsNothing() async throws {
+    let fixture = try makeCredential()
+
+    let records = try await repository.getAll(for: fixture.credentialId, limit: Int.max)
+
+    #expect(records.isEmpty)
+  }
+
+  @Test
+  func getAll_unknownCredential_throwsCredentialNotFound() async {
+    await #expect(throws: ActivityRepositoryError.credentialNotFound) {
+      try await repository.getAll(for: UUID(), limit: Int.max)
+    }
+  }
+
+  @Test
+  func getDetail_issuance_readsTheAcceptedBatchAndItsCredential() async throws {
+    let fixture = try makeCredential(batchMedia: [
+      MediaEntity(data: Data("signed metadata".utf8), type: .issuerMetadata, mimeType: MimeType.jwt.rawValue),
+      MediaEntity(data: Data("oca bundle".utf8), type: .ocaBundle, mimeType: nil),
+      MediaEntity(data: Self.statement, type: .nonComplianceTrustListStatement, mimeType: MimeType.jwt.rawValue),
+    ])
+    let issuance = try addIssuance(of: fixture.batch, createdAt: Self.date(1))
+
+    let record = try await repository.getDetail(issuance.id)
+
+    #expect(record == .issuance(IssuanceActivityRecord(
+      id: issuance.id,
+      createdAt: Self.date(1),
+      batchId: fixture.batch.id,
+      displayedItemId: fixture.item.id,
+      displayedItemPayload: Self.payload,
+      status: .valid,
+      issuerDid: Self.issuerDid,
+      issuerUrl: Self.issuerUrl,
+      signedMetadataJwt: "signed metadata",
+      ocaBundle: "oca bundle",
+      complianceStatement: Self.statement)))
+  }
+
+  @Test
+  func getDetail_issuance_unsignedMetadata_hasNoSignedMetadataJwt() async throws {
+    let fixture = try makeCredential(batchMedia: [
+      MediaEntity(data: Data("metadata".utf8), type: .issuerMetadata, mimeType: "application/json"),
+    ])
+    let issuance = try addIssuance(of: fixture.batch, createdAt: Self.date(1))
+
+    guard case .issuance(let record) = try await repository.getDetail(issuance.id) else {
+      Issue.record("Expected an issuance record")
+      return
+    }
+    #expect(record.signedMetadataJwt == nil)
+    #expect(record.complianceStatement == nil)
+  }
+
+  @Test
+  func getDetail_issuance_showsTheStatusSavedAtAcceptance() async throws {
+    let fixture = try makeCredential()
+    let issuance = try addIssuance(of: fixture.batch, createdAt: Self.date(1), statusListState: .valid)
+    try realm.write { fixture.item.statusListState = .revoked }
+
+    guard case .issuance(let record) = try await repository.getDetail(issuance.id) else {
+      Issue.record("Expected an issuance record")
+      return
+    }
+    #expect(record.status == .valid)
+  }
+
+  @Test(arguments: [(validUntil: 5.0, expected: CredentialStatus.valid), (validUntil: 0.5, expected: .expired)])
+  func getDetail_issuance_evaluatesTheValidityAtTheIssuanceDate(validUntil: TimeInterval, expected: CredentialStatus) async throws {
+    let fixture = try makeCredential(validUntil: Self.date(validUntil))
+    let issuance = try addIssuance(of: fixture.batch, createdAt: Self.date(1))
+
+    guard case .issuance(let record) = try await repository.getDetail(issuance.id) else {
+      Issue.record("Expected an issuance record")
+      return
+    }
+    #expect(record.status == expected)
+  }
+
+  @Test(arguments: [(validUntil: 5.0, expected: CredentialStatus.valid), (validUntil: 1.0, expected: .expired)])
+  func getDetail_presentation_evaluatesTheValidityAtThePresentationDate(validUntil: TimeInterval, expected: CredentialStatus) async throws {
+    let fixture = try makeCredential(validUntil: Self.date(validUntil))
+    let presentation = try addPresentation(of: fixture.item, state: .accepted, createdAt: Self.date(2))
+
+    guard case .presentation(let record) = try await repository.getDetail(presentation.id) else {
+      Issue.record("Expected a presentation record")
+      return
+    }
+    #expect(record.status == expected)
+  }
+
+  @Test
+  func getDetail_presentation_readsThePresentedItemWithItsFrozenStatus() async throws {
+    let fixture = try makeCredential()
+    let presentation = try addPresentation(
+      of: fixture.item,
+      state: .declined,
+      createdAt: Self.date(2),
+      statusListState: .suspended,
+      media: [MediaEntity(data: Self.statement, type: .nonComplianceTrustListStatement, mimeType: MimeType.jwt.rawValue)])
+    try realm.write { fixture.item.statusListState = .revoked }
+
+    let record = try await repository.getDetail(presentation.id)
+
+    #expect(record == .presentation(PresentationActivityRecord(
+      id: presentation.id,
+      type: .presentationDeclined,
+      createdAt: Self.date(2),
+      verifierDid: Self.verifierDid,
+      requestObject: Self.requestObject,
+      presentedItemId: fixture.item.id,
+      status: .suspended,
+      issuerDid: Self.issuerDid,
+      complianceStatement: Self.statement)))
+  }
+
+  @Test
+  func getDetail_unknownId_throwsActivityNotFound() async {
+    await #expect(throws: ActivityRepositoryError.activityNotFound) {
+      try await repository.getDetail(UUID())
+    }
+  }
+
+  @Test
+  func delete_issuance_deletesTheRowAndItsStatementAndKeepsTheBatch() async throws {
+    let fixture = try makeCredential(batchMedia: [MediaEntity(data: Self.statement, type: .nonComplianceTrustListStatement, mimeType: nil)])
+    let issuance = try addIssuance(of: fixture.batch, createdAt: Self.date(1))
+
+    try await repository.delete(issuance.id)
+
+    realm.refresh()
+    #expect(realm.objects(IssuanceEntity.self).isEmpty)
+    #expect(realm.object(ofType: BatchEntity.self, forPrimaryKey: fixture.batch.id) != nil)
+    #expect(realm.object(ofType: BatchItemEntity.self, forPrimaryKey: fixture.item.id) != nil)
+    #expect(realm.objects(KeyBindingEntity.self).count == 1)
+    #expect(realm.objects(MediaEntity.self).isEmpty)
+  }
+
+  @Test
+  func delete_presentation_deletesTheRowAndItsOrphanedMedia() async throws {
+    let fixture = try makeCredential()
+    let presentation = try addPresentation(
+      of: fixture.item,
+      state: .accepted,
+      createdAt: Self.date(1),
+      media: [MediaEntity(data: Self.statement, type: .nonComplianceTrustListStatement, mimeType: nil)])
+
+    try await repository.delete(presentation.id)
+
+    realm.refresh()
+    #expect(realm.objects(PresentationEntity.self).isEmpty)
+    #expect(realm.objects(MediaEntity.self).isEmpty)
+    #expect(realm.object(ofType: BatchItemEntity.self, forPrimaryKey: fixture.item.id) != nil)
+    #expect(realm.objects(KeyBindingEntity.self).count == 1)
+  }
+
+  @Test
+  func delete_presentation_keepsTheRequestObjectAnotherPresentationStillUses() async throws {
+    let fixture = try makeCredential()
+    let presentation = try addPresentation(of: fixture.item, state: .accepted, createdAt: Self.date(1))
+    let other = try addPresentation(of: fixture.item, state: .accepted, createdAt: Self.date(2))
+
+    try await repository.delete(presentation.id)
+
+    realm.refresh()
+    #expect(Array(realm.objects(PresentationEntity.self).map(\.id)) == [other.id])
+    #expect(Array(realm.objects(MediaEntity.self).map(\.data)) == [Self.requestObject])
+  }
+
+  @Test
+  func delete_unknownId_throwsActivityNotFound() async {
+    await #expect(throws: ActivityRepositoryError.activityNotFound) {
+      try await repository.delete(UUID())
+    }
+  }
+
+  @Test
+  func deleteAll_deletesEveryActivityAndItsMediaButKeepsTheCredentials() async throws {
+    let fixture = try makeCredential(batchMedia: [MediaEntity(data: Data("oca bundle".utf8), type: .ocaBundle, mimeType: nil)])
+    let otherCredential = try makeCredential()
+    _ = try addIssuance(of: fixture.batch, createdAt: Self.date(1))
+    _ = try addIssuance(of: otherCredential.batch, createdAt: Self.date(2))
+    _ = try addPresentation(
+      of: fixture.item,
+      state: .accepted,
+      createdAt: Self.date(3),
+      media: [MediaEntity(data: Self.statement, type: .nonComplianceTrustListStatement, mimeType: nil)])
+    _ = try addPresentation(of: otherCredential.item, state: .declined, createdAt: Self.date(4))
+
+    try await repository.deleteAll()
+
+    realm.refresh()
+    #expect(realm.objects(IssuanceEntity.self).isEmpty)
+    #expect(realm.objects(PresentationEntity.self).isEmpty)
+    #expect(Array(realm.objects(MediaEntity.self).map(\.type)) == [.ocaBundle])
+    #expect(realm.objects(CredentialEntity.self).count == 2)
+    #expect(realm.objects(BatchEntity.self).count == 2)
+    #expect(realm.objects(BatchItemEntity.self).count == 2)
+    #expect(realm.objects(KeyBindingEntity.self).count == 2)
+  }
+
+  @Test
+  func deleteAll_alsoDeletesRequestObjectsAndStatementsLeftBehindEarlier() async throws {
+    _ = try makeCredential(batchMedia: [MediaEntity(data: Data("oca bundle".utf8), type: .ocaBundle, mimeType: nil)])
+    try realm.write {
+      realm.add(MediaEntity(data: Data("orphaned request".utf8), type: .authorizationRequest, mimeType: nil))
+      realm.add(MediaEntity(data: Data("orphaned statement".utf8), type: .nonComplianceTrustListStatement, mimeType: nil))
+      realm.add(MediaEntity(data: Data("standalone image".utf8), type: .image, mimeType: nil))
+    }
+
+    try await repository.deleteAll()
+
+    realm.refresh()
+    #expect(Set(realm.objects(MediaEntity.self).map(\.type)) == [.ocaBundle, .image])
+  }
+
+  // MARK: Private
+
+  private struct CredentialFixture {
+    let credentialId: UUID
+    let batch: BatchEntity
+    let item: BatchItemEntity
+  }
+
+  private static let activityHistoryEnabledKey = "isActivityHistoryEnabled"
+  private static let issuerDid = "did:example:issuer"
+  private static let issuerUrl = "https://issuer.example"
+  private static let verifierDid = "did:example:verifier"
+  private static let payload = Data("payload".utf8)
+  private static let requestObject = Data("header.payload.signature".utf8)
+  private static let statement = Data("statement".utf8)
+
+  private let realm: Realm
+  private let repository: ActivityRepositoryProtocol
+
+  private static func date(_ seconds: TimeInterval) -> Date {
+    Date(timeIntervalSinceReferenceDate: seconds)
+  }
+
+  private func makeCredential(batchMedia: [MediaEntity] = [], validUntil: Date? = nil) throws -> CredentialFixture {
+    let item = BatchItemEntity.Mock.create(payload: Self.payload, keyBinding: KeyBindingEntity.Mock.create(), statusListState: .valid)
+    let batch = BatchEntity.Mock.create(validUntil: validUntil, items: [item], media: batchMedia)
+    let credential = try CredentialEntity.Mock.create(issuerUrl: Self.issuerUrl, issuerDid: Self.issuerDid, batches: [batch])
+    realm.refresh()
+    return try CredentialFixture(
+      credentialId: credential.id,
+      batch: #require(realm.object(ofType: BatchEntity.self, forPrimaryKey: batch.id)),
+      item: #require(realm.object(ofType: BatchItemEntity.self, forPrimaryKey: item.id)))
+  }
+
+  private func addIssuance(
+    of batch: BatchEntity,
+    createdAt: Date,
+    statusListState: BatchItemEntity.StatusListState = .valid)
+    throws -> IssuanceEntity
   {
-    let actorDisplay = try ActivityActorDisplayEntity.Mock.create(imageHash: imageHash, createParent: false)
-    return try CredentialActivityEntity.Mock.create(
-      id: id,
+    let issuance = IssuanceEntity.Mock.create(batch: batch, statusListState: statusListState, createdAt: createdAt)
+    try realm.write { realm.add(issuance) }
+    return issuance
+  }
+
+  private func addPresentation(
+    of item: BatchItemEntity,
+    state: PresentationEntity.State,
+    createdAt: Date,
+    statusListState: BatchItemEntity.StatusListState = .valid,
+    media: [MediaEntity] = [])
+    throws -> PresentationEntity
+  {
+    let presentation = PresentationEntity.Mock.create(
+      verifierDid: Self.verifierDid,
+      state: state,
       createdAt: createdAt,
-      credentialRendering: rendering,
-      actorDisplays: [actorDisplay],
-      createParent: false)
+      batchItems: [BatchItemPresentationEntity.Mock.create(batchItem: item, statusListState: statusListState)],
+      media: [MediaEntity(data: Self.requestObject, type: .authorizationRequest, mimeType: MimeType.jwt.rawValue)] + media)
+    try realm.write { realm.add(presentation, update: .modified) }
+    return presentation
   }
 }

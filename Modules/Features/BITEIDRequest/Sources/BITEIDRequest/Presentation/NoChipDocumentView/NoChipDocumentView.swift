@@ -15,30 +15,30 @@ struct NoChipDocumentView: View {
   // MARK: Internal
 
   var body: some View {
-    InformationView2(
-      image: Assets.noChipPassport.swiftUIImage,
-      contents: [
-        .title(L10n.eidRequestNoChipDocumentTitle),
-        .body(content),
-      ],
-      actions: [
-        .primary(primaryButton) { navigator in
-          if identityType == .identityCard {
-            navigator.returnToCheckpoint(EIDRequestCheckpoints.scanDocumentInformation)
-          } else {
-            openOnsiteRequest()
-          }
-        },
-        .secondary(secondaryButton) { _ in
-          if identityType == .identityCard {
-            openOnsiteRequest()
-          } else {
-            navigator.dismiss()
-          }
-        },
-      ])
-      .defaultEidRequestToolbar()
-      .navigationBarBackButtonHidden()
+    InformationView {
+      InformationHero(image: Assets.noChipPassport.swiftUIImage)
+    } content: {
+      InformationTitle(L10n.eidRequestNoChipDocumentTitle)
+      InformationBody(content)
+    } actions: {
+      InformationButton(primaryButton) {
+        if identityType == .identityCard {
+          navigator.returnToCheckpoint(EIDRequestCheckpoints.scanDocumentInformation)
+        } else {
+          openOnsiteRequest()
+        }
+      }
+      InformationButton(secondaryButton, identifier: InformationButton.secondaryButton) {
+        if identityType == .identityCard {
+          openOnsiteRequest()
+        } else {
+          navigator.dismiss()
+        }
+      }
+      .buttonStyle(.secondary)
+    }
+    .defaultEidRequestToolbar()
+    .navigationBarBackButtonHidden()
   }
 
   // MARK: Private
@@ -58,7 +58,7 @@ struct NoChipDocumentView: View {
 
   private var secondaryButton: String {
     if identityType == .foreignerPermit {
-      return L10n.eidRequestNoChipDocumentResidentPermitSkipButton
+      return L10n.eidRequestOnSiteSkipButton
     }
 
     return L10n.eidRequestNoChipDocumentSwissIdOnSiteButton
@@ -73,7 +73,7 @@ struct NoChipDocumentView: View {
   }
 
   private func openOnsiteRequest() {
-    guard let url = URL(string: L10n.eidRequestOnSiteProcessOnSiteRequestLinkValue) else { return }
+    guard let url = URL(string: L10n.eidRequestOnSiteRequestLinkValue) else { return }
     openURL(url)
   }
 }

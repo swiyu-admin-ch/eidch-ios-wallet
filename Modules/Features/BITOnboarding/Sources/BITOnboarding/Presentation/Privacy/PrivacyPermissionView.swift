@@ -13,20 +13,27 @@ struct PrivacyPermissionView: View {
 
   enum AccessibilityIdentifier: String {
     case content = "privacyPermissionContent"
-    case primaryText
-    case secondaryText
     case privacyLink
     case acceptButton
     case declineButton
   }
 
   var body: some View {
-    InformationView(
-      image: Assets.verifyCross.swiftUIImage,
-      backgroundImage: ThemingAssets.Gradient.gradient6.swiftUIImage,
-      content: main,
-      footer: footer)
-      .navigate(to: $viewModel.destination)
+    InformationView {
+      InformationHero(image: Assets.verifyCross.swiftUIImage, background: .image(ThemingAssets.Gradient.gradient6.swiftUIImage))
+    } content: {
+      main
+    } actions: {
+      InformationButton(L10n.tkOnboardingAnalyticsButtonPrimary) {
+        Task { await viewModel.updatePrivacyPolicy(to: true) }
+      }
+
+      InformationButton(L10n.tkOnboardingAnalyticsButtonSecondary, identifier: InformationButton.secondaryButton) {
+        Task { await viewModel.updatePrivacyPolicy(to: false) }
+      }
+      .buttonStyle(.secondary)
+    }
+    .navigate(to: $viewModel.destination)
   }
 
   // MARK: Private
@@ -41,41 +48,20 @@ struct PrivacyPermissionView: View {
 
 extension PrivacyPermissionView {
 
-  private func main() -> some View {
+  private var main: some View {
     VStack(alignment: .leading, spacing: .x6) {
-      Text(L10n.tkOnboardingAnalyticsPrimary)
-        .font(.custom.title)
-        .foregroundStyle(ThemingAssets.Label.primary.swiftUIColor)
-        .multilineTextAlignment(.leading)
-        .minimumScaleFactor(0.5)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityAddTraits(.isHeader)
-        .accessibilityIdentifier(AccessibilityIdentifier.primaryText.rawValue)
+      InformationTitle(
+        L10n.tkOnboardingAnalyticsPrimary)
 
-      Text(L10n.tkOnboardingAnalyticsSecondary)
-        .font(.custom.body)
-        .foregroundStyle(ThemingAssets.Label.secondary.swiftUIColor)
-        .multilineTextAlignment(.leading)
+      InformationBody(L10n.tkOnboardingAnalyticsSecondary)
 
-      ButtonLinkText(L10n.tkOnboardingAnalyticsTertiaryLinkText, {
+      InformationLink(L10n.tkOnboardingAnalyticsTertiaryLinkText) {
         viewModel.openPrivacyPolicy(openURL)
-      })
-      .font(.custom.footnote)
-      .foregroundStyle(ThemingAssets.Component.Link.label.swiftUIColor)
-      .multilineTextAlignment(.leading)
-      .accessibilityLabel(L10n.tkOnboardingAnalyticsTertiaryLinkText)
+      }
     }
     .frame(maxWidth: .infinity)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier(AccessibilityIdentifier.content.rawValue)
-  }
-
-  private func footer() -> some View {
-    DefaultInformationFooterView(
-      primaryButtonLabel: L10n.tkOnboardingAnalyticsButtonPrimary,
-      primaryButtonAction: { Task { await viewModel.updatePrivacyPolicy(to: true) } },
-      secondaryButtonLabel: L10n.tkOnboardingAnalyticsButtonSecondary,
-      secondaryButtonAction: { Task { await viewModel.updatePrivacyPolicy(to: false) } })
   }
 
 }

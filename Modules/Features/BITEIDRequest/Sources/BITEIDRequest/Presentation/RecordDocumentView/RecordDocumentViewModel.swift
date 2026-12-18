@@ -16,19 +16,12 @@ final class RecordDocumentViewModel: ViewModel {
 
   override init() {
     super.init()
-    avBeam.messageDelegate = self
-    avBeam.recordDocumentDelegate = self
     recordingStateManager.delegate = self
   }
 
   // MARK: Internal
 
-  enum StateView: Equatable {
-    case loading
-    case camera
-  }
-
-  var state = StateView.loading
+  var isLoading = true
   var isNotificationPresented = false
   var notification: AVBeamNotification?
   var timer: Timer?
@@ -70,44 +63,22 @@ final class RecordDocumentViewModel: ViewModel {
     }
   }
 
-  func checkInitializationState() {
-    switch avBeam.state {
-    case .notInitialized:
-      avBeam.shutdown()
-
-      do {
-        let config = AVBeamInitConfig(appId: avBeamAppID)
-        try avBeam.initialize(using: config)
-      } catch {
-        handleError(error)
-      }
-
-    case .initializing:
-      state = .loading
-
-    case .initialized:
-      startCamera()
-    }
-  }
-
   func stop() {
     avBeam.stopRecordDocument()
     try? avBeam.stopCamera()
-  }
 
-  func cancelInitialization(_ navigator: Navigator) {
-    avBeam.shutdown()
-    navigator.returnToCheckpointSafely(EIDRequestCheckpoints.recordDocumentInformation)
+    avBeam.messageDelegate = nil
+    avBeam.recordDocumentDelegate = nil
   }
 
   func startCamera() {
+    avBeam.messageDelegate = self
+    avBeam.recordDocumentDelegate = self
+
     let avBeam = avBeam
     Task.detached { [weak self] in
       do {
         try avBeam.startCamera()
-        await MainActor.run {
-          self?.state = .camera
-        }
       } catch {
         await MainActor.run {
           self?.handleError(error)
@@ -127,9 +98,6 @@ final class RecordDocumentViewModel: ViewModel {
       Task.detached { [weak self] in
         do {
           try avBeam.startRecordDocument(config: config)
-          await MainActor.run {
-            self?.state = .camera
-          }
         } catch {
           await MainActor.run {
             self?.handleError(error)
@@ -152,7 +120,6 @@ final class RecordDocumentViewModel: ViewModel {
   @ObservationIgnored @Injected(\.scanDelay) private var scanDelay
   @ObservationIgnored @Injected(\.saveEIDRequestFilesUseCase) private var saveEIDRequestFilesUseCase
   @ObservationIgnored @Injected(\.recordDocumentTimeout) private var recordDocumentTimeout
-  @ObservationIgnored @Injected(\.avBeamAppID) private var avBeamAppID
   @ObservationIgnored @Injected(\.eidRequestContext) private var context
   @ObservationIgnored @Injected(\.eidRequestFlowCoordinator) private var coordinator
   @ObservationIgnored @Injected(\.updateInputFileUseCase) private var updateInputFileUseCase: UpdateInputFileUseCaseProtocol
@@ -177,11 +144,8 @@ extension RecordDocumentViewModel: AVBeamMessageDelegate {
 
   func didReceiveNotification(notification: AVBeamNotification) {
     switch notification {
-    case .initialized:
-      startCamera()
-      state = .camera
-
     case .streamingStarted:
+      isLoading = false
       recordingStateManager.stopRecording()
 
     case .docRecordingStarted:
@@ -198,7 +162,7 @@ extension RecordDocumentViewModel: AVBeamMessageDelegate {
       })
 
     default:
-      break
+      cameraAccessibilityFeedback.announceCameraStatus(notification.localizedDescription)
     }
   }
 }

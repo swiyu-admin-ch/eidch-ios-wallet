@@ -17,7 +17,6 @@ let package = Package(
     .package(path: "../BITEntities"),
     .package(path: "../../Platforms/BITCore"),
     .package(path: "../../Platforms/BITAnalytics"),
-    .package(path: "../../Platforms/BITDataStore"),
     .package(path: "../../Platforms/BITL10n"),
     .package(path: "../../Platforms/BITTheming"),
     .package(path: "../../Platforms/BITNavigation"),
@@ -33,7 +32,6 @@ let package = Package(
       dependencies: [
         .product(name: "BITEntities", package: "BITEntities"),
         .product(name: "BITCore", package: "BITCore"),
-        .product(name: "BITDataStore", package: "BITDataStore"),
         .product(name: "BITL10n", package: "BITL10n"),
         .product(name: "BITNetworking", package: "BITNetworking"),
         .product(name: "BITJWT", package: "BITJWT"),

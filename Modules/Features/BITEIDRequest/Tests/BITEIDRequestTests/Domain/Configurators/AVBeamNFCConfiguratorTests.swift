@@ -26,7 +26,7 @@ struct AVBeamNFCConfiguratorTests {
       case 1:
         #expect(eIDRequestCaseRepository.getFileForRequestCaseIdNameCategoryReceivedArguments?.name == EIDRequestCaseFile.resultJsonFileName)
       case 2:
-        #expect(eIDRequestCaseRepository.getFileForRequestCaseIdNameCategoryReceivedArguments?.name == "result.xml")
+        #expect(eIDRequestCaseRepository.getFileForRequestCaseIdNameCategoryReceivedArguments?.name == EIDRequestCaseFile.resultXmlFileName)
       case 3:
         #expect(eIDRequestCaseRepository.getFileForRequestCaseIdNameCategoryReceivedArguments?.name == "extractedData.json")
         return mockEIDRequestCaseFileExtractedData

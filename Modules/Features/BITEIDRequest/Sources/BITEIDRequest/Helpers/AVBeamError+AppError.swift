@@ -283,3 +283,9 @@ extension AVBeamError: @retroactive AppError {
     }
   }
 }
+
+extension AVBeamError {
+  var isReinitializable: Bool {
+    self == .moduleNotInitialized || self == .wrapperNotSet
+  }
+}

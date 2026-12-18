@@ -9,23 +9,23 @@ struct IntroductionView: View {
   // MARK: Internal
 
   var body: some View {
-    InformationView2(
-      image: Assets.card.swiftUIImage,
-      contents: [
-        .title(L10n.tkEidRequestIntroTitle),
-        .body(L10n.tkEidRequestIntroBody),
-        .caption(L10n.tkEidRequestIntroSmallBody),
-      ],
-      actions: [
-        .primary(L10n.tkEidRequestIntroPrimaryButton, { navigator in
-          navigator.navigate(to: EIDRequestDestinations.residenceStatusSelection)
-        }),
-        .secondary(L10n.tkEidRequestIntroSecondaryButton, { navigator in
-          navigator.dismiss()
-        }),
-      ])
-      .navigationBarBackButtonHidden()
-      .defaultEidRequestToolbar()
+    InformationView {
+      InformationHero(image: Assets.card.swiftUIImage)
+    } content: {
+      InformationTitle(L10n.eidRequestIntroTitle)
+      InformationBody(L10n.eidRequestIntroBody)
+      InformationCaption(L10n.eidRequestIntroNote)
+    } actions: {
+      InformationButton(L10n.eidRequestIntroStartButton) {
+        navigator.navigate(to: EIDRequestDestinations.residenceStatusSelection)
+      }
+      InformationButton(L10n.eidRequestIntroLaterButton, identifier: InformationButton.secondaryButton) {
+        navigator.dismiss()
+      }
+      .buttonStyle(.secondary)
+    }
+    .navigationBarBackButtonHidden()
+    .defaultEidRequestToolbar()
   }
 
   // MARK: Private

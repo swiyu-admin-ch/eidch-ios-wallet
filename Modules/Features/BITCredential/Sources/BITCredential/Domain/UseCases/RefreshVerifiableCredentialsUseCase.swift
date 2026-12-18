@@ -20,10 +20,12 @@ struct RefreshVerifiableCredentialsUseCase: RefreshVerifiableCredentialsUseCaseP
 
   func callAsFunction(_ credentials: [VerifiableCredential]) async {
     let refreshableCredentials = await credentials.asyncFilter { credential in
+      guard !credential.hasNotYetValidBatch else { return false }
       if batchThresholdReached(credential) { return true }
-      let status = await swissProfileStatusEvaluator(credential) ?? .endOfLife // no profile version on credential, treat it as end of life
+      let status = await swissProfileStatusEvaluator(credential) ?? SwissProfile.Status(kind: .endOfLife) // no profile version on credential, treat it as end of life
       guard await isAllowedToRefresh(credential, status: status) else { return false }
-      return status != .current || isInExpiryRange(credential)
+      guard case .current = status.kind else { return true }
+      return isInExpiryRange(credential)
     }
 
     _ = await refreshableCredentials.concurrentMapLimited(maxConcurrentTasks: maxConcurrentRefreshes) {
@@ -56,7 +58,7 @@ struct RefreshVerifiableCredentialsUseCase: RefreshVerifiableCredentialsUseCaseP
 
   private func refresh(_ credential: VerifiableCredential) async {
     do {
-      _ = try await refreshCredentialUseCase(credential)
+      _ = try await refreshCredentialUseCase(credential, userInitiated: false)
     } catch {
       analytics.log(errorEvent: AnalyticsErrorEvent.refreshFailed(error: error))
     }
@@ -68,18 +70,7 @@ struct RefreshVerifiableCredentialsUseCase: RefreshVerifiableCredentialsUseCaseP
   }
 }
 
-extension SwissProfile.Status {
-  fileprivate var attemptInterval: TimeInterval {
-    switch self {
-    case .current: .days(7)
-    case .deprecated: .days(5)
-    case .sunset: .days(2)
-    case .endOfLife: .days(1)
-    }
-  }
-}
-
-// MARK: - RefreshVerifiableCredentialsUseCase.AnalyticsErrorEvent
+// MARK: RefreshVerifiableCredentialsUseCase.AnalyticsErrorEvent
 
 extension RefreshVerifiableCredentialsUseCase {
   enum AnalyticsErrorEvent: AnalyticsErrorEventProtocol {

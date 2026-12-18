@@ -26,7 +26,8 @@ struct DeferredCredentialDetailContent: View {
             body: L10n.tkDeferredCredentialDetailsInProgressContentBody)
         case .invalid:
           invalidContent
-        case .issuanceFailed:
+        case .issuanceFailed,
+             .walletError:
           message(
             title: L10n.tkDeferredCredentialDetailsIssuanceFailedContentTitle,
             body: L10n.tkDeferredCredentialDetailsIssuanceFailedContentBody)

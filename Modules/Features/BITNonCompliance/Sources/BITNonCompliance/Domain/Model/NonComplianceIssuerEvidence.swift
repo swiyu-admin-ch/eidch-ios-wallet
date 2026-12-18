@@ -1,4 +1,5 @@
 import BITActivity
+import BITCore
 import BITCredentialShared
 import Foundation
 
@@ -55,8 +56,8 @@ extension NonComplianceIssuerEvidence {
       issuerDid: credential.issuer,
       issuerUrl: credential.issuerUrl.absoluteString,
       createdAt: credential.createdAt,
-      signedMetadataJwt: Self.utf8String(credential.rawCredentialData?.rawOIDMetadata),
-      ocaBundle: Self.utf8String(credential.rawCredentialData?.rawOcaBundle),
+      signedMetadataJwt: Self.signedMetadataJwt(in: credential.media),
+      ocaBundle: Self.utf8String(credential.media.first { $0.kind == .ocaBundle }?.data),
       issuedCredential: Self.utf8String(credential.bundleItems.first?.payload))
   }
 
@@ -64,5 +65,10 @@ extension NonComplianceIssuerEvidence {
 
   private static func utf8String(_ data: Data?) -> String? {
     data.flatMap { String(data: $0, encoding: .utf8) }
+  }
+
+  private static func signedMetadataJwt(in media: [CredentialMedia]) -> String? {
+    guard let metadata = media.first(where: { $0.kind == .issuerMetadata }), metadata.mimeType == MimeType.jwt.rawValue else { return nil }
+    return utf8String(metadata.data)
   }
 }

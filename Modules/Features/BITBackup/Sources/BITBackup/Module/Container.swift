@@ -1,3 +1,4 @@
+import BITSwiyuSharedKMP
 import FactoryKit
 import UIKit
 
@@ -13,7 +14,27 @@ extension Container {
     self { GetLastBackupDateUseCase() }
   }
 
+  public var hasBackupCredentialsUseCase: Factory<HasBackupCredentialsUseCaseProtocol> {
+    self { HasBackupCredentialsUseCase() }
+  }
+
   // MARK: Internal
+
+  var backupExportRepository: Factory<BackupExportRepositoryProtocol> {
+    self { BackupExportRepository() }
+  }
+
+  var backup: ParameterFactory<(vcs: [VC], directory: String), BackupEncrypting> {
+    self { BITSwiyuSharedKMP.Backup(vcs: $0, directory: $1) }
+  }
+
+  var createBackupUseCase: Factory<CreateBackupUseCaseProtocol> {
+    self { CreateBackupUseCase() }
+  }
+
+  var deleteBackupUseCase: Factory<DeleteBackupUseCaseProtocol> {
+    self { DeleteBackupUseCase() }
+  }
 
   var getRecoveryKeyUseCase: Factory<GetRecoveryKeyUseCaseProtocol> {
     self { GetRecoveryKeyUseCase() }
@@ -27,6 +48,10 @@ extension Container {
 
 @MainActor
 extension Container {
+
+  var backupCreationViewModel: ParameterFactory<String, BackupCreationViewModel> {
+    self { BackupCreationViewModel(recoveryKey: $0) }
+  }
 
   var backupRecoveryKeyViewModel: ParameterFactory<BackupRecoveryKeyViewModel.Mode, BackupRecoveryKeyViewModel> {
     self { BackupRecoveryKeyViewModel(mode: $0) }

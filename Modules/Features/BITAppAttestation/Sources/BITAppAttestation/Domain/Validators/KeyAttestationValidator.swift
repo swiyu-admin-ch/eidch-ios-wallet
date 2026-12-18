@@ -37,7 +37,7 @@ struct KeyAttestationValidator: KeyAttestationValidatorProtocol {
         throw ClientAttestationValidatorError.invalidPayload
       }
 
-      try await jwsValidator.validate(keyAttestation)
+      try jwsValidator.validateDate(keyAttestation)
       return true
     } catch {
       return false

@@ -33,7 +33,7 @@ struct JWSSignatureValidatorTests {
 
   @Test
   func validate_resolvedKey_resolvesKeyIdentifierAndAccepts() async throws {
-    try await validator.validate(jws)
+    try await validator.validate(jws.rawJWS)
 
     #expect(didResolverHelper.getJWKFromReceivedKid == jws.header.keyIdentifier)
   }
@@ -43,7 +43,7 @@ struct JWSSignatureValidatorTests {
     didResolverHelper.getJWKFromReturnValue = .Mock.invalidSample
 
     await #expect(throws: JWSSignatureValidatorError.invalidSignature) {
-      try await validator.validate(jws)
+      try await validator.validate(jws.rawJWS)
     }
   }
 
@@ -52,7 +52,7 @@ struct JWSSignatureValidatorTests {
     didResolverHelper.getJWKFromThrowableError = TestingError.error
 
     await #expect(throws: JWSSignatureValidatorError.cannotResolveDid(TestingError.error)) {
-      try await validator.validate(jws)
+      try await validator.validate(jws.rawJWS)
     }
   }
 
@@ -61,21 +61,35 @@ struct JWSSignatureValidatorTests {
     didResolverHelper.getJWKFromThrowableError = DidResolverHelperError.didDocumentDeactivated
 
     await #expect(throws: JWSSignatureValidatorError.cannotResolveDid(DidResolverHelperError.didDocumentDeactivated)) {
-      try await validator.validate(jws)
+      try await validator.validate(jws.rawJWS)
+    }
+  }
+
+  @Test
+  func validate_malformedRawJWS_throwsInvalidJWS() async throws {
+    await #expect(throws: JWSSignatureValidatorError.invalidJWS) {
+      try await validator.validate("invalid")
     }
   }
 
   @Test
   func validate_suppliedKey_acceptsWithoutResolvingDid() throws {
-    try validator.validate(jws, with: .Mock.validSample)
+    try validator.validate(jws.rawJWS, with: .Mock.validSample)
 
     #expect(!didResolverHelper.getJWKFromCalled)
   }
 
   @Test
+  func validate_suppliedKeyMalformedRawJWS_throwsInvalidJWS() throws {
+    #expect(throws: JWSSignatureValidatorError.invalidJWS) {
+      try validator.validate("invalid", with: .Mock.validSample)
+    }
+  }
+
+  @Test
   func validate_suppliedOtherKey_throwsInvalidSignature() throws {
     #expect(throws: JWSSignatureValidatorError.invalidSignature) {
-      try validator.validate(jws, with: .Mock.invalidSample)
+      try validator.validate(jws.rawJWS, with: .Mock.invalidSample)
     }
   }
 

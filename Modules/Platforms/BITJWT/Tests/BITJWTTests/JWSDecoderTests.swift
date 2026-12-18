@@ -1,127 +1,181 @@
+import FactoryKit
 import Foundation
-import XCTest
+import Testing
+@testable import BITCrypto
 @testable import BITJWT
+@testable import BITTestingCore
 
 // MARK: - JWSDecoderTests
 
 // swiftlint: disable force_unwrapping force_cast
 
-final class JWSDecoderTests: XCTestCase {
+@Suite(.container)
+struct JWSDecoderTests {
 
-  // MARK: Internal
+  // MARK: Lifecycle
 
-  override func setUp() {
-    super.setUp()
+  init() {
+    let signatureValidator = JWSSignatureValidatorProtocolSpy()
+    Container.shared.jwsSignatureValidator.register { signatureValidator }
+    self.signatureValidator = signatureValidator
     decoder = JWSDecoder()
   }
 
-  func testDecode_ValidJWS_ReturnsJWS() throws {
+  // MARK: Internal
+
+  @Test
+  func decode_validJWS_returnsJWS() throws {
     let data = RegisteredClaimsJWT.Mock.sampleData
 
     let jws = try decoder.decode(RegisteredClaimsJWT.self, from: data)
 
-    let expectedData = RegisteredClaimsJWT.Mock.registeredClaims
-    XCTAssertEqual(jws.payload, expectedData)
-    try assertRawPayload(jws.rawPayload, expectedData: expectedData)
+    #expect(jws.payload == RegisteredClaimsJWT.Mock.registeredClaims)
+    try assertRawPayload(jws.rawPayload, expectedData: RegisteredClaimsJWT.Mock.registeredClaims)
 
-    XCTAssertEqual(jws.header.algorithm, JWTAlgorithm.ES512)
-    XCTAssertEqual(jws.header.type, "jwt")
-    XCTAssertEqual(jws.header.keyIdentifier, "keyIdentifier")
-    XCTAssertEqual(jws.header.jwk, RegisteredClaimsJWT.Mock.jwk)
+    #expect(jws.header.algorithm == JWTAlgorithm.ES512)
+    #expect(jws.header.type == "jwt")
+    #expect(jws.header.keyIdentifier == "keyIdentifier")
+    #expect(jws.header.jwk == RegisteredClaimsJWT.Mock.jwk)
   }
 
-  func testDecode_ValidJWSWithIsoDate_ReturnsJWS() throws {
-    let data = RegisteredClaimsJWT.Mock.sampleIsoDate
-    decoder.dateDecodingStrategy = .iso8601
+  @Test
+  func decode_doesNotValidateSignature() throws {
+    _ = try decoder.decode(RegisteredClaimsJWT.self, from: RegisteredClaimsJWT.Mock.sampleData)
 
-    let jws = try decoder.decode(TestDatePayload.self, from: data)
-
-    XCTAssertEqual(jws.payload, TestDatePayload(date: Date(timeIntervalSinceReferenceDate: 0)))
-    XCTAssertEqual(jws.header.algorithm, JWTAlgorithm.ES512)
-    XCTAssertEqual(jws.header.type, "test")
-    XCTAssertNil(jws.header.keyIdentifier)
-    XCTAssertNil(jws.header.jwk)
+    #expect(signatureValidator.validateCallsCount == 0)
   }
 
-  func testDecode_ValidJWSWithNoType_ReturnsJWS() throws {
-    let data = RegisteredClaimsJWT.Mock.noTypeData
+  @Test
+  func decodeVerified_validJWS_validatesSignatureBeforeReturningJWS() async throws {
+    let data = RegisteredClaimsJWT.Mock.sampleData
 
-    let jws = try decoder.decode(TestEmptyPayload.self, from: data)
+    let jws = try await decoder.decodeVerified(RegisteredClaimsJWT.self, from: data)
 
-    XCTAssertEqual(jws.header.algorithm, JWTAlgorithm.ES512)
-    XCTAssertNil(jws.header.type)
-    XCTAssertNil(jws.header.keyIdentifier)
-    XCTAssertNil(jws.header.jwk)
+    #expect(jws.payload == RegisteredClaimsJWT.Mock.registeredClaims)
+    try assertRawPayload(jws.rawPayload, expectedData: RegisteredClaimsJWT.Mock.registeredClaims)
+
+    #expect(signatureValidator.validateReceivedRawJWS == String(decoding: data, as: UTF8.self))
   }
 
-  func testDecode_InvalidJWS_ThrowsError() throws {
-    let data = "invalid".data(using: .utf8)!
+  @Test
+  func decodeVerified_invalidSignature_throwsSignatureError() async {
+    signatureValidator.validateThrowableError = JWSSignatureValidatorError.invalidSignature
 
-    XCTAssertThrowsError(try decoder.decode(RegisteredClaimsJWT.self, from: data)) { error in
-      XCTAssertTrue(error is DecodingError)
+    await #expect(throws: JWSSignatureValidatorError.invalidSignature) {
+      try await decoder.decodeVerified(RegisteredClaimsJWT.self, from: RegisteredClaimsJWT.Mock.sampleData)
     }
   }
 
-  func testDecode_NoneAlgorithm_ThrowsError() throws {
+  @Test
+  func decodeVerified_invalidPayloadWithInvalidSignature_throwsSignatureError() async {
+    let header = Data(#"{"alg":"ES256"}"#.utf8).base64URLEncodedString()
+    let payload = Data("not-json".utf8).base64URLEncodedString()
+    let signature = Data("signature".utf8).base64URLEncodedString()
+    let data = Data("\(header).\(payload).\(signature)".utf8)
+    signatureValidator.validateThrowableError = JWSSignatureValidatorError.invalidSignature
+
+    await #expect(throws: JWSSignatureValidatorError.invalidSignature) {
+      try await decoder.decodeVerified(RegisteredClaimsJWT.self, from: data)
+    }
+  }
+
+  @Test
+  func decodeVerified_ValidJWSWithIsoDate_ReturnsJWS() async throws {
+    let data = RegisteredClaimsJWT.Mock.sampleIsoDate
+    let decoder = JWSDecoder(dateDecodingStrategy: .iso8601)
+
+    let jws = try await decoder.decodeVerified(TestDatePayload.self, from: data)
+
+    #expect(jws.payload == TestDatePayload(date: Date(timeIntervalSinceReferenceDate: 0)))
+    #expect(jws.header.algorithm == JWTAlgorithm.ES512)
+    #expect(jws.header.type == "test")
+    #expect(jws.header.keyIdentifier == nil)
+    #expect(jws.header.jwk == nil)
+  }
+
+  @Test
+  func decodeVerified_ValidJWSWithNoType_ReturnsJWS() async throws {
+    let data = RegisteredClaimsJWT.Mock.noTypeData
+
+    let jws = try await decoder.decodeVerified(TestEmptyPayload.self, from: data)
+
+    #expect(jws.header.algorithm == JWTAlgorithm.ES512)
+    #expect(jws.header.type == nil)
+    #expect(jws.header.keyIdentifier == nil)
+    #expect(jws.header.jwk == nil)
+  }
+
+  @Test
+  func decodeVerified_InvalidJWS_ThrowsError() async {
+    let data = Data("invalid".utf8)
+
+    await #expect(throws: DecodingError.self) {
+      try await decoder.decodeVerified(RegisteredClaimsJWT.self, from: data)
+    }
+  }
+
+  @Test
+  func decodeVerified_NoneAlgorithm_ThrowsError() async {
     let data = RegisteredClaimsJWT.Mock.noneAlgorithmData
 
-    XCTAssertThrowsError(try decoder.decode(RegisteredClaimsJWT.self, from: data)) { error in
-      let decodingError = error as? DecodingError
-      guard let decodingError, case .dataCorrupted = decodingError else {
-        XCTFail("Wrong error thrown: \(error)")
-        return
-      }
+    await #expect(throws: DecodingError.self) {
+      try await decoder.decodeVerified(RegisteredClaimsJWT.self, from: data)
     }
   }
 
-  func testDecode_InvalidAlgorithm_ThrowsError() throws {
+  @Test
+  func decodeVerified_InvalidAlgorithm_ThrowsError() async {
     let data = RegisteredClaimsJWT.Mock.invalidAlgorithmData
 
-    XCTAssertThrowsError(try decoder.decode(RegisteredClaimsJWT.self, from: data)) { error in
-      XCTAssertEqual(error as? JWSHeaderError, .algorithmNotFound)
+    await #expect(throws: JWSHeaderError.algorithmNotFound) {
+      try await decoder.decodeVerified(RegisteredClaimsJWT.self, from: data)
     }
   }
 
-  func testDecode_InvalidType_ThrowsError() throws {
+  @Test
+  func decodeVerified_InvalidType_ThrowsError() async {
     let data = RegisteredClaimsJWT.Mock.invalidTypeData
 
-    XCTAssertThrowsError(try decoder.decode(RegisteredClaimsJWT.self, from: data)) { error in
-      XCTAssertEqual(error as? JWSDecoderError, .invalidType)
+    await #expect(throws: JWSDecoderError.invalidType) {
+      try await decoder.decodeVerified(RegisteredClaimsJWT.self, from: data)
     }
   }
 
-  func testDecode_ValidJWSWithAlternativeAcceptedType_ReturnsJWS() throws {
+  @Test
+  func decodeVerified_ValidJWSWithAlternativeAcceptedType_ReturnsJWS() async throws {
     let data = RegisteredClaimsJWT.Mock.invalidTypeData
 
-    let jws = try decoder.decode(TestAlternativeTypePayload.self, from: data)
+    let jws = try await decoder.decodeVerified(TestAlternativeTypePayload.self, from: data)
 
-    XCTAssertEqual(jws.header.type, "invalid")
-    XCTAssertEqual(jws.payload.test, "value")
+    #expect(jws.header.type == "invalid")
+    #expect(jws.payload.test == "value")
   }
 
-  func testDecode_MissingTypeWithAcceptedTypes_ThrowsError() throws {
+  @Test
+  func decodeVerified_MissingTypeWithAcceptedTypes_ThrowsError() async {
     let data = RegisteredClaimsJWT.Mock.noTypeData
 
-    XCTAssertThrowsError(try decoder.decode(TestTypedEmptyPayload.self, from: data)) { error in
-      XCTAssertEqual(error as? JWSDecoderError, .invalidType)
+    await #expect(throws: JWSDecoderError.invalidType) {
+      try await decoder.decodeVerified(TestTypedEmptyPayload.self, from: data)
     }
   }
 
   // MARK: Private
 
-  private var decoder = JWSDecoder()
+  private var decoder: JWSDecoder
+  private let signatureValidator: JWSSignatureValidatorProtocolSpy
 
   private func assertRawPayload(_ rawPayload: String, expectedData: RegisteredClaimsJWT) throws {
     let rawPayloadData = rawPayload.data(using: .utf8)!
     let payload = try JSONSerialization.jsonObject(with: rawPayloadData, options: []) as! [String: Any]
-    XCTAssertEqual(payload.count, 7)
-    XCTAssertEqual(payload[RegisteredClaimsJWT.CodingKeys.issuer.rawValue] as? String, expectedData.issuer)
-    XCTAssertEqual(payload[RegisteredClaimsJWT.CodingKeys.subject.rawValue] as? String, expectedData.subject)
-    XCTAssertEqual(payload[RegisteredClaimsJWT.CodingKeys.audience.rawValue] as? String, expectedData.audience)
-    XCTAssertEqual(payload[RegisteredClaimsJWT.CodingKeys.expiredAt.rawValue] as? TimeInterval, expectedData.expiredAt?.timeIntervalSince1970)
-    XCTAssertEqual(payload[RegisteredClaimsJWT.CodingKeys.activatedAt.rawValue] as? TimeInterval, expectedData.activatedAt?.timeIntervalSince1970)
-    XCTAssertEqual(payload[RegisteredClaimsJWT.CodingKeys.issuedAt.rawValue] as? TimeInterval, expectedData.issuedAt?.timeIntervalSince1970)
-    XCTAssertEqual(payload["test"] as? String, "value")
+    #expect(payload.count == 7)
+    #expect(payload[RegisteredClaimsJWT.CodingKeys.issuer.rawValue] as? String == expectedData.issuer)
+    #expect(payload[RegisteredClaimsJWT.CodingKeys.subject.rawValue] as? String == expectedData.subject)
+    #expect(payload[RegisteredClaimsJWT.CodingKeys.audience.rawValue] as? String == expectedData.audience)
+    #expect(payload[RegisteredClaimsJWT.CodingKeys.expiredAt.rawValue] as? TimeInterval == expectedData.expiredAt?.timeIntervalSince1970)
+    #expect(payload[RegisteredClaimsJWT.CodingKeys.activatedAt.rawValue] as? TimeInterval == expectedData.activatedAt?.timeIntervalSince1970)
+    #expect(payload[RegisteredClaimsJWT.CodingKeys.issuedAt.rawValue] as? TimeInterval == expectedData.issuedAt?.timeIntervalSince1970)
+    #expect(payload["test"] as? String == "value")
   }
 
 }

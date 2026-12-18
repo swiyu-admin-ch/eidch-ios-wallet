@@ -1,216 +1,166 @@
 import FactoryKit
-import XCTest
+import Foundation
+import Testing
 @testable import BITJWT
 @testable import BITTestingCore
 
-// swiftlint:disable implicitly_unwrapped_optional
+// MARK: - JWSValidatorTests
 
-final class JWSValidatorTests: XCTestCase {
+@Suite(.container)
+struct JWSValidatorTests {
 
-  // MARK: Internal
+  // MARK: Lifecycle
 
-  override func setUp() {
-    super.setUp()
-    Container.shared.reset()
-
-    let jwsSignatureValidatorMock = JWSSignatureValidatorMock<RegisteredClaimsJWT>()
-    self.jwsSignatureValidatorMock = jwsSignatureValidatorMock
-    let dateMock = dateMock
-
-    Container.shared.jwsSignatureValidator.register { jwsSignatureValidatorMock }
-    Container.shared.currentDate.register { dateMock }
+  init() {
+    Container.shared.currentDate.register { Self.dateMock }
     Container.shared.dateBuffer.register { 0 }
-
+    let signatureValidator = JWSSignatureValidatorProtocolSpy()
+    Container.shared.jwsSignatureValidator.register { signatureValidator }
+    self.signatureValidator = signatureValidator
     validator = JWSValidator()
   }
 
-  func testValidate_validJws_argumentsPassed() async throws {
-    try await validator.validate(jwsMock)
+  // MARK: Internal
 
-    let validateCallsCount = await jwsSignatureValidatorMock.validateCallsCount
-    XCTAssertEqual(validateCallsCount, 1)
-    let validateReceivedJws = await jwsSignatureValidatorMock.validateReceivedJws
-    XCTAssertEqual(validateReceivedJws, jwsMock)
+  @Test
+  func validate_validDatesAndSignature_doesNotThrow() async throws {
+    let jws = Self.createJws(from: RegisteredClaimsJWT(expiredAt: Self.dateMock, activatedAt: Self.dateMock))
+
+    try await validator.validate(jws)
+
+    #expect(signatureValidator.validateCallsCount == 1)
+    #expect(signatureValidator.validateReceivedRawJWS == jws.rawJWS)
   }
 
-  func testValidate_validActivatedAtAndExpiredAt_doesNotThrow() async throws {
-    let jws = Self.createJws(from: RegisteredClaimsJWT(expiredAt: dateMock, activatedAt: dateMock))
+  @Test
+  func validate_invalidSignature_throwsSignatureError() async {
+    signatureValidator.validateThrowableError = JWSSignatureValidatorError.invalidSignature
+    let jws = Self.createJws(from: RegisteredClaimsJWT(expiredAt: Self.dateMock, activatedAt: Self.dateMock))
 
-    do {
+    await #expect(throws: JWSSignatureValidatorError.invalidSignature) {
       try await validator.validate(jws)
-    } catch {
-      XCTFail("Expected to not to throw.")
     }
   }
 
-  func testValidate_validActivatedAtAndInvalidExpiredAt_throwsExpired() async throws {
-    let jws = Self.createJws(from: RegisteredClaimsJWT(expiredAt: dateMock.addingTimeInterval(-1), activatedAt: dateMock))
+  @Test
+  func validate_expired_throwsExpired() async {
+    let jws = Self.createJws(from: RegisteredClaimsJWT(expiredAt: Self.dateMock.addingTimeInterval(-1), activatedAt: Self.dateMock))
 
-    do {
+    await #expect(throws: JWSValidatorError.expired) {
       try await validator.validate(jws)
-      XCTFail("Expected to throw.")
-    } catch {
-      XCTAssertEqual(error as? JWSValidatorError, .expired)
-    }
-
-    let validateCallsCount = await jwsSignatureValidatorMock.validateCallsCount
-    XCTAssertEqual(validateCallsCount, 0)
-  }
-
-  func testValidate_invalidActivatedAtAndValidExpiredAt_throwsNotYetActivated() async throws {
-    let jws = Self.createJws(from: RegisteredClaimsJWT(expiredAt: dateMock, activatedAt: dateMock.addingTimeInterval(1)))
-
-    do {
-      try await validator.validate(jws)
-      XCTFail("Expected to throw.")
-    } catch {
-      XCTAssertEqual(error as? JWSValidatorError, .notYetActivated)
-    }
-
-    let validateCallsCount = await jwsSignatureValidatorMock.validateCallsCount
-    XCTAssertEqual(validateCallsCount, 0)
-  }
-
-  func testValidate_invalidActivatedAtAndInvalidExpiredAt_throwsNotYetActivated() async throws {
-    let jws = Self.createJws(from: RegisteredClaimsJWT(expiredAt: dateMock.addingTimeInterval(-1), activatedAt: dateMock.addingTimeInterval(1)))
-
-    do {
-      try await validator.validate(jws)
-      XCTFail("Expected to throw.")
-    } catch {
-      XCTAssertEqual(error as? JWSValidatorError, .notYetActivated)
     }
   }
 
-  func testValidate_validActivatedAt_doesNotThrow() async throws {
-    let jws = Self.createJws(from: RegisteredClaimsJWT(activatedAt: dateMock))
+  @Test
+  func validateDate_validActivatedAtAndExpiredAt_doesNotThrow() throws {
+    let jws = Self.createJws(from: RegisteredClaimsJWT(expiredAt: Self.dateMock, activatedAt: Self.dateMock))
 
-    do {
-      try await validator.validate(jws)
-    } catch {
-      XCTFail("Expected not to throw.")
+    try validator.validateDate(jws)
+  }
+
+  @Test
+  func validateDate_validActivatedAtAndInvalidExpiredAt_throwsExpired() {
+    let jws = Self.createJws(from: RegisteredClaimsJWT(expiredAt: Self.dateMock.addingTimeInterval(-1), activatedAt: Self.dateMock))
+
+    #expect(throws: JWSValidatorError.expired) {
+      try validator.validateDate(jws)
     }
   }
 
-  func testValidate_validActivatedAtWithBuffer_doesNotThrow() async throws {
-    let jws = Self.createJws(from: RegisteredClaimsJWT(activatedAt: dateMock.addingTimeInterval(10)))
+  @Test
+  func validateDate_invalidActivatedAtAndValidExpiredAt_throwsNotYetActivated() {
+    let jws = Self.createJws(from: RegisteredClaimsJWT(expiredAt: Self.dateMock, activatedAt: Self.dateMock.addingTimeInterval(1)))
 
-    do {
-      try await validator.validate(jws, activationBuffer: 10)
-    } catch {
-      XCTFail("Expected not to throw.")
+    #expect(throws: JWSValidatorError.notYetActivated) {
+      try validator.validateDate(jws)
     }
   }
 
-  func testValidate_invalidActivatedAt_throwsNotYetActivated() async throws {
-    let jws = Self.createJws(from: RegisteredClaimsJWT(activatedAt: dateMock.addingTimeInterval(1)))
+  @Test
+  func validateDate_validActivatedAt_doesNotThrow() throws {
+    let jws = Self.createJws(from: RegisteredClaimsJWT(activatedAt: Self.dateMock))
 
-    do {
-      try await validator.validate(jws)
-      XCTFail("Expected to throw.")
-    } catch {
-      XCTAssertEqual(error as? JWSValidatorError, .notYetActivated)
+    try validator.validateDate(jws)
+  }
+
+  @Test
+  func validateDate_validActivatedAtWithBuffer_doesNotThrow() throws {
+    let jws = Self.createJws(from: RegisteredClaimsJWT(activatedAt: Self.dateMock.addingTimeInterval(10)))
+
+    try validator.validateDate(jws, activationBuffer: 10)
+  }
+
+  @Test
+  func validateDate_invalidActivatedAt_throwsNotYetActivated() {
+    let jws = Self.createJws(from: RegisteredClaimsJWT(activatedAt: Self.dateMock.addingTimeInterval(1)))
+
+    #expect(throws: JWSValidatorError.notYetActivated) {
+      try validator.validateDate(jws)
     }
   }
 
-  func testValidate_invalidActivatedAtWithBuffer_doesNotThrow() async throws {
-    let jws = Self.createJws(from: RegisteredClaimsJWT(activatedAt: dateMock.addingTimeInterval(9)))
+  @Test
+  func validateDate_invalidActivatedAtWithBuffer_doesNotThrow() throws {
+    let jws = Self.createJws(from: RegisteredClaimsJWT(activatedAt: Self.dateMock.addingTimeInterval(9)))
 
-    do {
-      try await validator.validate(jws, activationBuffer: 10)
-    } catch {
-      XCTFail("Expected not to throw.")
+    try validator.validateDate(jws, activationBuffer: 10)
+  }
+
+  @Test
+  func validateDate_validIssuedAt_doesNotThrow() throws {
+    let jws = Self.createJws(from: RegisteredClaimsJWT(issuedAt: Self.dateMock.addingTimeInterval(-1)))
+
+    try validator.validateDate(jws)
+  }
+
+  @Test
+  func validateDate_invalidIssuedAt_throwsIssuedAtInFuture() {
+    let jws = Self.createJws(from: RegisteredClaimsJWT(issuedAt: Self.dateMock.addingTimeInterval(1)))
+
+    #expect(throws: JWSValidatorError.issuedAtInFuture) {
+      try validator.validateDate(jws)
     }
   }
 
-  func testValidate_validIssuedAt_doesNotThrow() async throws {
-    let jws = Self.createJws(from: RegisteredClaimsJWT(issuedAt: dateMock.addingTimeInterval(-1)))
+  @Test
+  func validateDate_validIssuedAtWithBuffer_doesNotThrow() throws {
+    let jws = Self.createJws(from: RegisteredClaimsJWT(issuedAt: Self.dateMock.addingTimeInterval(9)))
 
-    do {
-      try await validator.validate(jws)
-    } catch {
-      XCTFail("Expected not to throw.")
+    try validator.validateDate(jws, activationBuffer: 10)
+  }
+
+  @Test
+  func validateDate_validExpiredAt_doesNotThrow() throws {
+    let jws = Self.createJws(from: RegisteredClaimsJWT(expiredAt: Self.dateMock))
+
+    try validator.validateDate(jws)
+  }
+
+  @Test
+  func validateDate_invalidExpiredAt_throwsExpired() {
+    let jws = Self.createJws(from: RegisteredClaimsJWT(expiredAt: Self.dateMock.addingTimeInterval(-1)))
+
+    #expect(throws: JWSValidatorError.expired) {
+      try validator.validateDate(jws)
     }
   }
 
-  func testValidate_invalidIssuedAt_throwsIssuedAtInFuture() async throws {
-    let jws = Self.createJws(from: RegisteredClaimsJWT(issuedAt: dateMock.addingTimeInterval(1)))
-
-    do {
-      try await validator.validate(jws)
-      XCTFail("Expected to throw.")
-    } catch {
-      XCTAssertEqual(error as? JWSValidatorError, .issuedAtInFuture)
-    }
-
-    let validateCallsCount = await jwsSignatureValidatorMock.validateCallsCount
-    XCTAssertEqual(validateCallsCount, 0)
-  }
-
-  func testValidate_validIssuedAtWithBuffer_doesNotThrow() async throws {
-    let jws = Self.createJws(from: RegisteredClaimsJWT(issuedAt: dateMock.addingTimeInterval(9)))
-
-    do {
-      try await validator.validate(jws, activationBuffer: 10)
-    } catch {
-      XCTFail("Expected not to throw.")
-    }
-  }
-
-  func testValidate_validExpiredAt_doesNotThrow() async throws {
-    let jws = Self.createJws(from: RegisteredClaimsJWT(expiredAt: dateMock))
-
-    do {
-      try await validator.validate(jws)
-    } catch {
-      XCTFail("Expected not to throw.")
-    }
-  }
-
-  func testValidate_invalidExpiredAt_throwsExpired() async throws {
-    let jws = Self.createJws(from: RegisteredClaimsJWT(expiredAt: dateMock.addingTimeInterval(-1)))
-
-    do {
-      try await validator.validate(jws)
-      XCTFail("Expected to throw.")
-    } catch {
-      XCTAssertEqual(error as? JWSValidatorError, .expired)
-    }
-  }
-
-  func testValidate_noDatesButValidSignature_doesNotThrow() async throws {
+  @Test
+  func validateDate_noDates_doesNotThrow() throws {
     let jws = Self.createJws(from: RegisteredClaimsJWT())
 
-    do {
-      try await validator.validate(jws)
-    } catch {
-      XCTFail("Expected not to throw.")
-    }
-  }
-
-  func testValidate_jwsSignatureValidatorThrows_throws() async throws {
-    jwsSignatureValidatorMock.validateThrowableError = TestingError.error
-
-    do {
-      try await validator.validate(jwsMock)
-      XCTFail("Expected to throw.")
-    } catch {
-      XCTAssertEqual(error as? TestingError, .error)
-    }
+    try validator.validateDate(jws)
   }
 
   // MARK: Private
 
-  private let jwsMock = createJws(from: RegisteredClaimsJWT(issuer: "did:tdw:example.com"))
-  private let dateMock = Date()
+  private static let dateMock = Date(timeIntervalSince1970: 1_750_000_000)
 
-  private var jwsSignatureValidatorMock: JWSSignatureValidatorMock<RegisteredClaimsJWT>!
+  private let validator: JWSValidator
 
-  private var validator: JWSValidator!
+  private let signatureValidator: JWSSignatureValidatorProtocolSpy
 
   private static func createJws(from payload: RegisteredClaimsJWT) -> JWS<RegisteredClaimsJWT> {
     JWS(payload: payload, rawPayload: "rawPayload", rawJWS: "rawJWS", header: JWSHeader(algorithm: JWTAlgorithm.ES256, keyIdentifier: "did:tdw:example.com#key-id"))
   }
 }
-
-// swiftlint:enable all

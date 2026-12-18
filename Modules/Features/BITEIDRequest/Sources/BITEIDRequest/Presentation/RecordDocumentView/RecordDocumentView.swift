@@ -14,16 +14,21 @@ struct RecordDocumentView: View {
 
   var body: some View {
     GeometryReader { geo in
-      content()
+      cameraView
+        .loadingOverlay(isPresented: viewModel.isLoading, message: L10n.tkLoaderInitializationPrimary)
+        .disabled(viewModel.isLoading)
         .cameraPermission { state in
           if state == .authorized {
-            viewModel.checkInitializationState()
+            if isCameraAuthorized {
+              viewModel.startCamera()
+            }
+
+            isCameraAuthorized = true
           }
         }
         .disablePhoneLock()
         .foregroundStyle(ThemingAssets.Label.primary.swiftUIColor)
         .font(.custom.body)
-        .animation(.easeInOut(duration: 0.4), value: viewModel.state)
         .readSize { size in
           self.size = size
         }
@@ -34,44 +39,20 @@ struct RecordDocumentView: View {
         .defaultEidRequestToolbar()
         .navigationBarBackButtonHidden()
         .navigationTitle(navigationTitle)
-        .focusAccessibilityOnNavigationTitle(viewModel.title, when: viewModel.state == .camera)
+        .focusAccessibilityOnNavigationTitle(viewModel.title)
         .navigationBarTitleDisplayMode(.inline)
         .navigate(to: $viewModel.destination)
         .transparentToolbarBackground(isActive: true, topInset: geo.safeAreaInsets.top)
     }
   }
 
-  func content() -> some View {
-    ZStack {
-      Color.clear
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipShape(RoundedCorner(radius: .x6, corners: [.topLeft, .topRight]))
-        .ignoresSafeArea(edges: .bottom)
-
-      switch viewModel.state {
-      case .camera:
-        cameraView()
-          .transition(.opacity)
-      case .loading:
-        LoadingView(
-          primary: L10n.tkLoaderInitializationPrimary,
-          secondary: L10n.tkLoaderInitializationSecondary,
-          action: LoadingView.Action(
-            action: { viewModel.cancelInitialization(navigator) },
-            buttonText: L10n.tkGlobalCancel))
-          .transition(.opacity)
-      }
-    }
-  }
-
   // MARK: Private
-
-  @Environment(\.navigator) private var navigator
 
   @State private var size = CGSize.zero
   @State private var rotationAngle: Double = 0
   @State private var currentDisplayState = ScanningState.recto
   @State private var scale = 1.0
+  @State private var isCameraAuthorized = false
 
   @InjectedObservable(\.recordDocumentViewModel) private var viewModel: RecordDocumentViewModel
 
@@ -89,17 +70,21 @@ struct RecordDocumentView: View {
 
 extension RecordDocumentView {
   private var navigationTitle: Text {
-    guard viewModel.state == .camera else { return Text("") }
-    return Text(viewModel.title)
+    Text(viewModel.title)
       .accessibilityLabel("\(viewModel.title). \(L10n.eidRequestCameraOnAlt)")
   }
 
-  private func cameraView() -> some View {
+  private var cameraView: some View {
     ZStack(alignment: .center) {
-      GLViewWrapper(viewModel.avBeam.getGLView)
-        .background(ThemingAssets.Background.secondary.swiftUIColor)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .ignoresSafeArea()
+      if isCameraAuthorized {
+        GLViewWrapper(viewModel.avBeam.getGLView, viewDidLoad: viewModel.startCamera)
+          .background(ThemingAssets.Background.secondary.swiftUIColor)
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .ignoresSafeArea()
+      } else {
+        ThemingAssets.Background.secondary.swiftUIColor
+          .ignoresSafeArea()
+      }
 
       ZStack {
         viewModel.overlayImage.front
@@ -112,6 +97,7 @@ extension RecordDocumentView {
             axis: axis)
           .opacity(rotationVisibilityRange.contains(rotationAngle) ? 0 : 1)
           .accessibilityLabel(L10n.tkEidRequestRecordDocumentOverlayFrontAlt)
+          .accessibilityRemoveTraits(.isImage)
 
         viewModel.overlayImage.back
           .resizable()
@@ -123,6 +109,7 @@ extension RecordDocumentView {
             axis: axis)
           .opacity(rotationVisibilityRange.contains(rotationAngle) ? 1 : 0)
           .accessibilityLabel(L10n.tkEidRequestRecordDocumentOverlayBackAlt)
+          .accessibilityRemoveTraits(.isImage)
 
         if orientation.isLandscape {
           recordButtonView()

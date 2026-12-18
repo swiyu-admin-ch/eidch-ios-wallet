@@ -140,14 +140,6 @@
     {
       "parallelizable" : false,
       "target" : {
-        "containerPath" : "container:Modules\/Platforms\/BITDataStore",
-        "identifier" : "BITDataStoreTests",
-        "name" : "BITDataStoreTests"
-      }
-    },
-    {
-      "parallelizable" : false,
-      "target" : {
         "containerPath" : "container:Modules\/Platforms\/BITVault",
         "identifier" : "BITVaultTests",
         "name" : "BITVaultTests"
@@ -311,6 +303,14 @@
         "containerPath" : "container:Modules\/Platforms\/BITClaimsPathPointer",
         "identifier" : "BITClaimsPathPointerTests",
         "name" : "BITClaimsPathPointerTests"
+      }
+    },
+    {
+      "parallelizable" : false,
+      "target" : {
+        "containerPath" : "container:Modules\/Features\/BITBackup",
+        "identifier" : "BITBackupTests",
+        "name" : "BITBackupTests"
       }
     }
   ],

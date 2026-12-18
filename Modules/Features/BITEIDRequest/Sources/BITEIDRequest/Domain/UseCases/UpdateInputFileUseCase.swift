@@ -1,6 +1,7 @@
+import BITAppInfo
 import BITAVWrapper
 import BITCore
-import DeviceKit
+import FactoryKit
 import Foundation
 import Spyable
 import UIKit
@@ -35,9 +36,11 @@ struct UpdateInputFileUseCase: UpdateInputFileUseCaseProtocol {
   private static let inputFileKey = "input.xml"
   private static let inputFileRootKey = "inputDocScan"
 
+  @Injected(\.deviceInfoProvider) private var deviceInfoProvider: DeviceInfoProviderProtocol
+
   private func updateFile(_ file: URL) throws -> Data {
     let fileData = try Data(contentsOf: file)
-    let device = Device.current.description
+    let device = deviceInfoProvider.modelDescription
     let osVersion = "iOS \(UIDevice.current.systemVersion)"
 
     var inputFile = try XMLDecoder().decode(InputFile.self, from: fileData)
@@ -45,6 +48,7 @@ struct UpdateInputFileUseCase: UpdateInputFileUseCaseProtocol {
 
     return try XMLEncoder().encode(inputFile, withRootKey: Self.inputFileRootKey, header: XMLHeader(version: 1.0, encoding: "UTF-8"))
   }
+
 }
 
 // MARK: - UpdateInputFileUseCaseError

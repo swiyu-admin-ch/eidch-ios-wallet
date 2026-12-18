@@ -14,11 +14,13 @@ public class AuthorizationRequestContext: Equatable, @unchecked Sendable {
   public init(
     authorizationRequestJWS: AuthorizationRequestJWS,
     compatibleCredentials: [CompatibleCredential],
+    hasVerifiedQuery: Bool = true,
     transport: PresentationTransport = .network,
     origin: String? = nil)
   {
     self.authorizationRequestJWS = authorizationRequestJWS
     self.compatibleCredentials = compatibleCredentials
+    self.hasVerifiedQuery = hasVerifiedQuery
     self.transport = transport
     self.origin = origin
     if compatibleCredentials.count == 1 {
@@ -29,21 +31,15 @@ public class AuthorizationRequestContext: Equatable, @unchecked Sendable {
   // MARK: Public
 
   public var actorCompliance = ActorCompliance.compliant
+  public var nonComplianceStatement: Data?
   public let compatibleCredentials: [CompatibleCredential]
-  public var transport: PresentationTransport
+  public let transport: PresentationTransport
   public let origin: String?
 
-  public var hasVerifiedQuery: Bool {
-    switch transport {
-    case .network:
-      authorizationRequestJWS.payload.verificationQueryPublicStatement != nil
-    case .proximity:
-      true
-    }
-  }
+  public let hasVerifiedQuery: Bool
 
   public var isCheckApp: Bool {
-    transport == .proximity
+    authorizationRequestJWS.payload.clientIdentifier.isVerifierAttestation
   }
 
   public var responseUri: URL? {
@@ -61,38 +57,19 @@ public class AuthorizationRequestContext: Equatable, @unchecked Sendable {
   }
 
   var verifierDisplays: [VerifierDisplay] {
-    let logos = authorizationRequest.clientMetadata?.logoUri?.getAllDisplays() ?? [:]
-    let locales = Set(verifierNames.keys)
-      .union(logos.keys)
-      .sorted()
-    return locales.map(createVerifierDisplay)
+    authorizationRequest.verifierDisplays.map { display in
+      VerifierDisplay(
+        name: display.name,
+        locale: display.locale,
+        logo: display.logo,
+        isCheckApp: isCheckApp,
+        actorCompliance: actorCompliance)
+    }
   }
 
   func getPreferredVerifierDisplay(considering languageCodes: [UserLanguageCode]) -> VerifierDisplay {
-    let logo = authorizationRequest.clientMetadata?.logoUri?.getPreferredDisplay(considering: languageCodes)
-    let name = verifierNames.findValue(considering: languageCodes, fallback: "entityName")
-    return VerifierDisplay(name: name, logo: logo?.dataURLData, isCheckApp: isCheckApp, actorCompliance: actorCompliance)
-  }
-
-  // MARK: Private
-
-  private var verifierNames: [String: String] {
-    guard let idTS = authorizationRequest.identityTrustStatement?.payload else {
-      // proximity flow, so no idTS available, use what we get
-      return authorizationRequest.clientMetadata?.clientName?.getAllDisplays() ?? [:]
-    }
-    return idTS.entityNames.getAllDisplays()
-  }
-
-  private func createVerifierDisplay(locale: String) -> VerifierDisplay {
-    let name = verifierNames.findValue(considering: [locale], fallback: "entityName")
-    let logo = authorizationRequest.clientMetadata?.logoUri?.getPreferredDisplay(considering: [locale])
-    return VerifierDisplay(
-      name: name,
-      locale: locale,
-      logo: logo?.dataURLData,
-      isCheckApp: isCheckApp,
-      actorCompliance: actorCompliance)
+    let display = authorizationRequest.preferredVerifierDisplay(considering: languageCodes)
+    return VerifierDisplay(name: display.name, logo: display.logo, isCheckApp: isCheckApp, actorCompliance: actorCompliance)
   }
 }
 
@@ -117,16 +94,19 @@ extension AuthorizationRequestContext {
   public convenience init(
     authorizationRequestJWS: AuthorizationRequestJWS,
     compatibleCredentials: [CompatibleCredential],
-    actorCompliance: ActorCompliance = .compliant,
+    actorCompliance: ActorCompliance,
+    nonComplianceStatement: Data? = nil,
     transport: PresentationTransport = .network,
     origin: String? = nil)
   {
     self.init(
       authorizationRequestJWS: authorizationRequestJWS,
       compatibleCredentials: compatibleCredentials,
+      hasVerifiedQuery: !authorizationRequestJWS.payload.verificationQueryPublicStatements.isEmpty,
       transport: transport,
       origin: origin)
     self.actorCompliance = actorCompliance
+    self.nonComplianceStatement = nonComplianceStatement
   }
 
   // MARK: Internal
@@ -134,8 +114,8 @@ extension AuthorizationRequestContext {
   enum Mock {
     static let vcSdJwtSample = AuthorizationRequestContext(authorizationRequestJWS: AuthorizationRequestJWS.Mock.sample, compatibleCredentials: [CompatibleCredential.Mock.BIT])
     static let vcSdJwtSampleProximity = AuthorizationRequestContext(authorizationRequestJWS: AuthorizationRequestJWS.Mock.sampleProximityDcApiJWT, compatibleCredentials: [CompatibleCredential.Mock.BIT], transport: .proximity)
-    static let sampleWithoutVerifiedQuery = AuthorizationRequestContext(authorizationRequestJWS: AuthorizationRequestJWS.Mock.sampleWithoutVerifiedQuery, compatibleCredentials: CompatibleCredential.Mock.array)
-    static let vcSdJwtWithoutVerifiedQuery = AuthorizationRequestContext(authorizationRequestJWS: AuthorizationRequestJWS.Mock.identityTrustedWithoutVerifiedQuery, compatibleCredentials: [CompatibleCredential.Mock.BIT])
+    static let sampleWithoutVerifiedQuery = AuthorizationRequestContext(authorizationRequestJWS: AuthorizationRequestJWS.Mock.sampleWithoutVerifiedQuery, compatibleCredentials: CompatibleCredential.Mock.array, hasVerifiedQuery: false)
+    static let vcSdJwtWithoutVerifiedQuery = AuthorizationRequestContext(authorizationRequestJWS: AuthorizationRequestJWS.Mock.identityTrustedWithoutVerifiedQuery, compatibleCredentials: [CompatibleCredential.Mock.BIT], hasVerifiedQuery: false)
   }
 }
 #endif

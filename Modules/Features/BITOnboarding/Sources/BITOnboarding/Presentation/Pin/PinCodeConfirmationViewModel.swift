@@ -81,14 +81,16 @@ public final class PinCodeConfirmationViewModel: ViewModel, Vibrating {
   }
 
   private func handleError(_ error: Error) {
+    var displayCode = error is PinCodeError ? "" : log(error).displayCode
     if attemptsLeft <= 0 {
-      delegate?.didTryTooManyAttempts()
+      delegate?.didTryTooManyAttempts(displayCode: displayCode)
       isAttemptsLimitReached = true
       return
     }
 
+    displayCode = displayCode.isEmpty ? "" : " (\(displayCode))"
     withAnimation {
-      errorMessage = "\(L10n.tkOnboardingPasswordConfirmationInputErrorWrongPassword) \(L10n.tkOnboardingPasswordConfirmationInputErrorNumberOfTriesLeft(attemptsLeft))"
+      errorMessage = L10n.tkGlobalPasswordInputErrorIncorrect(attemptsLeft, displayCode)
     }
   }
 }

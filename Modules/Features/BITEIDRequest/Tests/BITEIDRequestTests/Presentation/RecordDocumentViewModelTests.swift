@@ -57,19 +57,14 @@ class RecordDocumentViewModelTests: XCTestCase {
     try await super.tearDown()
   }
 
-  func testInitialization_stateIsLoading() {
-    XCTAssertEqual(viewModel.state, .loading)
+  func testInitialization_isLoading() {
+    XCTAssertTrue(viewModel.isLoading)
     XCTAssertEqual(viewModel.scanningState, .recto)
     XCTAssertFalse(viewModel.isNotificationPresented)
     XCTAssertNil(viewModel.notification)
     XCTAssertEqual(viewModel.recordingState, .initial)
-    XCTAssertNotNil(avBeam.messageDelegate)
-    XCTAssertNotNil(avBeam.recordDocumentDelegate)
-  }
-
-  func testCancelInitialization_sdkIsStopped() {
-    viewModel.cancelInitialization(Navigator(configuration: NavigationConfiguration()))
-    XCTAssertEqual(avBeam.shutdownCallsCount, 1)
+    XCTAssertNil(avBeam.messageDelegate)
+    XCTAssertNil(avBeam.recordDocumentDelegate)
   }
 
   // MARK: - State Management Tests
@@ -100,47 +95,42 @@ class RecordDocumentViewModelTests: XCTestCase {
 
   // MARK: - SDK Initialization Tests
 
-  func testCheckInitializationState_whenAlreadyInitialized_startsCamera() {
-    avBeam.state = .initialized
-
-    viewModel.checkInitializationState()
-
-    XCTAssertFalse(avBeam.initializeUsingCalled)
-  }
-
-  func testCheckInitializationState_whenNotInitialized_initializesSDK() {
-    avBeam.state = .notInitialized
-
-    viewModel.checkInitializationState()
-
-    XCTAssertTrue(avBeam.initializeUsingCalled)
-    XCTAssertNotNil(avBeam.initializeUsingReceivedConfig)
-    XCTAssertEqual(avBeam.initializeUsingReceivedConfig?.appId, appId)
-  }
-
-  func testCheckInitializationState_failure_handlesError() {
-    avBeam.state = .notInitialized
-    avBeam.initializeUsingThrowableError = TestingError.error
-
-    viewModel.checkInitializationState()
-
-    XCTAssertNotNil(viewModel.destination)
-    XCTAssertEqual(viewModel.destination, .error(.retry(AppErrorEvent(from: TestingError.error), { _ in })))
-  }
-
   // MARK: - Camera Tests
 
-  func testStartCamera_success_setsCameraState() async {
-    viewModel.state = .loading
-
+  func testStartCamera_success_startsCamera() async {
     viewModel.startCamera()
 
     // Wait for async task to complete
     try? await Task.sleep(nanoseconds: 600_000_000)
 
     XCTAssertTrue(avBeam.startCameraCalled)
-    XCTAssertEqual(viewModel.state, .camera)
     XCTAssertEqual(viewModel.recordingState, .initial)
+  }
+
+  func testStartCamera_registersDelegates() {
+    viewModel.startCamera()
+
+    XCTAssertTrue(avBeam.messageDelegate === viewModel)
+    XCTAssertTrue(avBeam.recordDocumentDelegate === viewModel)
+  }
+
+  func testStartCamera_afterStop_registersDelegatesAgain() {
+    viewModel.startCamera()
+    viewModel.stop()
+
+    viewModel.startCamera()
+
+    XCTAssertTrue(avBeam.messageDelegate === viewModel)
+    XCTAssertTrue(avBeam.recordDocumentDelegate === viewModel)
+  }
+
+  func testStop_removesDelegates() {
+    viewModel.startCamera()
+
+    viewModel.stop()
+
+    XCTAssertNil(avBeam.messageDelegate)
+    XCTAssertNil(avBeam.recordDocumentDelegate)
   }
 
   // MARK: - Record Tests
@@ -180,13 +170,6 @@ class RecordDocumentViewModelTests: XCTestCase {
 
   // MARK: - AVBeamMessageDelegate Tests
 
-  func testDidReceiveNotification_initialized_startsCamera() {
-    viewModel.didReceiveNotification(notification: .initialized)
-
-    // The startCamera method is called internally
-    // We can't directly test state change due to async nature
-  }
-
   func testDidReceiveNotification_docRecordingStarted_setsTimer() async {
     viewModel.startRecordDocument()
     viewModel.didReceiveNotification(notification: .docRecordingStarted)
@@ -196,12 +179,18 @@ class RecordDocumentViewModelTests: XCTestCase {
     XCTAssertNotNil(viewModel.timer)
   }
 
-  func testDidReceiveNotification_defaultCase_noStateChange() {
-    let initialState = viewModel.state
+  func testDidReceiveNotification_defaultCase_announcesCameraStatus() {
+    let testNotification = AVBeamNotification.dataDecrypted
 
+    viewModel.didReceiveNotification(notification: testNotification)
+
+    XCTAssertEqual(cameraAccessibilityFeedback.announceCameraStatusReceivedStatus, testNotification.localizedDescription)
+  }
+
+  func testDidReceiveNotification_streamingStarted_stopsLoading() {
     viewModel.didReceiveNotification(notification: .streamingStarted)
 
-    XCTAssertEqual(viewModel.state, initialState)
+    XCTAssertFalse(viewModel.isLoading)
   }
 
   // MARK: - AVBeamRecordDocumentDelegate Tests
@@ -235,12 +224,11 @@ class RecordDocumentViewModelTests: XCTestCase {
   private let avBeamFile = AVBeamFile(type: .xml, description: "input.xml", data: "input.xml".data(using: .utf8)!)
 
   private func success() {
-    avBeam.state = .initialized
     context.caseId = "test-case-id"
     context.identityType = .identityCard
     fetchEIDRequestCaseUseCase.executeCaseIdReturnValue = requestCase
     viewModel = RecordDocumentViewModel()
-    XCTAssertEqual(viewModel.state, .loading)
+    XCTAssertTrue(viewModel.isLoading)
     updateInputFileUseCase.callAsFunctionReturnValue = avBeamFile
   }
 

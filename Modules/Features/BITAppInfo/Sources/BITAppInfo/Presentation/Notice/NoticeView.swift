@@ -17,20 +17,17 @@ struct NoticeView: View {
   // MARK: Internal
 
   var body: some View {
-    InformationView(
-      image: image,
-      backgroundColor: ThemingAssets.Background.secondary.swiftUIColor,
-      content: {
-        DefaultInformationContentView(
-          primary: notice.detailTitle,
-          secondary: notice.detailBody)
-      },
-      footer: {
-        DefaultInformationFooterView(
-          primaryButtonLabel: L10n.tkHomeAnnouncementCloseButton,
-          primaryButtonAction: { navigator.dismiss() })
-      })
-      .toolbar(.visible, for: .navigationBar)
+    InformationView {
+      InformationHero(image: image)
+    } content: {
+      InformationTitle(notice.detailTitle)
+      InformationBody(notice.detailBody)
+    } actions: {
+      InformationButton(L10n.tkHomeAnnouncementCloseButton) {
+        navigator.dismiss()
+      }
+    }
+    .toolbar(.visible, for: .navigationBar)
   }
 
   // MARK: Private

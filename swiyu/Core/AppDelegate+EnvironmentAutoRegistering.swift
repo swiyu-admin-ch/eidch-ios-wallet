@@ -55,8 +55,8 @@ extension EnvironmentAutoRegistering {
     Container.shared.isBatchIssuanceEnabled.register { flags.isBatchIssuanceEnabled }
     Container.shared.isOTPSkipEnabled.register { flags.isOTPSkipEnabled }
     Container.shared.isOTPDebugToggleEnabled.register { flags.isOTPDebugToggleEnabled }
-    Container.shared.isLottieViewerEnabled.register { flags.isLottieViewerEnabled }
     Container.shared.isBackupEnabled.register { flags.isBackupEnabled }
+    Container.shared.isVcMigrationTestingEnabled.register { flags.isVcMigrationTestingEnabled }
   }
 
   private func registerBaseURLs(_ urls: EnvironmentBaseURLs) {

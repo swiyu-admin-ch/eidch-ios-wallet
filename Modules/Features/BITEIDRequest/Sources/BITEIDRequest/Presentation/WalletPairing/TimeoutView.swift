@@ -8,19 +8,16 @@ struct TimeoutView: View {
   // MARK: Internal
 
   var body: some View {
-    InformationView2(
-      image: Assets.timer.swiftUIImage,
-      contents: [
-        .title(L10n.tkEidRequestTimeoutPrimary, identifier: "primaryText"),
-        .body(L10n.tkEidRequestTimeoutSecondary, identifier: "secondaryText"),
-      ],
-      actions: [
-        .primary(L10n.tkEidRequestTimeoutButtonRestart, identifier: "primaryButton", { _ in
-          close()
-        }),
-      ])
-      .defaultEidRequestToolbar(onClose: close)
-      .navigationBarBackButtonHidden()
+    InformationView {
+      InformationHero(image: Assets.timer.swiftUIImage)
+    } content: {
+      InformationTitle(L10n.tkEidRequestTimeoutPrimary)
+      InformationBody(L10n.tkEidRequestTimeoutSecondary)
+    } actions: {
+      InformationButton(L10n.tkEidRequestTimeoutButtonRestart, action: close)
+    }
+    .defaultEidRequestToolbar()
+    .navigationBarBackButtonHidden()
   }
 
   // MARK: Private
@@ -31,7 +28,7 @@ struct TimeoutView: View {
 
   private func close() {
     coordinator.cleanup()
-    navigator.returnToCheckpointSafely(EIDRequestCheckpoints.start)
+    navigator.dismiss()
   }
 
 }

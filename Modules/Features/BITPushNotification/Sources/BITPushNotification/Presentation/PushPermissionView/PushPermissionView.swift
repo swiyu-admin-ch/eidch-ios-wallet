@@ -1,4 +1,3 @@
-import BITL10n
 import BITTheming
 import FactoryKit
 import SwiftUI
@@ -17,9 +16,10 @@ public struct PushPermissionView: View {
     permissionDeniedBody: String,
     primaryButtonNotDeterminatedTitle: String,
     primaryButtonDeniedTitle: String,
+    skipButtonTitle: String,
     onSkipAction: @escaping () -> Void,
     onErrorAction: @escaping (Error) -> Void,
-    onGrantPermissionAction: @escaping () -> Void,
+    onGrantPermissionAction: @escaping () async -> Void,
     onDeniedPermissionAction: @escaping () -> Void,
     onCloseAction: @escaping () -> Void)
   {
@@ -29,6 +29,7 @@ public struct PushPermissionView: View {
     self.permissionDeniedBody = permissionDeniedBody
     self.primaryButtonDeniedTitle = primaryButtonDeniedTitle
     self.primaryButtonNotDeterminatedTitle = primaryButtonNotDeterminatedTitle
+    self.skipButtonTitle = skipButtonTitle
     self.onSkipAction = onSkipAction
     self.onDeniedPermissionAction = onDeniedPermissionAction
     self.onCloseAction = onCloseAction
@@ -71,26 +72,27 @@ public struct PushPermissionView: View {
   private let permissionDeniedBody: String
   private let primaryButtonDeniedTitle: String
   private let primaryButtonNotDeterminatedTitle: String
+  private let skipButtonTitle: String
 
   private var informationView: some View {
-    InformationView2(
-      image: image,
-      contents: [
-        .title(title),
-        .body(content),
-      ],
-      actions: [
-        .primaryAsync(primaryButtonTitle) { _ in
-          if viewModel.permissionStatus == .denied {
-            return onDeniedPermissionAction()
-          }
+    InformationView {
+      InformationHero(image: image)
+    } content: {
+      InformationTitle(title)
+      InformationBody(content)
+    } actions: {
+      InformationButton(primaryButtonTitle) {
+        if viewModel.permissionStatus == .denied {
+          return onDeniedPermissionAction()
+        }
 
-          await viewModel.requestPermission()
-        },
-        .secondary(L10n.tkPushNotificationPermissionSecondaryButton, { _ in
-          onSkipAction()
-        }),
-      ])
+        await viewModel.requestPermission()
+      }
+      InformationButton(skipButtonTitle, identifier: InformationButton.secondaryButton) {
+        onSkipAction()
+      }
+      .buttonStyle(.secondary)
+    }
   }
 }
 

@@ -3,7 +3,7 @@ import Foundation
 import Spyable
 import Testing
 @testable import BITAppAuth
-@testable import BITDataStore
+@testable import BITEntities
 @testable import BITLocalAuthentication
 @testable import BITTestingCore
 

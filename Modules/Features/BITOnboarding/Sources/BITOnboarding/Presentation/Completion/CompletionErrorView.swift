@@ -13,23 +13,20 @@ struct CompletionErrorView: View {
   let errorEvent: AppErrorEvent
 
   var body: some View {
-    InformationView(
-      image: Assets.xmarkCircle.swiftUIImage,
-      backgroundColor: ThemingAssets.Background.secondary.swiftUIColor,
-      content: {
-        DefaultInformationContentView(
-          primary: L10n.tkOnboardingDoneErrorPrimary,
-          secondary: L10n.tkOnboardingDoneErrorSecondary,
-          tertiary: errorEvent.displayCode)
-      },
-      footer: {
-        DefaultInformationFooterView(
-          primaryButtonLabel: L10n.tkOnboardingDoneErrorButtonPrimary,
-          primaryButtonAction: {
-            navigator.returnToCheckpoint(OnboardingCheckpoints.setup)
-          })
-      })
-      .navigationBarBackButtonHidden()
+    InformationView {
+      InformationHero(
+        image: Assets.xmarkCircle.swiftUIImage,
+        background: .color(ThemingAssets.Background.secondary.swiftUIColor))
+    } content: {
+      InformationTitle(L10n.tkOnboardingDoneErrorPrimary)
+      InformationBody(L10n.tkOnboardingDoneErrorSecondary)
+      InformationCaption(errorEvent.displayCode)
+    } actions: {
+      InformationButton(L10n.tkOnboardingDoneErrorButtonPrimary) {
+        navigator.returnToCheckpoint(OnboardingCheckpoints.setup)
+      }
+    }
+    .navigationBarBackButtonHidden()
   }
 
   // MARK: Private

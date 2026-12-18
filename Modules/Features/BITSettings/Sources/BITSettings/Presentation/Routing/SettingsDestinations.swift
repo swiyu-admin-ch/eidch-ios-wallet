@@ -11,7 +11,7 @@ public enum SettingsDestinations: Hashable {
   case accessibility
   case licenses
   case imprint
-  case lottie
+  case technicalInfo
   case changePassword(any ChangePinCodeDelegate)
   case biometrics(any BiometricChangeDelegate)
   case diagnosticData
@@ -28,9 +28,9 @@ public enum SettingsDestinations: Hashable {
          (.diagnosticData, .diagnosticData),
          (.imprint, .imprint),
          (.licenses, .licenses),
-         (.lottie, .lottie),
          (.security, .security),
-         (.settings, .settings):
+         (.settings, .settings),
+         (.technicalInfo, .technicalInfo):
       true
     case (.changePassword(let lhsDelegate), .changePassword(let rhsDelegate)):
       lhsDelegate === rhsDelegate
@@ -57,8 +57,8 @@ public enum SettingsDestinations: Hashable {
       hasher.combine("licenses")
     case .imprint:
       hasher.combine("imprint")
-    case .lottie:
-      hasher.combine("lottie")
+    case .technicalInfo:
+      hasher.combine("technicalInfo")
     case .changePassword(let delegate):
       hasher.combine("password")
       hasher.combine(ObjectIdentifier(delegate))
@@ -102,8 +102,8 @@ extension SettingsDestinations: NavigationDestination {
       LicencesListView()
     case .imprint:
       ImprintView()
-    case .lottie:
-      LottieViewer()
+    case .technicalInfo:
+      TechnicalInfoView()
     case .changePassword(let delegate):
       ChangePinCodeModuleWrapper(delegate: delegate)
         .edgesIgnoringSafeArea(.all)

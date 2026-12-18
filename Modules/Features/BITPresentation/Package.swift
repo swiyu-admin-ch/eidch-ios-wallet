@@ -16,8 +16,11 @@ let package = Package(
   dependencies: [
     .package(path: "../../Platforms/BITL10n"),
     .package(path: "../../Platforms/BITCore"),
+    .package(path: "../../Platforms/BITCrypto"),
+    .package(path: "../../Platforms/BITClaimsPathPointer"),
     .package(path: "../../Platforms/BITTheming"),
     .package(path: "../BITCredentialShared"),
+    .package(path: "../BITEntities"),
     .package(path: "../BITAppAuth"),
     .package(path: "../BITCredential"),
     .package(path: "../BITActivity"),
@@ -42,9 +45,11 @@ let package = Package(
       dependencies: [
         .product(name: "BITL10n", package: "BITL10n"),
         .product(name: "BITCore", package: "BITCore"),
+        .product(name: "BITClaimsPathPointer", package: "BITClaimsPathPointer"),
         .product(name: "BITAppAuth", package: "BITAppAuth"),
         .product(name: "BITTheming", package: "BITTheming"),
         .product(name: "BITCredentialShared", package: "BITCredentialShared"),
+        .product(name: "BITEntities", package: "BITEntities"),
         .product(name: "BITNetworking", package: "BITNetworking"),
         .product(name: "BITCredential", package: "BITCredential"),
         .product(name: "BITActivity", package: "BITActivity"),
@@ -68,6 +73,7 @@ let package = Package(
       dependencies: [
         "BITPresentation",
         .product(name: "BITTestingCore", package: "BITCore"),
+        .product(name: "BITCrypto", package: "BITCrypto"),
         .product(name: "BITActivity", package: "BITActivity"),
         .product(name: "BITSdJWT", package: "BITSdJWT"),
         .product(name: "BITJWT", package: "BITJWT"),

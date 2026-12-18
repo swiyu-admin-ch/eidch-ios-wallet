@@ -9,6 +9,11 @@ Generated automatically from source code.
 | AA400 | The device is not supported by the Apple attestation service | AppAttestationProviderError |
 | AC000 | Credential was not found in database | ActivityRepositoryError |
 | AC001 | Credential activity was not found in database | ActivityRepositoryError |
+| AC002 | Activity service implementation was not registered by the app | UnregisteredActivityServiceError |
+| AC003 | Batch of the issuance activity was not found in database | ActivityRepositoryError |
+| AC004 | Stored request object of the presentation activity could not be decoded | CheckAppRequestDetectorError |
+| AC005 | Request object of the presentation activity was not found in database | GetActivityDetailError |
+| AC006 | Credential item of the activity was not found in database | GetActivityDetailError |
 | AI000 | App identifier not found in CFBundle | AppIdentifierRepositoryError |
 | AL000 | User defaults suite name is invalid | AppLanguageServiceError |
 | AR300 | Authorization request is missing client data for encryption | AuthorizationResponseEncryptionGeneratorError |
@@ -166,6 +171,14 @@ Generated automatically from source code.
 | AX513 | A security features check error occurred | AVBeamError |
 | AX514 | An unknown PDF document error occurred | AVBeamError |
 | AX515 | The PDF document encryption is unknown | AVBeamError |
+| AY000 | Batch of the activity was not found locally | ActivityRenderingError |
+| AY001 | Batch item of the activity was not found locally | ActivityRenderingError |
+| BU400 | Recovery key confirmation does not match the recovery key | BackupError |
+| BU401 | Credential has no bundle items to back up | BackupError |
+| BU403 | Key cannot be exported for backup | BackupError |
+| BU404 | Credential issuer metadata is missing from the backup data | BackupError |
+| BU500 | Creating the encrypted backup file failed, reason: <error.localizedDescription> | BackupError |
+| BU501 | Saving the last backup creation date failed, reason: <error.localizedDescription> | BackupError |
 | CA000 | No client attestation found locally | ClientAttestationRepositoryError |
 | CA400 | Binding key for client attestation challenge is invalid | ClientAttestationRepositoryError |
 | CA401 | Client attestation did not pass validation | ClientAttestationRepositoryError |
@@ -182,6 +195,8 @@ Generated automatically from source code.
 | CH400 | OCA bundle has invalid digest | CESRHashValidatorError |
 | CH401 | OCA bundle has empty digest | CESRHashValidatorError |
 | CI300 | Client identifier in authorization request has invalid format | ClientIdentifierError |
+| CJ000 | The credential claims cannot be saved as JSON | CredentialJsonError |
+| CJ001 | The stored credential JSON is not a JSON object | CredentialJsonError |
 | CK000 | Credential uses an unsupported algorithm | CredentialKeyRepositoryError |
 | CM000 | AVCaptureDevice is not available | CameraManagerError |
 | CM001 | Cannot add video input to AVCaptureSession | CameraManagerError |
@@ -190,8 +205,11 @@ Generated automatically from source code.
 | CO400 | Credential offer URL is missing the credential_offer parameter | CreateCredentialOfferUseCaseError |
 | CR000 | Credential was not found locally | CredentialRepositoryError |
 | CR001 | Credential type is not verifiable or deferred | CredentialRepositoryError |
+| CR002 | Bundle item was not found in the stored credential | CredentialRepositoryError |
+| CR003 | e-ID request case to link the credential to was not found locally | CredentialRepositoryError |
 | CR400 | Invalid input for PBKDF2 key derivation | PKCS5.PBKDF2.Error |
 | CR401 | Derived PBKDF2 key is too long | PKCS5.PBKDF2.Error |
+| CS000 | Credential has no bundle item to check the status of | CredentialStatusValidatorError |
 | CU400 | Credential offer URL is missing query parameters | CredentialOfferInvitationUrlValidationError |
 | CU401 | Credential offer URL scheme is not supported | CredentialOfferInvitationUrlValidationError |
 | CU402 | Credential offer URL is missing the credential_offer parameter | CredentialOfferInvitationUrlValidationError |
@@ -223,6 +241,7 @@ Generated automatically from source code.
 | EI000 | Case id is missing for e-ID request | EIDRequestError |
 | EI001 | Authentication token is missing for e-ID request | EIDRequestError |
 | EI002 | NFC scan failed the maximum number of times | EIDRequestError |
+| EI003 | SDK initialization timed out for e-ID request | EIDRequestError |
 | EN000 | Authorization request from proximity is invalid | StartProximityEngagementUseCaseError |
 | EN001 | Transaction data is currently not supported in proximity authorization request | StartProximityEngagementUseCaseError |
 | EN200 | No internet connection when fetching proximity authorization request | StartProximityEngagementUseCaseError |
@@ -256,7 +275,8 @@ Generated automatically from source code.
 | GO404 | Verification of this credential is unauthorized for this verifier | GovernanceError |
 | HB300 | Credential issuer metadata has an unsupported algorithm in the proof type | HolderBindingsGeneratorError |
 | HB301 | Credential issuer metadata has an unsupported key storage level | HolderBindingsGeneratorError |
-| IT000 | Other credential type than verifiable credential received in issuance type view | IssuanceTypeViewModelError |
+| IC000 | Credential has no bundle item to read the issuer from | CheckIdentityTrustAndActorComplianceUseCaseError |
+| IT001 | Credential was returned unchanged by the refresh, so it was not refreshed | IssuanceTypeViewModelError |
 | IV000 | Image format is currently not supported | ImageValidatorError |
 | IV400 | Image format does not match the declared format in credential issuer metadata or OCA | ImageValidatorError |
 | IV401 | Image data is not base64 encoded | ImageValidatorError |
@@ -276,7 +296,9 @@ Generated automatically from source code.
 | JK000 | SecKey could not be converted to JWK | JWKError |
 | JW000 | DID cannot be resolved, reason: <error.localizedDescription> | JWSSignatureValidatorError |
 | JW400 | JWS signature did not pass validation | JWSSignatureValidatorError |
+| JW401 | JWS could not be parsed | JWSSignatureValidatorError |
 | KA400 | Binding key for key attestation is invalid | KeyAttestationRequestBodyError |
+| KB000 | Key binding algorithm cannot be stored | KeyBindingEntityError |
 | KV400 | Key attestation header has missing or invalid fields | KeyAttestationValidatorError |
 | KV401 | Key attestation payload has missing or invalid fields | KeyAttestationValidatorError |
 | KV402 | Key attestation has invalid public key | KeyAttestationValidatorError |
@@ -284,6 +306,7 @@ Generated automatically from source code.
 | MC000 | Credential format is not supported | MapCredentialsToKeyBindingsUseCaseError |
 | MC400 | No matching credential key binding found on credential response | MapCredentialsToKeyBindingsUseCaseError |
 | MC401 | Credential key binding algorithm is not supported | MapCredentialsToKeyBindingsUseCaseError |
+| MC402 | Credential response does not contain one credential per holder binding key | MapCredentialsToKeyBindingsUseCaseError |
 | MD300 | Credential issuer metadata has invalid batch size | CredentialIssuerMetadataError |
 | ME100 | Media not found in database | MediaRepositoryError |
 | ME400 | Media of <byteCount> bytes exceeds the database size limit | MediaRepositoryError |
@@ -381,6 +404,8 @@ Generated automatically from source code.
 | OV405 | Verifier attestation of presentation authorization request did not pass validation | AuthorizationRequestValidationError |
 | OV406 | Presentation authorization request has an invalid 'state' parameter | AuthorizationRequestValidationError |
 | OV407 | DID of verifier attestation is not trusted | AuthorizationRequestValidationError |
+| PD000 | Presentation was not found locally | PresentationRepositoryError |
+| PD001 | Presented batch item was not found locally | PresentationRepositoryError |
 | PE200 | No internet connection when fetching authorization request | OpenID4VPRepositoryError |
 | PE400 | Presentation authorization request is expired | OpenID4VPRepositoryError |
 | PE401 | Presentation authorization request was not found by verifier | OpenID4VPRepositoryError |
@@ -388,6 +413,8 @@ Generated automatically from source code.
 | PI400 | Invitation URL scheme is not supported | ProcessInvitationUseCaseError |
 | PP300 | Presentation authorization response has an invalid redirect uri | PresentationResponseValidationError |
 | PP400 | Proximity engagement ended without an authorization request | ProcessProximityEngagementUseCaseError |
+| PQ000 | Presented batch item was not found locally | PresentedClaimsResolverError |
+| PQ001 | Presented credential does not match the stored request | PresentedClaimsResolverError |
 | PR000 | Presentation authorization request is invalid | AuthorizationRequestError |
 | PR001 | Transaction data in presentation authorization request is not supported for the moment | AuthorizationRequestError |
 | PR200 | No internet connection when fetching presentation authorization request | AuthorizationRequestError |
@@ -401,19 +428,18 @@ Generated automatically from source code.
 | PV300 | Protected verification authorization trust statement (pvaTS) has no authorized_fields | ProtectedVerificationAuthorizationTrustStatementJWTError |
 | PW000 | Other credential type than deferred received during pairing of wallet | PairWalletUseCaseError |
 | RB000 | Compatible credential does not have a DCQL query ID for creating authorization response | AuthorizationResponseBodyGeneratorError |
+| RB001 | Compatible credential has no presented bundle item | AuthorizationResponseBodyGeneratorError |
 | RC000 | The state of this e-ID request case is invalid | RequestCaseViewStateError |
 | RD000 | Credential could not be mapped to key binding | RefreshDeferredCredentialUseCaseError |
 | RD001 | Credential does not have any configuration id saved | RefreshDeferredCredentialUseCaseError |
 | RE400 | Regex could not be evaluated within the timeout | RegexEvaluationError |
 | RF300 | Cannot parse e-ID request case file entity | EIDRequestCaseFileError |
-| RN000 | No next presentable bundle item found | RotateNextPresentableBundleItemUseCaseError |
 | RO000 | DCQL query does not match any compatible credential | AuthorizationRequestDecodingError |
 | RO300 | Payload of presentation authorization request is invalid | AuthorizationRequestDecodingError |
 | RO301 | No DCQL query found on presentation authorization request | AuthorizationRequestDecodingError |
 | RO302 | Presentation authorization request is missing the VerificationQueryPublicStatement (vqPS) | AuthorizationRequestDecodingError |
 | RO303 | Presentation authorization request has verified and non-verified DCQL query | AuthorizationRequestDecodingError |
 | RO304 | Presentation authorization request has no DCQL query on VerificationQueryPublicStatement (vqPS) | AuthorizationRequestDecodingError |
-| RO400 | Presentation authorization request contains duplicate trust statements | AuthorizationRequestDecodingError |
 | RQ400 | Client identifier of presentation URL and authorization request do not match | AuthorizationRequestServiceError |
 | RR000 | e-ID request case was not found locally | EIDRequestCaseRepositoryError |
 | RR001 | e-ID request case file was not found locally | EIDRequestCaseRepositoryError |
@@ -422,7 +448,6 @@ Generated automatically from source code.
 | RV001 | Credential does not have any configuration id saved | RefreshVerifiableCredentialUseCaseError |
 | RV002 | Received deferred credential during refresh | RefreshVerifiableCredentialUseCaseError |
 | RV400 | Swiss profile status of new credential is invalid | RefreshVerifiableCredentialUseCaseError |
-| SC000 | No next presentable bundle item found | SelectCredentialBundleItemUseCaseError |
 | SD000 | JWS could not be decoded, reason: <error.localizedDescription> | JWSDecoderError |
 | SD400 | JWS header declares an invalid type | JWSDecoderError |
 | SDM000 | The document used for scanned is not the same as the previous one | ScanDocumentSubmitViewModelError |
@@ -447,9 +472,12 @@ Generated automatically from source code.
 | SJ406 | SD-JWT has a forbidden claim in disclosures: <claim> | SdJWSDecoderError |
 | SJ407 | SD-JWT claim uses a reserved claim name ('...' or '_sd_alg') | SdJWSDecoderError |
 | SJ408 | SD-JWT has a duplicated digest | SdJWSDecoderError |
+| SJ409 | SD-JWT resolved claims exceed the maximum nesting depth | SdJWSDecoderError |
+| SJ410 | SD-JWT has too many disclosures | SdJWSDecoderError |
 | SL300 | Token status list is not valid base64 encoded data | DecoderError |
 | SM000 | No pin code found during setup of app | SetupViewModelError |
 | SP000 | No selected credential found during presentation submission | SubmitPresentationUseCaseError |
+| SP001 | Selected credential has no presented bundle item during presentation submission | SubmitPresentationUseCaseError |
 | SP300 | Presentation authorization request has no response URI | SubmitPresentationUseCaseError |
 | SR000 | SRI integrity uses an unsupported algorithm | SRIError |
 | SR300 | SRI integrity hash is malformed (should be e.g. sha256-xxx) | SRIError |
@@ -458,7 +486,9 @@ Generated automatically from source code.
 | SV402 | JWS has expired | JWSValidatorError |
 | TG000 | Credential used for creating the VP token has invalid format | AnyVpTokenGeneratorError |
 | TG300 | Presentation authorization request has dc_api/dc_api.jwt response mode but no origin | AnyVpTokenGeneratorError |
+| TI000 | Device OS version could not be read | TechnicalInfoError |
 | TL000 | Token status list index is out of bounds | DecoderError |
+| TL001 | Token status list bit size is not 1, 2, 4 or 8 | DecoderError |
 | TM400 | Vct of credential does not match vct on type metadata | TypeMetadataServiceError |
 | TM401 | Type metadata integrity did not pass validation | TypeMetadataServiceError |
 | TO000 | Torch is not available on this device. | TorchError |
@@ -523,6 +553,7 @@ Generated automatically from source code.
 | AL | ActivityListViewModel |
 | AVIC | AVIdentityCheckViewModel |
 | B | BiometricsViewModel |
+| BA | BackupCreationViewModel |
 | BC | BiometricChangeViewModel |
 | BRK | BackupRecoveryKeyViewModel |
 | BRKC | BackupRecoveryKeyConfirmationViewModel |
@@ -556,6 +587,7 @@ Generated automatically from source code.
 | PE | ProximityEngagementViewModel |
 | PP | PrivacyPermissionViewModel |
 | PR | PresentationResultViewModel |
+| PRE | PresentationErrorViewModel |
 | PRR | PresentationRequestReviewViewModel |
 | PUP | PushPermissionViewModel |
 | RD | RecordDocumentViewModel |
@@ -567,6 +599,7 @@ Generated automatically from source code.
 | SEIDRF | SubmitEIDRequestFilesViewModel |
 | SS | SecuritySettingsViewModel |
 | STP | SetupViewModel |
+| TI | TechnicalInfoViewModel |
 | UR | UnregisteredRequestViewModel |
 | VE | VersionEnforcementViewModel |
 | WP | WalletPairingViewModel |

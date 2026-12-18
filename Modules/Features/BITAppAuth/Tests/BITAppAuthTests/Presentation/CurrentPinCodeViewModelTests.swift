@@ -1,4 +1,5 @@
 // swiftlint:disable implicitly_unwrapped_optional
+import BITL10n
 import FactoryKit
 import Foundation
 import Testing
@@ -38,7 +39,7 @@ struct CurrentPinCodeViewModelTests {
     viewModel = CurrentPinCodeViewModel(router: router)
 
     #expect(viewModel.pinCode.isEmpty)
-    #expect(viewModel.errorMessage != nil)
+    #expect(viewModel.errorMessage == L10n.tkGlobalPasswordInputErrorIncorrect(1, ""))
     #expect(viewModel.attempts == 4)
   }
 
@@ -96,14 +97,28 @@ struct CurrentPinCodeViewModelTests {
   }
 
   @Test
-  mutating func submit_wrongPinCode_showsError() {
+  mutating func submit_wrongPinCode_showsRemaining() {
+    registerLoginAttemptUseCase.callAsFunctionKindReturnValue = 1
+    getUniquePassphraseUseCase.callAsFunctionFromThrowableError = UniquePassphraseRepositoryError.missingUniquePassphrase
+    viewModel.pinCode = Self.pinCode
+
+    viewModel.submit()
+
+    #expect(viewModel.errorMessage == L10n.tkGlobalPasswordInputErrorIncorrect(4, ""))
+    #expect(viewModel.attempts == 1)
+    #expect(!analytics.logErrorEventCalled)
+  }
+
+  @Test
+  mutating func submit_wrongPinCode_showsError() throws {
     viewModel.pinCode = Self.pinCode
     getUniquePassphraseUseCase.callAsFunctionFromThrowableError = PinCodeError.wrongPinCode
 
     viewModel.submit()
 
     #expect(viewModel.pinCode == Self.pinCode)
-    #expect(viewModel.errorMessage?.contains(PinCodeError.wrongPinCode.code) == true)
+    let event = try #require(analytics.logErrorEventReceivedErrorEvent as? AppErrorEvent)
+    #expect(viewModel.errorMessage == L10n.tkGlobalPasswordInputErrorIncorrect(3, " (\(event.displayCode))"))
     #expect(viewModel.attempts == registeredAttempts)
 
     #expect(router.context.uniquePassphrase == nil)

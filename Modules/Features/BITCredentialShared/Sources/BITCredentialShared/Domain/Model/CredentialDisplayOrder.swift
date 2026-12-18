@@ -31,7 +31,8 @@ extension DeferredCredential {
     case .inProgress:
       .inProgress
     case .invalid,
-         .issuanceFailed:
+         .issuanceFailed,
+         .walletError:
       .rejected
     }
   }

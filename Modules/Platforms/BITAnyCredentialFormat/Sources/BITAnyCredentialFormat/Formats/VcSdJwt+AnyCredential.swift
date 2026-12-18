@@ -58,11 +58,6 @@ extension VcSdJWS: AnyCredential {
   }
 
   public func getClaimsJSON(_ claimSet: ClaimKind) -> JSON {
-    switch claimSet {
-    case .all:
-      resolvedJSON
-    case .nonTechnical:
-      resolvedJSON.filter { !VcSdJWSDecoder.nonSelectivelyDisclosableClaims.contains($0.key) }
-    }
+    format.claims(claimSet, in: resolvedJSON)
   }
 }

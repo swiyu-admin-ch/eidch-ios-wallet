@@ -13,7 +13,7 @@ import Spyable
 
 @Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol CheckIdentityTrustAndActorComplianceUseCaseProtocol: Sendable {
-  func callAsFunction(for credential: VerifiableCredential) async throws -> ActorCompliance
+  func callAsFunction(for credential: VerifiableCredential) async throws -> ActorComplianceResult
 }
 
 // MARK: - CheckIdentityTrustAndActorComplianceUseCase
@@ -22,10 +22,12 @@ struct CheckIdentityTrustAndActorComplianceUseCase: CheckIdentityTrustAndActorCo
 
   // MARK: Internal
 
-  func callAsFunction(for credential: VerifiableCredential) async throws -> ActorCompliance {
-    let bundleItem = try selectCredentialBundleItemUseCase(credential)
+  func callAsFunction(for credential: VerifiableCredential) async throws -> ActorComplianceResult {
+    guard let bundleItem = credential.displayBundleItem else {
+      throw CheckIdentityTrustAndActorComplianceUseCaseError.missingBundleItem
+    }
     let anyCredential = try await createAnyCredentialUseCase.execute(from: bundleItem.payload, format: credential.format)
-    let idTS = credentialIssuerMetadata(of: credential)?.identityTrustStatement
+    let idTS = identityTrustStatement(of: credential)
     guard let idTS else { throw GovernanceError.unverifiedActor }
     do {
       try await trustStatementValidator.validate(idTS, for: anyCredential.issuer)
@@ -38,30 +40,37 @@ struct CheckIdentityTrustAndActorComplianceUseCase: CheckIdentityTrustAndActorCo
     } catch {
       analytics.log(errorEvent: AnalyticsErrorEvent.couldNotFetchActorCompliance(error: error))
     }
-    return .notCompliant(nil)
+    return .unavailable
   }
 
   // MARK: Private
 
   @Injected(\.nonComplianceRepository) private var nonComplianceRepository
   @Injected(\.createAnyCredentialUseCase) private var createAnyCredentialUseCase
-  @Injected(\.selectCredentialBundleItemUseCase) private var selectCredentialBundleItemUseCase
   @Injected(\.trustStatementValidator) private var trustStatementValidator
-  @Injected(\.jwsDecoder) private var jwsDecoder
   @Injected(\.analytics) private var analytics
 
-  private func credentialIssuerMetadata(of credential: VerifiableCredential) -> CredentialIssuerMetadata? {
-    guard let rawMetadata = credential.rawCredentialData?.rawOIDMetadata else { return nil }
-    let metadataJWT: CredentialIssuerMetadataJWT? = if let metadataJWS = try? jwsDecoder.decode(CredentialIssuerMetadataJWT.self, from: rawMetadata) {
-      metadataJWS.payload
-    } else {
-      try? JSONDecoder(dateDecodingStrategy: .secondsSince1970).decode(CredentialIssuerMetadataJWT.self, from: rawMetadata)
+  private func identityTrustStatement(of credential: VerifiableCredential) -> IdentityTrustStatement? {
+    guard let issuerMetadata = credential.media.first(where: { $0.kind == .issuerMetadata }) else {
+      return nil
     }
-    return metadataJWT?.credentialIssuerMetadata
+    return StoredIssuerMetadata.decode(issuerMetadata)?.identityTrustStatement
   }
 }
 
-// MARK: CheckIdentityTrustAndActorComplianceUseCase.AnalyticsErrorEvent
+// MARK: - CheckIdentityTrustAndActorComplianceUseCaseError
+
+enum CheckIdentityTrustAndActorComplianceUseCaseError: String, AppError {
+  case missingBundleItem = "IC000"
+
+  var failureReason: String? {
+    switch self {
+    case .missingBundleItem: "Credential has no bundle item to read the issuer from"
+    }
+  }
+}
+
+// MARK: - CheckIdentityTrustAndActorComplianceUseCase.AnalyticsErrorEvent
 
 extension CheckIdentityTrustAndActorComplianceUseCase {
   enum AnalyticsErrorEvent: AnalyticsErrorEventProtocol {

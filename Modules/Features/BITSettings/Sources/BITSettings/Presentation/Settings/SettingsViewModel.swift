@@ -21,7 +21,6 @@ class SettingsViewModel: ViewModel {
   var isOTPDebugToggleVisible = false
   var isOTPEnabled = false
 
-  @ObservationIgnored @Injected(\.isLottieViewerEnabled) var isLottieViewerEnabled: Bool
   @ObservationIgnored @Injected(\.isBackupEnabled) var isBackupEnabled: Bool
 
   func openLanguage() {

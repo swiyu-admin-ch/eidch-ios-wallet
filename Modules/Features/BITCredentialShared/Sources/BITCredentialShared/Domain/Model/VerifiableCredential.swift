@@ -2,6 +2,7 @@ import BITAnyCredentialFormat
 import BITCore
 import BITEntities
 import BITOpenID
+import FactoryKit
 import Foundation
 
 // MARK: - VerifiableCredential
@@ -12,12 +13,13 @@ public struct VerifiableCredential: Codable, CredentialProtocol, Sendable {
 
   public init(
     id: UUID = UUID(),
-    createdAt: Date = Date(),
+    createdAt: Date = Container.shared.currentDate(),
     refreshedAt: Date? = nil,
     lastRefreshAttemptAt: Date? = nil,
     progressionState: ProgressState = .unaccepted,
     bundleItems: [BundleItem] = [],
-    nextPresentableBundleItemId: UUID,
+    nextPresentableBundleItemId: UUID? = nil,
+    displayBundleItemId: UUID? = nil,
     clusters: [CredentialClaimCluster] = [],
     format: CredentialFormat,
     issuerUrl: URL,
@@ -25,11 +27,11 @@ public struct VerifiableCredential: Codable, CredentialProtocol, Sendable {
     issuer: String,
     batchData: BatchData? = nil,
     authentication: CredentialAuthentication,
-    rawCredentialData: RawCredentialData? = nil,
     issuerDisplays: [CredentialIssuerDisplay] = [],
     displays: [CredentialDisplay] = [],
     validFrom: Date? = nil,
-    validUntil: Date? = nil)
+    validUntil: Date? = nil,
+    media: [CredentialMedia] = [])
   {
     self.id = id
     self.createdAt = createdAt
@@ -38,6 +40,7 @@ public struct VerifiableCredential: Codable, CredentialProtocol, Sendable {
     self.progressionState = progressionState
     self.bundleItems = bundleItems
     self.nextPresentableBundleItemId = nextPresentableBundleItemId
+    self.displayBundleItemId = displayBundleItemId
     self.issuer = issuer
     self.clusters = clusters
     self.validFrom = validFrom
@@ -47,47 +50,57 @@ public struct VerifiableCredential: Codable, CredentialProtocol, Sendable {
     self.selectedConfigurationId = selectedConfigurationId
     self.batchData = batchData
     self.authentication = authentication
-    self.rawCredentialData = rawCredentialData
     self.issuerDisplays = issuerDisplays
     self.displays = displays
+    self.media = media
     environment = TrustEnvironment(did: issuer)
   }
 
   public init(_ entity: CredentialEntity) throws {
+    let now = Container.shared.currentDate()
+    let dateBuffer = Container.shared.dateBuffer()
+
     guard
-      let verifiableCredential = entity.verifiableCredential,
-      let issuerUrl = URL(string: entity.issuerUrl) ?? URL(string: "file://") // Fallback url is a hotfix (1.17.1) for pre-metadata enforcement of the issuerUrl in a credential metadata
+      entity.isVerifiable,
+      let batch = entity.displayBatch(at: now, dateBuffer: dateBuffer),
+      let issuer = entity.issuerDid,
+      let issuerUrl = entity.issuerUrlWithFallback
     else {
       throw VerifiableCredentialError.invalidEntity
+    }
+
+    let businessExpiresAt = CredentialRules.businessExpiresAt(of: batch)
+    let bundleItems: [BundleItem] = batch.items.map { item in
+      BundleItem(item, status: CredentialRules.status(of: item, in: batch, businessExpiresAt: businessExpiresAt, at: now, dateBuffer: dateBuffer))
     }
 
     self.init(
       id: entity.id,
       createdAt: entity.createdAt,
-      refreshedAt: verifiableCredential.refreshedAt,
-      lastRefreshAttemptAt: verifiableCredential.lastRefreshAttemptAt,
-      progressionState: ProgressState(verifiableCredential.progressionState),
-      bundleItems: Array(verifiableCredential.bundleItems.map(BundleItem.init)),
-      nextPresentableBundleItemId: verifiableCredential.nextPresentableBundleItemId,
-      clusters: Array(entity.credentialRendering?.clusters.map(CredentialClaimCluster.init) ?? []),
-      format: CredentialFormat(rawValue: entity.format) ?? .vcSdJwt,
+      refreshedAt: entity.refreshedAt,
+      lastRefreshAttemptAt: entity.lastCredentialRequestAttemptAt,
+      progressionState: CredentialRules.progressionState(of: batch),
+      bundleItems: bundleItems,
+      nextPresentableBundleItemId: entity.presentableItem(at: now, dateBuffer: dateBuffer)?.id,
+      displayBundleItemId: CredentialRules.selectedItem(in: batch)?.id,
+      format: CredentialFormat(rawValue: batch.format.rawValue) ?? .vcSdJwt,
       issuerUrl: issuerUrl,
       selectedConfigurationId: entity.selectedConfigurationId,
-      issuer: verifiableCredential.issuer,
-      batchData: verifiableCredential.batchData.flatMap(BatchData.init),
+      issuer: issuer,
+      batchData: CredentialRules.batchData(of: batch),
       authentication: CredentialAuthentication(entity.authentication),
-      rawCredentialData: entity.rawCredentialData.flatMap(RawCredentialData.init),
-      issuerDisplays: Array(entity.credentialRendering?.issuerDisplays.map(CredentialIssuerDisplay.init) ?? []),
-      displays: Array(entity.credentialRendering?.displays.map(CredentialDisplay.init) ?? []),
-      validFrom: entity.verifiableCredential?.validFrom,
-      validUntil: entity.verifiableCredential?.validUntil)
+      validFrom: batch.validFrom,
+      validUntil: batch.validUntil,
+      media: batch.media.compactMap(CredentialMedia.init))
+    hasNotYetValidBatch = !entity.notYetValidBatches(at: now, dateBuffer: dateBuffer).isEmpty
   }
 
   // MARK: Public
 
-  public let clusters: [CredentialClaimCluster]
+  public var clusters: [CredentialClaimCluster]
   public var bundleItems: [BundleItem]
-  public var nextPresentableBundleItemId: UUID
+  public var nextPresentableBundleItemId: UUID?
+  public var displayBundleItemId: UUID?
 
   public var validFrom: Date?
   public var validUntil: Date?
@@ -104,25 +117,29 @@ public struct VerifiableCredential: Codable, CredentialProtocol, Sendable {
 
   public var id: UUID
   public let createdAt: Date
-  public let refreshedAt: Date?
+  public var refreshedAt: Date?
   public var lastRefreshAttemptAt: Date?
 
   public var progressionState: ProgressState
-  public var rawCredentialData: RawCredentialData?
+  public var hasNotYetValidBatch = false
 
   public let issuer: String
+  public var media = [CredentialMedia]()
 
   public var keyBindings: [KeyBinding] {
     bundleItems.compactMap(\.keyBinding)
   }
 
-  /// The bundle item that would be presented next.
   public var presentableBundleItem: BundleItem? {
-    bundleItems.first { $0.id == nextPresentableBundleItemId }
+    nextPresentableBundleItemId.flatMap { id in bundleItems.first { $0.id == id } }
+  }
+
+  public var displayBundleItem: BundleItem? {
+    presentableBundleItem ?? displayBundleItemId.flatMap { id in bundleItems.first { $0.id == id } }
   }
 
   public var status: CredentialStatus {
-    presentableBundleItem?.status ?? .unknown
+    displayBundleItem?.status ?? .unknown
   }
 
   public var isRevoked: Bool {
@@ -145,6 +162,7 @@ public struct VerifiableCredential: Codable, CredentialProtocol, Sendable {
     case progressionState
     case bundleItems
     case nextPresentableBundleItemId
+    case displayBundleItemId
     case issuer
     case clusters
     case validFrom
@@ -154,7 +172,6 @@ public struct VerifiableCredential: Codable, CredentialProtocol, Sendable {
     case selectedConfigurationId
     case batchData
     case authentication
-    case rawCredentialData
     case issuerDisplays
     case displays
   }
@@ -171,17 +188,19 @@ extension VerifiableCredential: Equatable {
       lhs.refreshedAt == rhs.refreshedAt &&
       lhs.lastRefreshAttemptAt == rhs.lastRefreshAttemptAt &&
       lhs.progressionState == rhs.progressionState &&
+      lhs.hasNotYetValidBatch == rhs.hasNotYetValidBatch &&
       lhs.bundleItems == rhs.bundleItems &&
       lhs.nextPresentableBundleItemId == rhs.nextPresentableBundleItemId &&
+      lhs.displayBundleItemId == rhs.displayBundleItemId &&
       lhs.issuer == rhs.issuer &&
       lhs.validFrom == rhs.validFrom &&
       lhs.validUntil == rhs.validUntil &&
       lhs.batchData == rhs.batchData &&
       lhs.authentication == rhs.authentication &&
-      lhs.rawCredentialData == rhs.rawCredentialData &&
       lhs.format == rhs.format &&
       lhs.issuerUrl == rhs.issuerUrl &&
       lhs.selectedConfigurationId == rhs.selectedConfigurationId &&
+      lhs.media == rhs.media &&
       lhs.clusters.allSatisfy(rhs.clusters.contains) && rhs.clusters.allSatisfy(lhs.clusters.contains) &&
       lhs.issuerDisplays.allSatisfy(rhs.issuerDisplays.contains) && rhs.issuerDisplays.allSatisfy(lhs.issuerDisplays.contains) &&
       lhs.displays.allSatisfy(rhs.displays.contains) && rhs.displays.allSatisfy(lhs.displays.contains)
@@ -195,17 +214,6 @@ extension VerifiableCredential {
   public enum ProgressState: String, Codable, CaseIterable, Sendable {
     case accepted
     case unaccepted
-
-    // MARK: Lifecycle
-
-    init(_ state: VerifiableCredentialEntity.ProgressionState) {
-      switch state {
-      case .accepted:
-        self = .accepted
-      case .unaccepted:
-        self = .unaccepted
-      }
-    }
   }
 }
 
@@ -220,6 +228,7 @@ extension VerifiableCredential: Hashable {
     hasher.combine(lastRefreshAttemptAt)
     hasher.combine(bundleItems)
     hasher.combine(nextPresentableBundleItemId)
+    hasher.combine(displayBundleItemId)
     hasher.combine(issuer)
     hasher.combine(validFrom)
     hasher.combine(validUntil)

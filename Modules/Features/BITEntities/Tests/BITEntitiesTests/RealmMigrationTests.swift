@@ -1,10 +1,11 @@
+
+import BITCrypto
 import FactoryKit
 import FactoryTesting
 import Foundation
 import RealmSwift
 import Testing
 @testable import BITCore
-@testable import BITDataStore
 @testable import BITEntities
 
 // MARK: - MigrationChecks
@@ -14,18 +15,12 @@ struct MigrationChecks: OptionSet, Sendable {
   let rawValue: Int
 
   static let credentials = MigrationChecks(rawValue: 1 << 0)
-  static let clusters = MigrationChecks(rawValue: 1 << 1)
   static let keyBindings = MigrationChecks(rawValue: 1 << 2)
   static let bundleItems = MigrationChecks(rawValue: 1 << 3)
   static let verifiableCredentials = MigrationChecks(rawValue: 1 << 4)
   static let progressionState = MigrationChecks(rawValue: 1 << 5)
   static let orphanCleanup = MigrationChecks(rawValue: 1 << 6)
-  static let claimsPathPointerKey = MigrationChecks(rawValue: 1 << 7)
-  static let jsonPathTemplates = MigrationChecks(rawValue: 1 << 8)
-  static let activities = MigrationChecks(rawValue: 1 << 9)
-  static let renderings = MigrationChecks(rawValue: 1 << 10)
   static let rawCredentialData = MigrationChecks(rawValue: 1 << 11)
-  static let noOrphanedRenderingRows = MigrationChecks(rawValue: 1 << 12)
 }
 
 // MARK: - MigrationCase
@@ -40,10 +35,7 @@ struct MigrationCase: Sendable, CustomTestStringConvertible {
     checks: MigrationChecks,
     orphanCleanupBaseline: DatabaseFeature = .none,
     hasDeferredCredential: Bool = false,
-    hasValidUntil: Bool = true,
-    activityCount: Int = 3,
-    activityClaimsCount: Int? = nil,
-    activityClaimPaths: [String] = ["[\"lastName\"]"])
+    hasValidUntil: Bool = true)
   {
     self.schemaVersion = schemaVersion
     self.snapshot = snapshot
@@ -51,16 +43,13 @@ struct MigrationCase: Sendable, CustomTestStringConvertible {
     self.orphanCleanupBaseline = orphanCleanupBaseline
     self.hasDeferredCredential = hasDeferredCredential
     self.hasValidUntil = hasValidUntil
-    self.activityCount = activityCount
-    self.activityClaimsCount = activityClaimsCount
-    self.activityClaimPaths = activityClaimPaths
   }
 
   // MARK: Internal
 
   /// The assertions shared by every snapshot predating the activity history.
   static let preActivityHistory: MigrationChecks = [
-    .credentials, .bundleItems, .verifiableCredentials, .progressionState, .orphanCleanup, .claimsPathPointerKey, .jsonPathTemplates,
+    .credentials, .bundleItems, .verifiableCredentials, .progressionState, .orphanCleanup,
   ]
 
   static let all: [MigrationCase] = [
@@ -68,13 +57,13 @@ struct MigrationCase: Sendable, CustomTestStringConvertible {
       schemaVersion: 1,
       snapshot: Realm.Mock.version1Snapshot,
       // first live version but no manual migrations up to next version
-      checks: preActivityHistory.union([.clusters, .keyBindings]),
+      checks: preActivityHistory.union(.keyBindings),
       orphanCleanupBaseline: .rawCredentialData,
       hasValidUntil: false),
     MigrationCase(
       schemaVersion: 4,
       snapshot: Realm.Mock.version4Snapshot,
-      checks: preActivityHistory.union([.clusters, .keyBindings]),
+      checks: preActivityHistory.union(.keyBindings),
       orphanCleanupBaseline: .cluster),
     MigrationCase(
       schemaVersion: 5,
@@ -89,29 +78,27 @@ struct MigrationCase: Sendable, CustomTestStringConvertible {
     MigrationCase(
       schemaVersion: 14,
       snapshot: Realm.Mock.version14Snapshot,
-      checks: [.credentials, .activities, .bundleItems, .progressionState, .orphanCleanup, .claimsPathPointerKey, .jsonPathTemplates],
+      checks: [.credentials, .bundleItems, .progressionState, .orphanCleanup],
       hasDeferredCredential: true),
     MigrationCase(
       schemaVersion: 16,
       snapshot: Realm.Mock.version16Snapshot,
-      checks: [.credentials, .activities, .bundleItems, .orphanCleanup, .claimsPathPointerKey, .jsonPathTemplates],
+      checks: [.credentials, .bundleItems, .orphanCleanup],
       hasDeferredCredential: true),
     MigrationCase(
       schemaVersion: 23,
       snapshot: Realm.Mock.version23Snapshot,
-      checks: [.credentials, .activities, .claimsPathPointerKey, .jsonPathTemplates],
+      checks: [.credentials],
       hasDeferredCredential: true),
     MigrationCase(
       schemaVersion: 26,
       snapshot: Realm.Mock.version26Snapshot,
-      checks: [.credentials, .activities, .jsonPathTemplates],
+      checks: [.credentials],
       hasDeferredCredential: true),
     MigrationCase(
       schemaVersion: 31,
       snapshot: Realm.Mock.version31Snapshot,
-      checks: [.renderings, .rawCredentialData, .activities, .noOrphanedRenderingRows],
-      activityClaimsCount: 1,
-      activityClaimPaths: Array(repeating: "[\"firstName\"]", count: 3)),
+      checks: [.rawCredentialData]),
   ]
 
   let schemaVersion: UInt64
@@ -120,9 +107,6 @@ struct MigrationCase: Sendable, CustomTestStringConvertible {
   let orphanCleanupBaseline: DatabaseFeature
   let hasDeferredCredential: Bool
   let hasValidUntil: Bool
-  let activityCount: Int
-  let activityClaimsCount: Int?
-  let activityClaimPaths: [String]
 
   var testDescription: String {
     "from schema version \(schemaVersion)"
@@ -143,21 +127,13 @@ struct RealmMigrationTests {
     let realm = try createRealm(from: migrationCase.snapshot, schemaVersion: migrationCase.schemaVersion)
     let checks = migrationCase.checks
 
+    assertSchema38Invariants(realm)
+
     if checks.contains(.credentials) {
       try assertCredentials(realm, hasDeferredCredential: migrationCase.hasDeferredCredential)
     }
-    if checks.contains(.renderings) {
-      assertRenderings(realm)
-    }
     if checks.contains(.rawCredentialData) {
-      assertRawCredentialData(realm)
-    }
-    if checks.contains(.activities) {
-      assertActivitySnapshots(realm, count: migrationCase.activityCount, claimsCount: migrationCase.activityClaimsCount)
-      assertActivityClaims(realm, paths: migrationCase.activityClaimPaths)
-    }
-    if checks.contains(.clusters) {
-      try assertClusters(realm)
+      assertRawCredentialDataConvertedToMedia(realm)
     }
     if checks.contains(.keyBindings) {
       assertKeyBindings(realm)
@@ -174,15 +150,112 @@ struct RealmMigrationTests {
     if checks.contains(.orphanCleanup) {
       assertDeletionOfOrphanedObjects(realm, firstMissingDatabaseFeature: migrationCase.orphanCleanupBaseline)
     }
-    if checks.contains(.claimsPathPointerKey) {
-      assertClaimsPathPointerReplacedKey(realm)
+  }
+
+  @Test
+  func migrate_fromSchema35_dropsTheActivitiesAndEveryImage() throws {
+    let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).realm")
+    try autoreleasepool { try writeSchema35Store(at: fileURL) }
+
+    let realm = try migrateRealm(fileURL: fileURL, fromSchemaVersion: 35)
+
+    #expect(realm.objects(CredentialActivityEntity.self).isEmpty)
+    #expect(realm.objects(ImageEntity.self).isEmpty)
+    #expect(realm.objects(CredentialRenderingEntity.self).isEmpty)
+    #expect(realm.objects(CredentialDisplayEntity.self).isEmpty)
+  }
+
+  @Test(arguments: [false, true])
+  func migrate_fromSchema35_dropsTheActivityMediaNoBatchUses(isCredentialRefreshedSinceTheActivity: Bool) throws {
+    let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).realm")
+    try autoreleasepool {
+      try writeSchema35StoreWithRawData(at: fileURL, isCredentialRefreshedSinceTheActivity: isCredentialRefreshedSinceTheActivity)
     }
-    if checks.contains(.jsonPathTemplates) {
-      assertJsonPathMigratedToClaimsPathPointer(realm)
-    }
-    if checks.contains(.noOrphanedRenderingRows) {
-      assertNoOrphanedRenderingRows(realm)
-    }
+
+    let realm = try migrateRealm(fileURL: fileURL, fromSchemaVersion: 35)
+
+    #expect(realm.objects(CredentialActivityEntity.self).isEmpty)
+    #expect(realm.objects(MediaEntity.self).filter { $0.data == Self.rawMetadata }.isEmpty)
+    #expect(realm.objects(RawCredentialDataEntity.self).isEmpty)
+  }
+
+  @Test(arguments: [UInt64(37), 38])
+  func migrate_dropsTheActivityHistoryAndTheMediaOnlyItLinked(fromSchemaVersion: UInt64) throws {
+    let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).realm")
+    try autoreleasepool { try writeStoreWithActivityMedia(at: fileURL, schemaVersion: fromSchemaVersion) }
+
+    let realm = try migrateRealm(fileURL: fileURL, fromSchemaVersion: fromSchemaVersion)
+
+    #expect(realm.objects(CredentialActivityEntity.self).isEmpty)
+    #expect(realm.objects(IssuanceEntity.self).isEmpty)
+    #expect(realm.objects(PresentationEntity.self).isEmpty)
+    #expect(realm.objects(ImageEntity.self).isEmpty)
+    #expect(Set(realm.objects(MediaEntity.self).map(\.data)) == [Data("batch".utf8)])
+    let batch = try #require(realm.objects(BatchEntity.self).first)
+    #expect(realm.objects(BatchEntity.self).count == 1)
+    #expect(Array(batch.media.map(\.data)) == [Data("batch".utf8)])
+    #expect(batch.items.count == 1)
+    #expect(batch.items.first?.presentationCount == 1)
+  }
+
+  @Test
+  func migrate_fromDevelopSchema36_convertsTheVcSchemaIntoSharedJsonSchemaMedia() throws {
+    Container.shared.trustEnvironmentDidRegex.register { #/.*/# }
+    let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).realm")
+    try autoreleasepool { try writeDevelopSchema36Store(at: fileURL) }
+
+    let realm = try migrateRealm(fileURL: fileURL, fromSchemaVersion: 36)
+
+    assertSchema38Invariants(realm)
+    let credential = try #require(realm.object(ofType: CredentialEntity.self, forPrimaryKey: Self.developCredentialId))
+    let batch = try #require(credential.batches.first)
+    #expect(batch.items.count == 1)
+    #expect(Array(batch.media.map(\.type)) == [.issuerMetadata, .ocaBundle, .jsonSchema])
+
+    let jsonSchema = try #require(batch.media.first { $0.type == .jsonSchema })
+    #expect(jsonSchema.data == Self.rawVcSchema)
+    #expect(jsonSchema.mimeType == MimeType.json.rawValue)
+    #expect(jsonSchema.contentHash == SHA256Hasher().hash(Self.rawVcSchema).hexString)
+
+    #expect(credential.activities.isEmpty)
+    #expect(realm.objects(MediaEntity.self).count == 3)
+  }
+
+  @Test
+  func migrate_fromSchema35_compressedJsonMetadata_isLabeledJson() throws {
+    let metadata = try migratedIssuerMetadata(storing: Self.rawMetadata.compressed())
+
+    #expect(metadata.data == Self.rawMetadata)
+    #expect(metadata.mimeType == MimeType.json.rawValue)
+  }
+
+  @Test
+  func migrate_fromSchema35_compressedSignedMetadata_isLabeledJwt() throws {
+    let metadata = try migratedIssuerMetadata(storing: Self.rawMetadataJws.compressed())
+
+    #expect(metadata.data == Self.rawMetadataJws)
+    #expect(metadata.mimeType == MimeType.jwt.rawValue)
+  }
+
+  @Test(arguments: [false, true])
+  func migrate_fromSchema35_uncompressedMetadata_isKeptAndLabeledByItsContent(isSigned: Bool) throws {
+    let raw = isSigned ? Self.rawMetadataJws : Self.rawMetadata
+
+    let metadata = try migratedIssuerMetadata(storing: raw)
+
+    #expect(metadata.data == raw)
+    #expect(metadata.mimeType == (isSigned ? MimeType.jwt.rawValue : MimeType.json.rawValue))
+  }
+
+  @Test
+  func migrate_fromSchema35_signedMetadata_isTheRowAnIssuanceWriteUpdates() throws {
+    let realm = try migratedRealm(storing: Self.rawMetadataJws.compressed())
+    let migrated = try #require(realm.objects(MediaEntity.self).first { $0.type == .issuerMetadata })
+
+    let written = MediaEntity(data: Self.rawMetadataJws, type: .issuerMetadata, mimeType: MimeType.jwt.rawValue)
+
+    #expect(written.contentHash == migrated.contentHash)
+    #expect(written.mimeType == migrated.mimeType)
   }
 
   @Test
@@ -193,7 +266,7 @@ struct RealmMigrationTests {
 
     let credentials: [CredentialEntity] = realm.objects(CredentialEntity.self).compactMap({ $0 })
     #expect(credentials.count == 1)
-    #expect(credentials.first?.verifiableCredential?.issuer == "did:example:b")
+    #expect(credentials.first?.issuerDid == "did:example:b")
 
     let announcements: [NoticeStateEntity] = realm.objects(NoticeStateEntity.self).compactMap({ $0 })
     #expect(announcements.count == 1)
@@ -206,8 +279,7 @@ struct RealmMigrationTests {
 
     let realm = try createRealm(from: Realm.Mock.version36Snapshot, schemaVersion: 36)
 
-    assertRenderings(realm)
-    assertRawCredentialData(realm)
+    #expect(realm.objects(CredentialEntity.self).count == 3)
 
     let announcements: [NoticeStateEntity] = realm.objects(NoticeStateEntity.self).compactMap({ $0 })
     #expect(announcements.isEmpty)
@@ -215,9 +287,194 @@ struct RealmMigrationTests {
 
   // MARK: Private
 
-  private static let currentSchemaVersion: UInt64 = 37
+  private static let currentSchemaVersion: UInt64 = 39
+  private static let actorImageHash = "actor-image"
+  private static let credentialImageHash = "credential-image"
+  private static let rawMetadata = Data(#"{"credential_issuer":"https://issuer"}"#.utf8)
+  private static let rawMetadataJws = Data("eyJhbGciOiJFUzI1NiJ9.eyJjcmVkZW50aWFsX2lzc3VlciI6Imh0dHBzOi8vaXNzdWVyIn0.c2lnbmF0dXJl".utf8)
+  private static let rawOcaBundle = Data(#"{"capture_bases":[]}"#.utf8)
+  private static let rawVcSchema = Data(#"{"type":"object"}"#.utf8)
+  private static let developCredentialId = UUID()
 
-  @Injected(\.contentHasher) private var contentHasher
+  private func writeSchema35Store(at fileURL: URL) throws {
+    var configuration = Realm.Configuration(schemaVersion: 35)
+    configuration.fileURL = fileURL
+    let realm = try Realm(configuration: configuration)
+
+    let rendering = CredentialRenderingEntity()
+    rendering.contentHash = "rendering"
+    let display = CredentialDisplayEntity()
+    display.id = UUID()
+    display.logoDataHash = Self.credentialImageHash
+    rendering.displays.append(display)
+
+    let actorDisplay = ActivityActorDisplayEntity()
+    actorDisplay.imageHash = Self.actorImageHash
+    let activity = CredentialActivityEntity()
+    activity.id = UUID()
+    activity.credentialRendering = rendering
+    activity.actorDisplays.append(actorDisplay)
+
+    let credential = CredentialEntity()
+    credential.id = UUID()
+    credential.credentialRendering = rendering
+    credential.activities.append(activity)
+
+    try realm.write {
+      realm.add(credential)
+      realm.add([image(Self.credentialImageHash), image(Self.actorImageHash)])
+    }
+  }
+
+  private func writeSchema35StoreWithRawData(at fileURL: URL, isCredentialRefreshedSinceTheActivity: Bool) throws {
+    var configuration = Realm.Configuration(schemaVersion: 35)
+    configuration.fileURL = fileURL
+    let realm = try Realm(configuration: configuration)
+
+    let activityRawData = try rawCredentialData(contentHash: "activity", metadata: Self.rawMetadata)
+    let credentialRawData = isCredentialRefreshedSinceTheActivity
+      ? try rawCredentialData(contentHash: "refreshed", metadata: Data(#"{"credential_issuer":"https://refreshed"}"#.utf8))
+      : activityRawData
+
+    let activity = CredentialActivityEntity()
+    activity.id = UUID()
+    activity.rawCredentialData = activityRawData
+
+    let credential = CredentialEntity()
+    credential.id = UUID()
+    credential.rawCredentialData = credentialRawData
+    credential.activities.append(activity)
+
+    try realm.write { realm.add(credential) }
+  }
+
+  private func migratedIssuerMetadata(storing rawOIDMetadata: Data) throws -> MediaEntity {
+    let realm = try migratedRealm(storing: rawOIDMetadata)
+    return try #require(realm.objects(MediaEntity.self).first { $0.type == .issuerMetadata })
+  }
+
+  private func writeStoreWithActivityMedia(at fileURL: URL, schemaVersion: UInt64) throws {
+    var configuration = Realm.Configuration(schemaVersion: schemaVersion)
+    configuration.fileURL = fileURL
+    let realm = try Realm(configuration: configuration)
+
+    let batchMedia = MediaEntity(data: Data("batch".utf8), type: .ocaBundle, mimeType: nil)
+    let presentationMedia = MediaEntity(data: Data("presentation".utf8), type: .authorizationRequest, mimeType: nil)
+    let activityOnlyMedia = MediaEntity(data: Data("activity".utf8), type: .issuerMetadata, mimeType: nil)
+
+    let item = BatchItemEntity()
+    item.id = UUID()
+    item.presentationCount = 1
+    let batch = BatchEntity()
+    batch.id = UUID()
+    batch.state = .accepted
+    batch.media.append(batchMedia)
+    batch.items.append(item)
+
+    let actorDisplay = ActivityActorDisplayEntity()
+    actorDisplay.imageHash = Self.actorImageHash
+    let activity = CredentialActivityEntity()
+    activity.id = UUID()
+    activity.actorDisplays.append(actorDisplay)
+    activity.media.append(objectsIn: [batchMedia, presentationMedia, activityOnlyMedia])
+
+    let credential = CredentialEntity()
+    credential.id = UUID()
+    credential.batches.append(batch)
+    credential.activities.append(activity)
+
+    let presentation = PresentationEntity()
+    presentation.id = UUID()
+    presentation.media.append(objectsIn: [batchMedia, presentationMedia])
+    let presentedItem = BatchItemPresentationEntity()
+    presentedItem.batchItem = item
+    presentation.batchItems.append(presentedItem)
+
+    let issuance = IssuanceEntity()
+    issuance.id = UUID()
+    issuance.batch = batch
+
+    try realm.write {
+      realm.add(credential)
+      realm.add(presentation)
+      realm.add(issuance)
+      realm.add(image(Self.actorImageHash))
+    }
+  }
+
+  private func migratedRealm(storing rawOIDMetadata: Data) throws -> Realm {
+    let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).realm")
+    try autoreleasepool { try writeSchema35Store(at: fileURL, rawOIDMetadata: rawOIDMetadata) }
+    return try migrateRealm(fileURL: fileURL, fromSchemaVersion: 35, toSchemaVersion: 38)
+  }
+
+  private func writeSchema35Store(at fileURL: URL, rawOIDMetadata: Data) throws {
+    var configuration = Realm.Configuration(schemaVersion: 35)
+    configuration.fileURL = fileURL
+    let realm = try Realm(configuration: configuration)
+
+    let rawData = RawCredentialDataEntity()
+    rawData.contentHash = "metadata"
+    rawData.rawOIDMetadata = rawOIDMetadata
+
+    let activity = CredentialActivityEntity()
+    activity.id = UUID()
+    activity.rawCredentialData = rawData
+
+    let credential = CredentialEntity()
+    credential.id = UUID()
+    credential.rawCredentialData = rawData
+    credential.activities.append(activity)
+
+    try realm.write { realm.add(credential) }
+  }
+
+  private func writeDevelopSchema36Store(at fileURL: URL) throws {
+    var configuration = Realm.Configuration(schemaVersion: 36)
+    configuration.fileURL = fileURL
+    let realm = try Realm(configuration: configuration)
+
+    let rawData = try rawCredentialData(contentHash: "develop", metadata: Self.rawMetadata)
+    rawData.rawVcSchema = try Self.rawVcSchema.compressed()
+
+    let bundleItem = BundleItemEntity()
+    bundleItem.id = UUID()
+    bundleItem.payload = Data("payload".utf8)
+
+    let verifiableCredential = VerifiableCredentialEntity()
+    verifiableCredential.id = UUID()
+    verifiableCredential.issuer = "did:example:issuer"
+    verifiableCredential.bundleItems.append(bundleItem)
+    verifiableCredential.nextPresentableBundleItemId = bundleItem.id
+
+    let activity = CredentialActivityEntity()
+    activity.id = UUID()
+    activity.rawCredentialData = rawData
+
+    let credential = CredentialEntity()
+    credential.id = Self.developCredentialId
+    credential.format = "vc+sd-jwt"
+    credential.rawCredentialData = rawData
+    credential.verifiableCredential = verifiableCredential
+    credential.activities.append(activity)
+
+    try realm.write { realm.add(credential) }
+  }
+
+  private func rawCredentialData(contentHash: String, metadata: Data) throws -> RawCredentialDataEntity {
+    let rawCredentialData = RawCredentialDataEntity()
+    rawCredentialData.contentHash = contentHash
+    rawCredentialData.rawOIDMetadata = try metadata.compressed()
+    rawCredentialData.rawOcaBundle = try Self.rawOcaBundle.compressed()
+    return rawCredentialData
+  }
+
+  private func image(_ contentHash: String) -> ImageEntity {
+    let image = ImageEntity()
+    image.contentHash = contentHash
+    image.image = Data(contentHash.utf8)
+    return image
+  }
 
   private func createRealm(from fileURL: URL, schemaVersion: UInt64) throws -> Realm {
     let copiedFile = try copyToSimulator(fileURL)
@@ -258,174 +515,31 @@ struct RealmMigrationTests {
     let credentials: [CredentialEntity] = realm.objects(CredentialEntity.self).compactMap({ $0 })
     #expect(credentials.count == (hasDeferredCredential ? 4 : 3))
 
-    try assertCredentialClaimsAndDisplays(#require(credentials["82407f9a-5f47-40d7-a67b-2e59e311cada"]), numberOfLanguages: 5, numberOfClaims: 23)
-    try assertCredentialClaimsAndDisplays(#require(credentials["e5d7121f-683c-4775-8cf7-d415de4e339c"]), numberOfLanguages: 5, numberOfClaims: 17, numberOfIssuerDisplays: 5)
-    try assertCredentialClaimsAndDisplays(
-      #require(credentials["84912164-8775-4d14-bf7e-ff08a21b979f"]),
-      numberOfLanguages: 2,
-      numberOfClaims: 17,
-      numberOfIssuerDisplays: 2,
-      numberOfCredentialDisplays: 2,
-      numberOfCredentialClaimDisplays: 4)
+    #expect(credentials["82407f9a-5f47-40d7-a67b-2e59e311cada"] != nil)
+    #expect(credentials["e5d7121f-683c-4775-8cf7-d415de4e339c"] != nil)
+    #expect(credentials["84912164-8775-4d14-bf7e-ff08a21b979f"] != nil)
     if hasDeferredCredential {
-      #expect(credentials["630c76ed-e712-4f1a-ae7e-6842ee5fa60a"]?.deferredCredential != nil)
+      #expect(credentials["630c76ed-e712-4f1a-ae7e-6842ee5fa60a"]?.batches.first?.transactionId != nil)
     }
   }
 
-  private func assertCredentialClaimsAndDisplays(
-    _ credential: CredentialEntity,
-    numberOfLanguages: Int,
-    numberOfClaims: Int,
-    numberOfIssuerDisplays: Int? = nil,
-    numberOfCredentialDisplays: Int? = nil,
-    numberOfCredentialClaimDisplays: Int? = nil) throws
-  {
-    #expect(credential.credentialRendering?.issuerDisplays.count == (numberOfIssuerDisplays ?? numberOfLanguages))
-    #expect(credential.credentialRendering?.displays.count == (numberOfCredentialDisplays ?? numberOfLanguages))
-
-    #expect(credential.credentialRendering?.clusters.count == 1)
-    let cluster = try #require(credential.credentialRendering?.clusters.first)
-    #expect(cluster.claims.count == numberOfClaims)
-    for claim in cluster.claims {
-      #expect(claim.displays.count == (numberOfCredentialClaimDisplays ?? numberOfLanguages))
-      guard
-        let data = claim.path.data(using: .utf8),
-        let pointer = try? JSONSerialization.jsonObject(with: data) as? [String]
-      else {
-        Issue.record("not a valid claims path pointer string: \(claim.path)")
-        continue
-      }
-
-      #expect(pointer.count == 1)
-    }
-  }
-
-  private func assertRenderings(_ realm: Realm) {
-    let credentials = realm.objects(CredentialEntity.self)
-    #expect(credentials.count == 3)
-
-    for credential in credentials {
-      guard let rendering = credential.credentialRendering else {
-        Issue.record("Missing credential rendering for \(credential.id)")
-        continue
-      }
-      #expect(rendering.contentHash == contentHasher.hash(rendering))
-    }
-
-    #expect(realm.objects(CredentialRenderingEntity.self).count == 2)
-  }
-
-  private func assertNoOrphanedRenderingRows(_ realm: Realm) {
-    let renderings = realm.objects(CredentialRenderingEntity.self)
-    let clusters = renderings.flatMap { reachableClusters(Array($0.clusters)) }
-
-    #expect(realm.objects(CredentialDisplayEntity.self).count == renderings.reduce(0) { $0 + $1.displays.count })
-    #expect(realm.objects(CredentialIssuerDisplayEntity.self).count == renderings.reduce(0) { $0 + $1.issuerDisplays.count })
-    #expect(realm.objects(CredentialClaimClusterEntity.self).count == clusters.count)
-    #expect(realm.objects(CredentialClaimClusterDisplayEntity.self).count == clusters.reduce(0) { $0 + $1.displays.count })
-
-    let claims = clusters.flatMap { Array($0.claims) }
-    #expect(realm.objects(CredentialClaimEntity.self).count == claims.count)
-    #expect(realm.objects(CredentialClaimDisplayEntity.self).count == claims.reduce(0) { $0 + $1.displays.count })
-  }
-
-  private func reachableClusters(_ clusters: [CredentialClaimClusterEntity]) -> [CredentialClaimClusterEntity] {
-    clusters + clusters.flatMap { reachableClusters(Array($0.childClusters)) }
-  }
-
-  private func assertRawCredentialData(_ realm: Realm) {
-    let rawCredentialDatas = realm.objects(RawCredentialDataEntity.self)
-    #expect(rawCredentialDatas.count == 1)
-
-    for rawCredentialData in rawCredentialDatas {
-      #expect(rawCredentialData.contentHash == contentHasher.hash(rawCredentialData))
-    }
+  private func assertRawCredentialDataConvertedToMedia(_ realm: Realm) {
+    #expect(realm.objects(RawCredentialDataEntity.self).isEmpty)
 
     for credential in realm.objects(CredentialEntity.self) {
-      #expect(credential.rawCredentialData?.contentHash == rawCredentialDatas.first?.contentHash)
+      #expect(credential.batches.allSatisfy { !$0.media.isEmpty })
     }
   }
 
-  private func assertActivitySnapshots(_ realm: Realm, count: Int, claimsCount: Int? = nil) {
-    let activities = realm.objects(CredentialActivityEntity.self)
-    #expect(activities.count == count)
-
-    for activity in activities {
-      guard let credential = activity.credential.first else {
-        Issue.record("Missing credential for activity \(activity.id)")
-        continue
-      }
-
-      if let claimsCount {
-        #expect(activity.claims.count == claimsCount)
-      }
-      #expect(activity.credentialRendering != nil)
-      #expect(activity.credentialRendering?.contentHash == credential.credentialRendering?.contentHash)
-      #expect(activity.rawCredentialData?.contentHash == credential.rawCredentialData?.contentHash)
-      #expect(activity.issuer == credential.verifiableCredential?.issuer)
-      if let bundleItem = activity.bundleItem {
-        #expect(bundleItem.statusListState == presentableBundleItem(of: credential)?.status)
-        #expect(bundleItem.payload == nil, "The presented token is not recoverable, and today's token is a different one")
-      } else {
-        #expect(presentableBundleItem(of: credential) == nil)
-      }
-    }
-  }
-
-  private func presentableBundleItem(of credential: CredentialEntity) -> BundleItemEntity? {
-    guard let verifiableCredential = credential.verifiableCredential else { return nil }
-    return verifiableCredential.bundleItems.first { $0.id == verifiableCredential.nextPresentableBundleItemId }
-  }
-
-  private func assertActivityClaims(_ realm: Realm, paths: [String]) {
-    let presentedPaths = realm.objects(CredentialActivityEntity.self)
-      .flatMap { $0.claims.map(\.path) }
-      .sorted()
-
-    #expect(presentedPaths == paths.sorted())
-  }
-
-  private func assertClaimsPathPointerReplacedKey(_ realm: Realm) {
-    let claims = realm.objects(CredentialClaimEntity.self)
-
-    assertClaim(claims, path: "[\"lastName\"]", value: "Muster")
-    assertClaim(claims, path: "[\"hometown\"]", value: "Entenhausen")
-    assertClaim(claims, path: "[\"issuerEntity\"]", value: "Chasseral-Test")
-    assertClaim(claims, path: "[\"categoryCode\"]", value: "B")
-  }
-
-  private func assertJsonPathMigratedToClaimsPathPointer(_ realm: Realm) {
-    let summaries = realm.objects(CredentialDisplayEntity.self).compactMap(\.summary)
-
-    #expect(summaries.contains("Categoria {{[\"categoryCode\"]}}"))
-    #expect(summaries.contains("Catégorie {{[\"categoryCode\"]}}"))
-    #expect(summaries.contains("Category {{[\"categoryCode\"]}}"))
-    #expect(summaries.contains("Kategorie {{[\"categoryCode\"]}}"))
-  }
-
-  private func assertClaim(_ claims: Results<CredentialClaimEntity>, path: String, value: String) {
-    #expect(
-      claims.contains(where: { $0.path == path && $0.value == value }),
-      "Missing claim with path \(path) and value \(value)")
-  }
-
-  private func assertClusters(_ realm: Realm) throws {
-    let credentials: [CredentialEntity] = realm.objects(CredentialEntity.self).compactMap({ $0 })
-    #expect(credentials.count == 3)
-
-    for credential in credentials {
-      #expect(credential.credentialRendering?.clusters.count == 1)
-      let cluster = try #require(credential.credentialRendering?.clusters.first)
-      #expect(cluster.childClusters.isEmpty)
-      #expect(!cluster.claims.isEmpty)
-    }
+  private func issuedBatch(of credential: CredentialEntity) -> BatchEntity? {
+    credential.batches.first { $0.transactionId == nil }
   }
 
   private func assertKeyBindings(_ realm: Realm) {
-    let bindings: [CredentialKeyBindingEntity] = realm.objects(CredentialKeyBindingEntity.self).compactMap({ $0 })
+    let bindings: [KeyBindingEntity] = realm.objects(KeyBindingEntity.self).compactMap({ $0 })
     #expect(bindings.count == 3)
     for binding in bindings {
-      assertKeyBinding(binding, algorithm: "ES256", bindingType: "hardware")
+      assertKeyBinding(binding, bindingType: .hardware)
     }
   }
 
@@ -434,14 +548,7 @@ struct RealmMigrationTests {
     #expect(credentials.count == 3)
 
     for credential in credentials {
-      guard let verifiableCredential = credential.verifiableCredential else {
-        Issue.record("Missing verifiable credential for \(credential.id)")
-        continue
-      }
-
-      #expect(
-        verifiableCredential.bundleItems.contains(where: { $0.id == verifiableCredential.nextPresentableBundleItemId }),
-        "Missing bundle item for nextPresentableBundleItemId on \(credential.id)")
+      #expect(issuedBatch(of: credential)?.items.isEmpty == false, "Missing issued batch item on \(credential.id)")
     }
 
     try assertVerifiableCredential(
@@ -471,40 +578,37 @@ struct RealmMigrationTests {
 
   private func assertVerifiableCredential(
     _ credential: CredentialEntity,
-    status: BundleItemEntity.CredentialStatus = .valid,
-    progressionState: VerifiableCredentialEntity.ProgressionState = .accepted,
+    statusListState: BatchItemEntity.StatusListState = .valid,
+    state: BatchEntity.State = .accepted,
     issuer: String,
     payloadCount: Int,
     keyBindingId: String,
     validFrom: Date? = nil,
     validUntil: Date? = nil) throws
   {
-    #expect(credential.eIDRequestCase == nil)
-    #expect(credential.deferredCredential == nil)
+    #expect(credential.batches.count == 1)
     let authentication = try #require(credential.authentication)
-    guard let vc = credential.verifiableCredential else {
-      Issue.record("No verifiable credential found for \(credential.id)")
+    guard let batch = issuedBatch(of: credential) else {
+      Issue.record("No issued batch found for \(credential.id)")
       return
     }
 
     #expect(authentication.tokenType == "bearer")
-    #expect(vc.progressionState == progressionState)
-    #expect(vc.issuer == issuer)
-    #expect(vc.bundleItems.count == 1)
-    #expect(vc.bundleItems.first?.payload.count == payloadCount)
-    #expect(vc.bundleItems.first?.status == status)
-    #expect(vc.bundleItems.first?.presented == false)
-    #expect(vc.bundleItems.first?.keyBinding?.id.uuidString == keyBindingId)
-    #expect(vc.nextPresentableBundleItemId == vc.bundleItems.first?.id)
-    #expect(vc.validFrom == validFrom)
-    #expect(vc.validUntil == validUntil)
+    #expect(credential.issuerDid == issuer)
+    #expect(batch.state == state)
+    #expect(batch.items.count == 1)
+    #expect(batch.items.first?.payload?.count == payloadCount)
+    #expect(batch.items.first?.statusListState == statusListState)
+    #expect(batch.items.first?.presentationCount == 0)
+    #expect(batch.items.first?.keyBinding?.id.uuidString == keyBindingId)
+    #expect(batch.validFrom == validFrom)
+    #expect(batch.validUntil == validUntil)
   }
 
   private func assertProgressionState(_ realm: Realm) {
-    let credentials: [CredentialEntity] = realm.objects(CredentialEntity.self).compactMap({ $0 })
-    for credential in credentials {
-      if let vc = credential.verifiableCredential {
-        #expect(vc.progressionState == .accepted)
+    for credential in realm.objects(CredentialEntity.self) {
+      if let batch = issuedBatch(of: credential) {
+        #expect(batch.state == .accepted)
       }
     }
   }
@@ -519,14 +623,13 @@ struct RealmMigrationTests {
     ]
 
     for (credentialId, keyBindingId) in keyBindingIdsByCredentialId {
-      guard let credential = credentials[credentialId], let verifiableCredential = credential.verifiableCredential else {
-        Issue.record("Missing verifiable credential with id \(credentialId)")
+      guard let credential = credentials[credentialId], let batch = issuedBatch(of: credential) else {
+        Issue.record("Missing issued batch for credential with id \(credentialId)")
         continue
       }
-      #expect(verifiableCredential.bundleItems.count == 1)
-      #expect(verifiableCredential.bundleItems.first?.presented == false)
-      #expect(verifiableCredential.nextPresentableBundleItemId == verifiableCredential.bundleItems.first?.id)
-      assertKeyBinding(verifiableCredential.bundleItems.first?.keyBinding, id: keyBindingId, algorithm: "ES256", bindingType: "hardware")
+      #expect(batch.items.count == 1)
+      #expect(batch.items.first?.presentationCount == 0)
+      assertKeyBinding(batch.items.first?.keyBinding, id: keyBindingId, bindingType: .hardware)
     }
 
     guard hasDeferredCredential else {
@@ -536,22 +639,25 @@ struct RealmMigrationTests {
     let deferredCredentialOwnerId = try #require(UUID(uuidString: "630c76ed-e712-4f1a-ae7e-6842ee5fa60a"), "Invalid deferred credential id")
 
     let credential = realm.object(ofType: CredentialEntity.self, forPrimaryKey: deferredCredentialOwnerId)
-    guard let credential, let deferredCredential = credential.deferredCredential else {
-      Issue.record("Missing deferred credential")
+    guard let credential, let batch = credential.batches.first(where: { $0.transactionId != nil }) else {
+      Issue.record("Missing deferred batch")
       return
     }
 
-    #expect(deferredCredential.keyBindings.count == 1)
-    assertKeyBinding(deferredCredential.keyBindings.first, algorithm: "ES256", bindingType: "software")
+    #expect(credential.issuerDid == nil)
+    #expect(batch.state == .notYetAccepted)
+    #expect(batch.items.count == 1)
+    #expect(batch.items.first?.payload == nil)
+    assertKeyBinding(batch.items.first?.keyBinding, bindingType: .software)
 
     let authentication = try #require(credential.authentication)
     #expect(authentication.accessToken == "dc7c4681-2fc4-454a-9d3f-0997926cf8d5")
     #expect(authentication.tokenType == "bearer")
     #expect(authentication.refreshToken == nil)
-    #expect(authentication.dpopBinding == nil)
+    #expect(authentication.dpopKeyBinding == nil)
   }
 
-  private func assertKeyBinding(_ keyBinding: CredentialKeyBindingEntity?, id: String? = nil, algorithm: String, bindingType: String) {
+  private func assertKeyBinding(_ keyBinding: KeyBindingEntity?, id: String? = nil, bindingType: KeyBindingEntity.BindingType) {
     guard let keyBinding else {
       Issue.record("Missing key binding")
       return
@@ -560,45 +666,62 @@ struct RealmMigrationTests {
     if let id {
       #expect(keyBinding.id.uuidString == id)
     }
-    #expect(keyBinding.algorithm == algorithm)
+    #expect(keyBinding.algorithm == .es256)
     #expect(keyBinding.bindingType == bindingType)
-    if bindingType == "hardware" {
-      #expect(keyBinding.publicKey == nil)
-      #expect(keyBinding.privateKey == nil)
-    } else if bindingType == "software" {
-      #expect(keyBinding.publicKey != nil)
-      #expect(keyBinding.privateKey != nil)
-      #expect(keyBinding.publicKey?.count == 65)
-      #expect(keyBinding.privateKey?.count == 97)
-    }
+    #expect(keyBinding.keychainAlias == keyBinding.id.uuidString)
+  }
+
+  private func assertSchema38Invariants(_ realm: Realm) {
+    #expect(realm.objects(VerifiableCredentialEntity.self).isEmpty)
+    #expect(realm.objects(DeferredCredentialEntity.self).isEmpty)
+    #expect(realm.objects(BundleItemEntity.self).isEmpty)
+    #expect(realm.objects(BatchDataEntity.self).isEmpty)
+    #expect(realm.objects(CredentialKeyBindingEntity.self).isEmpty)
+    #expect(realm.objects(DPoPBindingEntity.self).isEmpty)
+
+    let credentials = realm.objects(CredentialEntity.self)
+    #expect(credentials.allSatisfy { !$0.batches.isEmpty && $0.rawCredentialData == nil && $0.verifiableCredential == nil && $0.deferredCredential == nil })
+    #expect(credentials.allSatisfy { $0.authentication?.dpopBinding == nil })
+
+    let batches = credentials.flatMap { Array($0.batches) }
+    let items = batches.flatMap { Array($0.items) }
+    let keyBindingIds = Set(items.compactMap(\.keyBinding?.id))
+      .union(credentials.compactMap { $0.authentication?.dpopKeyBinding?.id })
+    #expect(realm.objects(BatchEntity.self).count == batches.count)
+    #expect(realm.objects(BatchItemEntity.self).count == items.count)
+    #expect(realm.objects(KeyBindingEntity.self).count == keyBindingIds.count)
+
+    #expect(realm.objects(CredentialActivityEntity.self).isEmpty)
+    #expect(realm.objects(ImageEntity.self).isEmpty)
+
+    let linkedMediaHashes = Set(batches.flatMap { $0.media.map(\.contentHash) })
+    #expect(realm.objects(MediaEntity.self).allSatisfy { linkedMediaHashes.contains($0.contentHash) })
+    #expect(realm.objects(MediaEntity.self).allSatisfy { $0.contentHash == SHA256Hasher().hash($0.data).hexString })
+
+    #expect(realm.objects(RawCredentialDataEntity.self).isEmpty)
+
+    #expect(realm.objects(CredentialRenderingEntity.self).isEmpty)
+    #expect(realm.objects(CredentialDisplayEntity.self).isEmpty)
+    #expect(realm.objects(CredentialIssuerDisplayEntity.self).isEmpty)
+    #expect(realm.objects(CredentialClaimClusterEntity.self).isEmpty)
+    #expect(realm.objects(CredentialClaimClusterDisplayEntity.self).isEmpty)
+    #expect(realm.objects(CredentialClaimEntity.self).isEmpty)
+    #expect(realm.objects(CredentialClaimDisplayEntity.self).isEmpty)
+
+    #expect(credentials.allSatisfy { $0.credentialRendering == nil })
   }
 
   private func assertDeletionOfOrphanedObjects(_ realm: Realm, firstMissingDatabaseFeature: DatabaseFeature) {
-    #expect(realm.objects(CredentialKeyBindingEntity.self).count == firstMissingDatabaseFeature.getKeyBindingCount())
-    #expect(realm.objects(BundleItemEntity.self).count == 3)
-    #expect(realm.objects(RawCredentialDataEntity.self).count == firstMissingDatabaseFeature.getRawCredentialDataCount())
-    #expect(realm.objects(DPoPBindingEntity.self).isEmpty)
-    #expect(realm.objects(DeferredCredentialEntity.self).count == firstMissingDatabaseFeature.getDeferredCredentialCount())
-    #expect(realm.objects(BatchDataEntity.self).isEmpty)
-    #expect(realm.objects(VerifiableCredentialEntity.self).count == 3)
-    #expect(realm.objects(CredentialIssuerDisplayEntity.self).count == firstMissingDatabaseFeature.getCredentialIssuerDisplayCount())
-    #expect(realm.objects(CredentialDisplayEntity.self).count == firstMissingDatabaseFeature.getCredentialDisplayCount())
-    #expect(realm.objects(CredentialRenderingEntity.self).count == firstMissingDatabaseFeature.getCredentialRenderingCount())
-    #expect(realm.objects(CredentialClaimClusterEntity.self).count == 3)
-    #expect(realm.objects(CredentialClaimClusterDisplayEntity.self).count == firstMissingDatabaseFeature.getCredentialClaimClusterDisplayCount())
-    #expect(realm.objects(CredentialClaimEntity.self).count == 57)
-    #expect(realm.objects(CredentialClaimDisplayEntity.self).count == 268)
+    let deferredCredentialCount = firstMissingDatabaseFeature.getDeferredCredentialCount()
+    #expect(realm.objects(KeyBindingEntity.self).count == firstMissingDatabaseFeature.getKeyBindingCount())
+    #expect(realm.objects(BatchEntity.self).count == 3 + deferredCredentialCount)
+    #expect(realm.objects(BatchItemEntity.self).count == 3 + deferredCredentialCount)
+    #expect(realm.objects(BatchEntity.self).filter("transactionId != nil").count == deferredCredentialCount)
     #expect(realm.objects(EIDRequestStateEntity.self).isEmpty)
   }
 }
 
 extension [CredentialEntity] {
-  fileprivate subscript (id: String) -> Element? {
-    first(where: { $0.id.uuidString.lowercased() == id })
-  }
-}
-
-extension [VerifiableCredentialEntity] {
   fileprivate subscript (id: String) -> Element? {
     first(where: { $0.id.uuidString.lowercased() == id })
   }

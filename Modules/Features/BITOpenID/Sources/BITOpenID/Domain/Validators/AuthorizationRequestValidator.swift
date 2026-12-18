@@ -45,7 +45,7 @@ enum AuthorizationRequestValidationError: String, AppError {
 // MARK: - AuthorizationRequestValidatorProtocol
 
 @Spyable(behindPreprocessorFlag: "DEBUG")
-public protocol AuthorizationRequestValidatorProtocol: Sendable {
+protocol AuthorizationRequestValidatorProtocol: Sendable {
   func validate(_ jws: AuthorizationRequestJWS, transport: PresentationTransport) async throws
 }
 
@@ -75,10 +75,6 @@ struct AuthorizationRequestValidator: AuthorizationRequestValidatorProtocol {
 
     try validateAudience(jws)
     try jws.payload.validate()
-
-    if transport == .network {
-      try await validateTrustStatements(jws)
-    }
   }
 
   // MARK: Private
@@ -86,14 +82,13 @@ struct AuthorizationRequestValidator: AuthorizationRequestValidatorProtocol {
   @Injected(\.jwsValidator) private var jwsValidator
   @Injected(\.jwsSignatureValidator) private var jwsSignatureValidator
   @Injected(\.jwsDecoder) private var jwsDecoder
-  @Injected(\.trustStatementValidator) private var trustStatementValidator
   @Injected(\.didResolverHelper) private var didResolverHelper
   @Injected(\.attestationServiceTrustedDids) private var trustedAttestationDids: [String]
 
   private func verifyWithDid(_ jws: AuthorizationRequestJWS, clientIdentifier: ClientIdentifier)
     async throws
   {
-    try await jwsValidator.validate(jws)
+    try jwsValidator.validateDate(jws)
     let kidDid = try didResolverHelper.getDid(from: jws.header.keyIdentifier)
     guard clientIdentifier.clientId.normalizedDid() == kidDid else {
       throw AuthorizationRequestValidationError.invalidClientId
@@ -112,7 +107,7 @@ struct AuthorizationRequestValidator: AuthorizationRequestValidatorProtocol {
 
     let attestation: VerifierAttestationJWS
     let attestationData = Data(rawAttestation.utf8)
-    attestation = try jwsDecoder.decode(VerifierAttestationJWT.self, from: attestationData)
+    attestation = try await jwsDecoder.decodeVerified(VerifierAttestationJWT.self, from: attestationData)
 
     guard
       attestation.header.type == VerifierAttestationJWT.expectedType,
@@ -121,9 +116,9 @@ struct AuthorizationRequestValidator: AuthorizationRequestValidatorProtocol {
       throw AuthorizationRequestValidationError.invalidVerifierAttestation
     }
 
-    try jwsSignatureValidator.validate(jws, with: attestation.payload.cnf.jwk)
+    try jwsSignatureValidator.validate(jws.rawJWS, with: attestation.payload.cnf.jwk)
 
-    try await jwsValidator.validate(attestation)
+    try jwsValidator.validateDate(attestation)
 
     let attestationIssuerDid = try didResolverHelper.getDid(from: attestation.header.keyIdentifier)
 
@@ -150,15 +145,26 @@ struct AuthorizationRequestValidator: AuthorizationRequestValidatorProtocol {
     return json["jwt"] as? String
   }
 
-  private func validateTrustStatements(_ jws: AuthorizationRequestJWS) async throws {
-    let did = try didResolverHelper.getDid(from: jws.header.keyIdentifier)
-    if let vqPS = jws.payload.verificationQueryPublicStatement {
-      try await trustStatementValidator.validate(vqPS, for: did)
-    }
-  }
 }
 
 extension AuthorizationRequest {
+
+  // MARK: Internal
+
+  func validateState(for dcql: DcqlQuery) throws {
+    guard !responseMode.isDigitalCredentialsApi else { return }
+
+    guard let credentials = dcql.query.credentials else { return }
+
+    let hasQueryWithoutHolderBinding = credentials.contains(where: {
+      $0.requireCryptographicHolderBinding == nil
+        || $0.requireCryptographicHolderBinding?.boolValue == false
+    })
+
+    guard !hasQueryWithoutHolderBinding || state != nil else {
+      throw AuthorizationRequestValidationError.invalidState
+    }
+  }
 
   // MARK: Fileprivate
 
@@ -166,7 +172,6 @@ extension AuthorizationRequest {
     try validateResponseType()
     try validateNonce()
     try validateTransactionDataIsNil()
-    try validateState()
   }
 
   // MARK: Private
@@ -189,18 +194,4 @@ extension AuthorizationRequest {
     }
   }
 
-  private func validateState() throws {
-    guard !responseMode.isDigitalCredentialsApi else { return }
-
-    guard let credentials = dcqlQuery.credentials else { return }
-
-    let hasQueryWithoutHolderBinding = credentials.contains(where: {
-      $0.requireCryptographicHolderBinding == nil
-        || $0.requireCryptographicHolderBinding?.boolValue == false
-    })
-
-    guard !hasQueryWithoutHolderBinding || state != nil else {
-      throw AuthorizationRequestValidationError.invalidState
-    }
-  }
 }

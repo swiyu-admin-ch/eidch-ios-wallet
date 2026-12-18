@@ -24,9 +24,7 @@ struct ScanDocumentImageOverviewView: View {
       .safeAreaInset(edge: .bottom) {
         closeButton
       }
-      .toolbar {
-        CloseButtonToolbar { navigator.dismiss() }
-      }
+      .closeButtonToolbar { navigator.dismiss() }
       .toolbarCloseButtonAccessibilityPriorityFocus()
       .presentationDragIndicator(.visible)
       .navigationTitle(viewModel.image.key)

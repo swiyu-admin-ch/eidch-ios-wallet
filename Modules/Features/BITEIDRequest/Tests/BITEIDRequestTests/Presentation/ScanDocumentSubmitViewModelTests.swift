@@ -72,7 +72,7 @@ final class ScanDocumentSubmitViewModelTests {
 
     let passportViewModel = ScanDocumentSubmitViewModel(scanDocumentOutput: passportOutput)
 
-    #expect(scanImageKeys(of: passportViewModel) == [L10n.tkEidRequestScanDocumentSubmitTitle])
+    #expect(scanImageKeys(of: passportViewModel) == [L10n.eidRequestDocScanResultYourScanCellTitle])
   }
 
   @Test

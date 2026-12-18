@@ -1,5 +1,4 @@
 import BITCredential
-import BITOpenID
 import BITTheming
 import NavigatorUI
 import SwiftUI
@@ -11,7 +10,8 @@ public enum PresentationDestinations: NavigationDestination {
   case requestReview(AuthorizationRequestContext)
   case actorInformation(ActorInformation)
   case claimInformation(isSensitive: Bool, claimName: String)
-  case error(ErrorDataset, PresentationResponse?)
+  /// Context is given when this screen needs to decline on close, depending on flow may be already handled by previous screen
+  case error(ErrorDataset, AuthorizationRequestContext?)
   case result(PresentationResult, AuthorizationRequestContext)
   case start(AuthorizationRequestContext)
   case external(PresentationExternalDestinations)

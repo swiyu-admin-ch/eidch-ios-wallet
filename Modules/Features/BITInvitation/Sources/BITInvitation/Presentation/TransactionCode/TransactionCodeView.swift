@@ -39,10 +39,8 @@ struct TransactionCodeView: View {
     .safeAreaInset(edge: .bottom) {
       submitButton
     }
-    .toolbar {
-      CloseButtonToolbar {
-        viewModel.close()
-      }
+    .closeButtonToolbar {
+      viewModel.close()
     }
     .navigationDismiss(trigger: $viewModel.isDismissTriggered)
     .disabled(viewModel.isSubmitting)
@@ -83,6 +81,7 @@ struct TransactionCodeView: View {
       errorMessage: viewModel.errorMessage,
       accessibilityLabel: L10n.receiveTransactionCodeTitle,
       keyboardType: viewModel.transactionCode.inputMode == .numeric ? .numberPad : .default,
+      maxLength: viewModel.transactionCode.length,
       isFocused: $isCodeFieldFocused)
       .submitLabel(.continue)
       .onSubmit(submit)

@@ -22,7 +22,7 @@ extension CredentialIssuerMetadata {
       vctIntegrity: String? = nil,
       vctMetadataUri: String? = nil,
       vctMetadataUriIntegrity: String? = nil,
-      protectedIssuanceAuthorizationTrustStatement: ProtectedIssuanceAuthorizationTrustStatement? = nil,
+      protectedIssuanceAuthorizationTrustStatements: [ProtectedIssuanceAuthorizationTrustStatement] = [],
       proofTypesSupported: [ProofType] = [],
       credentialMetadata: CredentialMetadata? = nil,
       credentialRefreshDisabled: Bool = true)
@@ -35,7 +35,7 @@ extension CredentialIssuerMetadata {
       self.vctIntegrity = vctIntegrity
       self.vctMetadataUri = vctMetadataUri
       self.vctMetadataUriIntegrity = vctMetadataUriIntegrity
-      self.protectedIssuanceAuthorizationTrustStatement = protectedIssuanceAuthorizationTrustStatement
+      self.protectedIssuanceAuthorizationTrustStatements = protectedIssuanceAuthorizationTrustStatements
       self.proofTypesSupported = proofTypesSupported
       self.credentialMetadata = credentialMetadata
       self.credentialRefreshDisabled = credentialRefreshDisabled
@@ -51,10 +51,10 @@ extension CredentialIssuerMetadata {
       vctMetadataUri = try container.decodeIfPresent(String.self, forKey: .vctMetadataUri)
       vctMetadataUriIntegrity = try container.decodeIfPresent(String.self, forKey: .vctMetadataUriIntegrity)
       scope = try container.decodeIfPresent(String.self, forKey: .scope)
-      protectedIssuanceAuthorizationTrustStatement = if let statement = try container.decodeIfPresent(String.self, forKey: .protectedIssuanceAuthorizationTrustStatement) {
-        try JWSDecoder().decode(ProtectedIssuanceAuthorizationTrustStatementJWT.self, from: Data(statement.utf8))
+      protectedIssuanceAuthorizationTrustStatements = if let statement = try container.decodeIfPresent(String.self, forKey: .protectedIssuanceAuthorizationTrustStatement) {
+        try [JWSDecoder().decode(ProtectedIssuanceAuthorizationTrustStatementJWT.self, from: Data(statement.utf8))]
       } else {
-        nil
+        []
       }
 
       let cryptographicBindingMethods = try container.decodeIfPresent([String].self, forKey: .cryptographicBindingMethodsSupported)
@@ -95,7 +95,7 @@ extension CredentialIssuerMetadata {
     public let vctIntegrity: String?
     public let vctMetadataUri: String?
     public let vctMetadataUriIntegrity: String?
-    public let protectedIssuanceAuthorizationTrustStatement: ProtectedIssuanceAuthorizationTrustStatement?
+    public let protectedIssuanceAuthorizationTrustStatements: [ProtectedIssuanceAuthorizationTrustStatement]
 
     public let proofTypesSupported: [ProofType]
 

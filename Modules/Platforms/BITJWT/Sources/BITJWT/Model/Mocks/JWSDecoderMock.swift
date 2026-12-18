@@ -4,15 +4,47 @@ import Foundation
 
 // MARK: - JWSDecoderMock
 
-struct JWSDecoderMock<U: JWT>: JWSDecoderProtocol, Sendable {
+final class JWSDecoderMock<U: JWT>: JWSDecoderProtocol, @unchecked Sendable {
+
+  // MARK: Lifecycle
+
+  init(
+    jwt: U? = nil,
+    rawPayload: String? = nil,
+    header: JWSHeader = JWSHeader(algorithm: JWTAlgorithm.ES256),
+    expectedInput: String? = nil,
+    throwingError: Error? = nil)
+  {
+    self.jwt = jwt
+    self.rawPayload = rawPayload
+    self.header = header
+    self.expectedInput = expectedInput
+    self.throwingError = throwingError
+  }
+
+  // MARK: Internal
 
   var jwt: U?
   var rawPayload: String?
-  var header = JWSHeader(algorithm: JWTAlgorithm.ES256)
+  var header: JWSHeader
   var expectedInput: String?
   var throwingError: Error?
+  private(set) var decodeCallsCount = 0
+  private(set) var decodeVerifiedCallsCount = 0
 
   func decode<T: JWT>(_ type: T.Type, from data: Data) throws -> JWS<T> {
+    decodeCallsCount += 1
+    return try decodeJWS(type, from: data)
+  }
+
+  func decodeVerified<T: JWT>(_ type: T.Type, from data: Data) async throws -> JWS<T> {
+    decodeVerifiedCallsCount += 1
+    return try decodeJWS(type, from: data)
+  }
+
+  // MARK: Private
+
+  private func decodeJWS<T: JWT>(_ type: T.Type, from data: Data) throws -> JWS<T> {
     if let throwingError {
       throw throwingError
     }

@@ -10,7 +10,7 @@ import Spyable
 // MARK: - CheckAndUpdateCredentialStatusUseCaseProtocol
 
 @Spyable(behindPreprocessorFlag: "DEBUG")
-protocol CheckAndUpdateCredentialStatusUseCaseProtocol: Sendable {
+public protocol CheckAndUpdateCredentialStatusUseCaseProtocol: Sendable {
   @discardableResult
   func callAsFunction(_ credentials: [VerifiableCredential]) async throws -> [VerifiableCredential]
   func callAsFunction(for credential: VerifiableCredential) async throws -> VerifiableCredential
@@ -37,35 +37,41 @@ struct CheckAndUpdateCredentialStatusUseCase: CheckAndUpdateCredentialStatusUseC
   }
 
   func callAsFunction(for credential: VerifiableCredential) async throws -> VerifiableCredential {
-    let status = try await credentialStatusValidator(credential)
-    if status != .unknown && status != credential.status {
-      return try await updateCredentialStatus(credential, to: status)
+    try? await credentialRepository.releaseOlderBatchKeys(credentialId: credential.id)
+    let statuses = try await credentialStatusValidator(credential)
+    var checkedCredential = credential
+    if let displayBundleItem = credential.displayBundleItem, statuses[displayBundleItem.id] == .expired, displayBundleItem.status != .expired {
+      checkedCredential = try await recordExpiry(of: credential, bundleItemId: displayBundleItem.id)
     }
-    return credential
+    return try await updateStatuses(of: checkedCredential, to: statuses)
   }
 
   // MARK: Private
 
   @Injected(\.credentialStatusValidator) private var credentialStatusValidator
   @Injected(\.credentialRepository) private var credentialRepository
-  @Injected(\.selectCredentialBundleItemUseCase) private var selectCredentialBundleItemUseCase
   @Injected(\.maxConcurrentStatusChecks) private var maxConcurrentStatusChecks
 
-  private func updateCredentialStatus(_ credential: VerifiableCredential, to status: CredentialStatus) async throws -> VerifiableCredential {
-    var credentialCopy = credential
-    let bundleItem = try selectCredentialBundleItemUseCase(credentialCopy)
-    guard
-      let index = credentialCopy.bundleItems.firstIndex(of: bundleItem) else
-    {
-      return credentialCopy
+  private func recordExpiry(of credential: VerifiableCredential, bundleItemId: UUID) async throws -> VerifiableCredential {
+    guard let validUntil = try await credentialStatusValidator.validUntil(of: credential) else {
+      return credential
     }
 
-    guard credentialCopy.bundleItems[index].status != status else {
-      return credentialCopy
+    return try await credentialRepository.recordExpiry(at: validUntil, bundleItemId: bundleItemId, credentialId: credential.id)
+  }
+
+  private func updateStatuses(
+    of credential: VerifiableCredential,
+    to statuses: [UUID: CredentialStatus]) async throws
+    -> VerifiableCredential
+  {
+    let changedStatuses = statuses.filter { bundleItemId, status in
+      CredentialRules.statusListState(for: status) != nil && credential.bundleItems.first { $0.id == bundleItemId }?.status != status
+    }
+    guard !changedStatuses.isEmpty else {
+      return credential
     }
 
-    credentialCopy.bundleItems[index].status = status
-
-    return try await credentialRepository.update(verifiableCredential: credentialCopy)
+    return try await credentialRepository.updateStatuses(changedStatuses, credentialId: credential.id)
   }
 }

@@ -48,20 +48,17 @@ struct NFCScanResultView: View {
   @State private var viewModel: NFCScanResultViewModel
 
   private func content(_ entries: [ScanResultEntryType]) -> some View {
-    ZStack {
-      ThemingAssets.Background.secondary.swiftUIColor
-        .frame(maxWidth: .infinity)
-        .ignoresSafeArea()
-      List {
-        Section {
-          ScanResultListView(entries: entries, resizeImages: true)
-        }
-        .listRowInsets(EdgeInsets())
-        .textCase(nil)
+    List {
+      SectionView {
+        ScanResultListView(entries: entries, resizeImages: true)
       }
-      .frame(maxWidth: 635)
-      .scrollContentBackground(.hidden)
+      .listRowInsets(EdgeInsets())
+      .groupedRowBackground()
     }
+    .contentMargins(.top, 0, for: .scrollContent)
+    .scrollContentBackground(.hidden)
+    .frame(maxWidth: 635)
+    .frame(maxWidth: .infinity) // Needed to have background color as full screen
   }
 
   private func footer() -> some View {
@@ -72,6 +69,5 @@ struct NFCScanResultView: View {
     .accessibilitySortPriority(AccessibilityPriority.x5.rawValue)
     .buttonStyle(.primary)
     .controlSize(.large)
-    .frame(maxWidth: 635)
   }
 }

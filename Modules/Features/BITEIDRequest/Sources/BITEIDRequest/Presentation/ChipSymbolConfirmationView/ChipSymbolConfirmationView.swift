@@ -19,32 +19,29 @@ struct ChipSymbolConfirmationView: View {
 
   var body: some View {
     List {
-      Section {
-        HeaderCell(image: Assets.chip.swiftUIImage, title: L10n.eidRequestNfcLogoInfoInfoCardCellTitle, bodyText: L10n.eidRequestNfcLogoInfoInfoCardCellBody)
+      SectionView(footer: L10n.eidRequestNfcInfoNote) {
+        HeaderCell(image: Assets.chip.swiftUIImage, title: L10n.eidRequestNfcInfoTitle, bodyText: L10n.eidRequestNfcInfoBody)
 
         viewModel.image.swiftUIImage
           .resizable()
           .scaledToFill()
           .clipShape(.rect(cornerRadius: .x3))
-          .accessibilityLabel(L10n.eidRequestNfcLogoInfoInfoCardImageAlt)
+          .accessibilityLabel(L10n.eidRequestNfcInfoImageAlt)
           .accessibilityRemoveTraits(.isImage)
-      } footer: {
-        Text(L10n.eidRequestNfcLogoInfoInfoCardNote)
-          .font(.custom.footnote)
       }
     }.safeAreaInset(edge: .bottom) {
       ButtonSheet {
         VStack(spacing: .x2) {
-          Button(action: { viewModel.confirm() }) {
-            Text(L10n.eidRequestNfcLogoInfoPositiveButton)
+          Button(action: viewModel.confirm) {
+            Text(L10n.eidRequestNfcInfoYesButton)
               .multilineTextAlignment(.leading)
               .frame(maxWidth: .infinity)
           }
           .buttonStyle(.primary)
           .controlSize(.large)
 
-          Button(action: { viewModel.deny() }) {
-            Text(L10n.eidRequestNfcLogoInfoNegativeButton)
+          Button(action: viewModel.deny) {
+            Text(L10n.eidRequestNfcInfoNoButton)
               .multilineTextAlignment(.leading)
               .frame(maxWidth: .infinity)
           }
@@ -53,7 +50,7 @@ struct ChipSymbolConfirmationView: View {
         }
       }
     }
-    .navigationTitle(L10n.eidRequestNfcLogoInfoTitle)
+    .navigationTitle(L10n.eidRequestNfcInfoScreenTitle)
     .defaultEidRequestToolbar()
     .navigate(to: $viewModel.destination)
   }

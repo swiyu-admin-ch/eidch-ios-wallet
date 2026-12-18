@@ -1,5 +1,4 @@
 import BITCore
-import BITDataStore
 import BITEntities
 import FactoryKit
 import Foundation
@@ -28,24 +27,26 @@ struct MediaRepository: MediaRepositoryProtocol, Sendable {
   // MARK: Internal
 
   func save(_ data: Data, type: MediaType, mimeType: MimeType?) async throws -> String {
-    guard data.count <= Self.maximumDataSize else {
-      throw MediaRepositoryError.dataTooLarge(byteCount: data.count)
+    let entity: MediaEntity
+    do {
+      entity = try MediaEntity.validated(data: data, type: type.entityType, mimeType: mimeType?.rawValue)
+    } catch {
+      throw MediaRepositoryError(error)
     }
 
-    let entity = MediaEntity(data: data, type: type.entityType, mimeType: mimeType?.rawValue)
-    let storedType = try database.write { realm in
-      if let stored = realm.object(ofType: MediaEntity.self, forPrimaryKey: entity.contentHash) {
-        return stored.type
+    let (contentHash, storedType) = try database.write { realm in
+      if let existing = realm.object(ofType: MediaEntity.self, forPrimaryKey: entity.contentHash) {
+        return (existing.contentHash, existing.type)
       }
       realm.add(entity)
-      return entity.type
+      return (entity.contentHash, entity.type)
     }
 
-    if storedType != entity.type {
-      throw MediaRepositoryError.mediaTypeMismatch(stored: MediaType(storedType), new: MediaType(entity.type))
+    if storedType != type.entityType {
+      throw MediaRepositoryError.mediaTypeMismatch(stored: MediaType(storedType), new: type)
     }
 
-    return entity.contentHash
+    return contentHash
   }
 
   func get(hash: String) async throws -> Media {
@@ -61,10 +62,6 @@ struct MediaRepository: MediaRepositoryProtocol, Sendable {
 
   // MARK: Private
 
-  /// Based on https://github.com/realm/realm-core/blob/f8752e180b7f288feadffafdef818068755efe0a/src/realm/array_blob.hpp#L31
-  /// max_binary_size = 0xFFFFF8 - Array::header_size; which means that technically we could push up to 16,777,200 bytes safely
-  private static let maximumDataSize = 16_777_200
-
   @Injected(\.dataStore) private var database
 }
 
@@ -74,6 +71,14 @@ enum MediaRepositoryError: AppError {
   case notFound
   case dataTooLarge(byteCount: Int)
   case mediaTypeMismatch(stored: MediaType, new: MediaType)
+
+  // MARK: Lifecycle
+
+  init(_ error: MediaEntityError) {
+    switch error {
+    case .dataTooLarge(let byteCount): self = .dataTooLarge(byteCount: byteCount)
+    }
+  }
 
   // MARK: Internal
 

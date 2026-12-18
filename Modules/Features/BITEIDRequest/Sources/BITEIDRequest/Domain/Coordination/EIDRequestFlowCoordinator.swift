@@ -84,5 +84,6 @@ class EIDRequestFlowCoordinator: EIDRequestFlowCoordinatorProtocol {
     context.identityType = nil
     context.caseId = nil
     context.autoVerificationResponse = nil
+    context.isSDKInitialized = false
   }
 }

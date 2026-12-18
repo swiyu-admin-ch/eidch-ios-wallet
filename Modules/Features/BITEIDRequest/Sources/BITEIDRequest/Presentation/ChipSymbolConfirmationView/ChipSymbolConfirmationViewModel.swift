@@ -28,7 +28,9 @@ final class ChipSymbolConfirmationViewModel {
   }
 
   func deny() {
-    destination = .onSiteProcess(documentSelection)
+    destination = documentSelection.isPassportBypassAvailable
+      ? .swissPassportDocumentSection(documentSelection)
+      : .onSiteProcessIntroduction(documentSelection)
   }
 
   // MARK: Private

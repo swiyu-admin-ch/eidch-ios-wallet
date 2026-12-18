@@ -1,4 +1,5 @@
 import BITActivity
+import BITCredential
 import BITNetworking
 import BITOpenID
 import FactoryKit
@@ -9,7 +10,13 @@ import Spyable
 
 @Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol DeclinePresentationUseCaseProtocol: Sendable {
-  func callAsFunction(context: AuthorizationRequestContext) async throws -> PresentationResponse?
+  func callAsFunction(context: AuthorizationRequestContext, recordDeclinedActivity: Bool) async throws -> PresentationResponse?
+}
+
+extension DeclinePresentationUseCaseProtocol {
+  func callAsFunction(context: AuthorizationRequestContext) async throws -> PresentationResponse? {
+    try await callAsFunction(context: context, recordDeclinedActivity: true)
+  }
 }
 
 // MARK: - DeclinePresentationUseCase
@@ -18,11 +25,11 @@ struct DeclinePresentationUseCase: DeclinePresentationUseCaseProtocol {
 
   // MARK: Internal
 
-  func callAsFunction(context: AuthorizationRequestContext) async throws -> PresentationResponse? {
+  func callAsFunction(context: AuthorizationRequestContext, recordDeclinedActivity: Bool) async throws -> PresentationResponse? {
     switch context.transport {
     case .proximity:
       proximityRepository.decline()
-      recordActivity(context: context)
+      await recordDecline(context: context, when: recordDeclinedActivity)
       return nil
     case .network:
       guard let responseUri = context.authorizationRequest.responseUri else {
@@ -30,11 +37,11 @@ struct DeclinePresentationUseCase: DeclinePresentationUseCaseProtocol {
       }
       do {
         let presentationResponse = try await authorizationRequestService.decline(url: responseUri, state: context.authorizationRequest.state, with: .accessDenied)
-        recordActivity(context: context)
+        await recordDecline(context: context, when: recordDeclinedActivity)
         return presentationResponse
       } catch {
-        if shouldRecordPresentationActivity(after: error) {
-          recordActivity(context: context)
+        if hasReachedVerifier(after: error) {
+          await recordDecline(context: context, when: recordDeclinedActivity)
         }
 
         throw error
@@ -45,10 +52,15 @@ struct DeclinePresentationUseCase: DeclinePresentationUseCaseProtocol {
   // MARK: Private
 
   @Injected(\.authorizationRequestService) private var authorizationRequestService
-  @Injected(\.activityService) private var activityService
+  @Injected(\.presentationRepository) private var presentationRepository
+  @Injected(\.activityRepository) private var activityRepository
   @Injected(\.proximityPresentationRepository) private var proximityRepository
 
-  private func shouldRecordPresentationActivity(after error: Error) -> Bool {
+  private var isActivityHistoryEnabled: Bool {
+    (try? activityRepository.isActivityHistoryEnabled()) ?? false
+  }
+
+  private func hasReachedVerifier(after error: Error) -> Bool {
     if error is PresentationResponseValidationError {
       return true
     }
@@ -68,10 +80,9 @@ struct DeclinePresentationUseCase: DeclinePresentationUseCaseProtocol {
     }
   }
 
-  private func recordActivity(context: AuthorizationRequestContext) {
-    guard let credential = context.selectedCredential else { return }
+  private func recordDecline(context: AuthorizationRequestContext, when shouldRecord: Bool) async {
+    guard shouldRecord, isActivityHistoryEnabled, let presentedItem = context.selectedCredential?.presentedItem else { return }
 
-    let activity = Activity(context: context, credential: credential, type: .presentationDeclined)
-    _ = try? activityService.create(activity, credentialId: credential.id)
+    try? await presentationRepository.recordDecline(PresentationRecord(context: context, presentedItem: presentedItem))
   }
 }

@@ -5,16 +5,16 @@ import Spyable
 // MARK: - DeleteAllActivitiesUseCaseProtocol
 
 @Spyable(behindPreprocessorFlag: "DEBUG")
-public protocol DeleteAllActivitiesUseCaseProtocol {
-  func callAsFunction() throws
+public protocol DeleteAllActivitiesUseCaseProtocol: Sendable {
+  func callAsFunction() async throws
 }
 
 // MARK: - DeleteAllActivitiesUseCase
 
 struct DeleteAllActivitiesUseCase: DeleteAllActivitiesUseCaseProtocol {
 
-  func callAsFunction() throws {
-    try activityRepository.deleteAll()
+  func callAsFunction() async throws {
+    try await activityRepository.deleteAll()
   }
 
   // MARK: Private

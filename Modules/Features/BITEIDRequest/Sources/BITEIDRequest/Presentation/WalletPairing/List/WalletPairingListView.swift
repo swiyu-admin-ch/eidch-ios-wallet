@@ -75,17 +75,16 @@ struct WalletPairingListView: View {
   private func header() -> some View {
     Section {
       VStack(alignment: .leading, spacing: .x6) {
-        Text(L10n.tkEidRequestWalletPairingPrimary)
+        Text(L10n.eidRequestWalletPairingMultipleDevicesTitle)
           .font(.custom.title)
           .foregroundStyle(ThemingAssets.Label.primary.swiftUIColor)
-          .accessibilitySortPriority(AccessibilityPriority.x1.rawValue)
+          .fixedSize(horizontal: false, vertical: true)
           .accessibilityHeading(.h1)
           .accessibilityAddTraits(.isHeader)
           .accessibilityFocused($isHeaderFocused)
-        Text(L10n.tkEidRequestWalletPairingSecondary)
+        Text(L10n.eidRequestWalletPairingMultipleDevicesBody)
           .font(.custom.body)
           .foregroundStyle(ThemingAssets.Label.secondary.swiftUIColor)
-          .accessibilitySortPriority(AccessibilityPriority.x2.rawValue)
       }
       .multilineTextAlignment(.leading)
     }
@@ -96,10 +95,9 @@ struct WalletPairingListView: View {
     Section {
       if viewModel.pairedDevicesCounter > 0 {
         HStack {
-          Text(L10n.tkEidRequestWalletPairingAdditionalDeviceCounter(viewModel.pairedDevicesCounter))
+          Text(L10n.eidRequestWalletPairingMultipleDevicesOtherDevicesCounterBody(viewModel.pairedDevicesCounter))
           Spacer()
           checkmark()
-            .accessibilityHidden(true)
         }
         .transition(.opacity)
         .accessibilityElement(children: .combine)
@@ -113,19 +111,18 @@ struct WalletPairingListView: View {
               await viewModel.pairDevice(.other)
             }
           } label: {
-            Text(L10n.tkEidRequestWalletPairingAdditionalDeviceButtonPrimary)
+            Text(L10n.eidRequestWalletPairingMultipleDevicesOtherDevicesButton)
               .foregroundStyle(ThemingAssets.Brand.Accent.link.swiftUIColor)
           }
           .transition(.opacity)
           .padding(.vertical, .x2)
-          .accessibilitySortPriority(AccessibilityPriority.x4.rawValue)
         }
       }
     }
-    header: { sectionHeader(L10n.tkEidRequestWalletPairingAdditionalDeviceSectionTitle) }
+    header: { sectionHeader(L10n.eidRequestWalletPairingMultipleDevicesOtherDevicesSectionTitle) }
     footer: {
       if viewModel.isLimitReached {
-        Text(L10n.tkEidRequestWalletPairingAdditionalDeviceSectionFooter)
+        Text(L10n.eidRequestWalletPairingMultipleDevicesOtherDevicesLimitReachedNote)
           .font(.custom.footnote)
           .foregroundStyle(ThemingAssets.Label.secondary.swiftUIColor)
           .padding(.top, .x1)
@@ -138,10 +135,9 @@ struct WalletPairingListView: View {
   private func footer() -> some View {
     ButtonSheet {
       Button(action: viewModel.primaryAction, label: {
-        Text(L10n.tkEidRequestWalletPairingButtonPrimary)
+        Text(L10n.eidRequestWalletPairingMultipleDevicesButton)
           .frame(maxWidth: .infinity)
       })
-      .accessibilitySortPriority(AccessibilityPriority.x5.rawValue)
       .buttonStyle(.primary)
       .controlSize(.large)
       .disabled(viewModel.isPrimaryButtonDisabled)
@@ -153,7 +149,7 @@ struct WalletPairingListView: View {
       HStack(spacing: .x3) {
         ProgressView()
           .controlSize(.small)
-        Text(L10n.tkEidRequestWalletPairingCurrentDeviceLoadingTitle)
+        Text(L10n.eidRequestWalletPairingMultipleDevicesCurrentDeviceBody)
           .font(.custom.body)
       }
       .frame(maxWidth: .infinity)
@@ -173,6 +169,7 @@ struct WalletPairingListView: View {
   private func checkmark() -> some View {
     Image(systemName: "checkmark.circle.fill")
       .foregroundStyle(ThemingAssets.Brand.Core.firGreen.swiftUIColor)
+      .accessibilityHidden(true)
   }
 
 }
@@ -184,15 +181,15 @@ extension WalletPairingListView {
   @ViewBuilder
   private func initialLoadingSections() -> some View {
     Section {
-      placeholderRow(L10n.tkEidRequestWalletPairingCurrentDeviceButtonPrimary)
+      placeholderRow(L10n.eidRequestWalletPairingMultipleDevicesCurrentDeviceButton)
     } header: {
-      sectionHeader(L10n.tkEidRequestWalletPairingCurrentDeviceSectionTitle)
+      sectionHeader(L10n.eidRequestWalletPairingMultipleDevicesCurrentDeviceSectionTitle)
     }
 
     Section {
-      placeholderRow(L10n.tkEidRequestWalletPairingAdditionalDeviceButtonPrimary)
+      placeholderRow(L10n.eidRequestWalletPairingMultipleDevicesOtherDevicesButton)
     } header: {
-      sectionHeader(L10n.tkEidRequestWalletPairingAdditionalDeviceSectionTitle)
+      sectionHeader(L10n.eidRequestWalletPairingMultipleDevicesOtherDevicesSectionTitle)
     }
   }
 
@@ -227,7 +224,7 @@ extension WalletPairingListView {
       }
       .padding(.vertical, .x2)
     } header: {
-      sectionHeader(L10n.tkEidRequestWalletPairingCurrentDeviceSectionTitle)
+      sectionHeader(L10n.eidRequestWalletPairingMultipleDevicesCurrentDeviceSectionTitle)
     }
   }
 
@@ -237,28 +234,33 @@ extension WalletPairingListView {
         await viewModel.pairDevice(.current)
       }
     } label: {
-      Text(L10n.tkEidRequestWalletPairingCurrentDeviceButtonPrimary)
+      Text(L10n.eidRequestWalletPairingMultipleDevicesCurrentDeviceButton)
         .foregroundStyle(ThemingAssets.Brand.Accent.link.swiftUIColor)
     }
-    .accessibilitySortPriority(AccessibilityPriority.x3.rawValue)
   }
 
   private func pairingCurrentDeviceProgressView() -> some View {
     HStack {
       ProgressView()
         .controlSize(.mini)
+        .accessibilityHidden(true)
 
-      Text(L10n.tkEidRequestWalletPairingCurrentDeviceLoadingTitle)
+      Text(L10n.eidRequestWalletPairingMultipleDevicesCurrentDeviceBody)
         .font(.custom.body)
         .foregroundStyle(ThemingAssets.Label.secondary.swiftUIColor)
     }
+    .accessibilityElement(children: .combine)
   }
 
   private func pairingCurrentDeviceResultView(date: String?) -> some View {
     HStack {
-      #warning("Update the name of the device")
-      Text("Device 1")
-        .font(.custom.body)
+      VStack(alignment: .leading) {
+        Text(L10n.eidRequestWalletPairingCurrentDeviceCellTitle)
+          .font(.custom.body)
+        Text(viewModel.currentDevice)
+          .font(.custom.footnote)
+          .foregroundStyle(ThemingAssets.Label.secondary.swiftUIColor)
+      }
 
       Spacer()
 
@@ -272,6 +274,18 @@ extension WalletPairingListView {
         checkmark()
       }
     }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(currentDeviceResultAccessibilityLabel(date: date))
+  }
+
+  private func currentDeviceResultAccessibilityLabel(date: String?) -> String {
+    let title = L10n.eidRequestWalletPairingCurrentDeviceCellTitle
+
+    guard let date else {
+      return "\(title), \(viewModel.currentDevice)"
+    }
+
+    return L10n.eidRequestWalletPairingCurrentDeviceAlt(title, viewModel.currentDevice, date)
   }
 }
 

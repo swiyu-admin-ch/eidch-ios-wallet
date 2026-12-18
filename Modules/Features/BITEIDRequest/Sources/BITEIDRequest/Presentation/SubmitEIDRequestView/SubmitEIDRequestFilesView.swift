@@ -9,18 +9,18 @@ struct SubmitEIDRequestView: View {
   // MARK: Internal
 
   var body: some View {
-    InformationView2(
-      contents: [
-        .heroCard(progressView),
-        .title(L10n.tkEidRequestSubmitDocumentsPrimary),
-        .body(L10n.tkEidRequestSubmitDocumentsSecondary),
-      ])
-      .navigationBarBackButtonHidden()
-      .task {
-        await viewModel.submit()
-      }
-      .navigate(to: $viewModel.destination)
-      .toolbar(.visible)
+    InformationView {
+      InformationHero { progressView }
+    } content: {
+      InformationTitle(L10n.tkEidRequestSubmitDocumentsPrimary)
+      InformationBody(L10n.tkEidRequestSubmitDocumentsSecondary)
+    }
+    .navigationBarBackButtonHidden()
+    .task {
+      await viewModel.submit()
+    }
+    .navigate(to: $viewModel.destination)
+    .toolbar(.visible)
   }
 
   // MARK: Private
@@ -29,7 +29,7 @@ struct SubmitEIDRequestView: View {
 
   @InjectedObservable(\.submitEIDRequestFilesViewModel) private var viewModel: SubmitEIDRequestFilesViewModel
 
-  private func progressView() -> some View {
+  private var progressView: some View {
     ProgressView(
       value: viewModel.overallProgress,
       label: {},

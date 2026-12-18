@@ -9,11 +9,11 @@ public struct AsyncButton<Label: View>: View {
 
   public init(
     action: @escaping () async -> Void,
-    actionOptions: Set<AsyncActionOption> = Set(AsyncActionOption.allCases),
+    showsProgressView: Bool = true,
     @ViewBuilder label: @escaping () -> Label)
   {
     self.action = action
-    self.actionOptions = actionOptions
+    self.showsProgressView = showsProgressView
     self.label = label
   }
 
@@ -22,23 +22,17 @@ public struct AsyncButton<Label: View>: View {
   public var body: some View {
     Button(
       action: {
-        if actionOptions.contains(.disableButton) {
-          isDisabled = true
-        }
-
-        if actionOptions.contains(.showProgressView) {
-          showProgressView = true
-        }
+        guard !isRunning else { return }
+        isRunning = true
 
         Task {
           await action()
-          isDisabled = false
-          showProgressView = false
+          isRunning = false
         }
       },
       label: {
         HStack {
-          if showProgressView {
+          if isRunning, showsProgressView {
             ProgressView()
               .controlSize(.regular)
           } else {
@@ -47,27 +41,18 @@ public struct AsyncButton<Label: View>: View {
         }
         .frame(maxWidth: .infinity)
       })
-      .disabled(isDisabled)
+      .disabled(isRunning)
   }
 
   // MARK: Internal
 
   var action: () async -> Void
-  var actionOptions = Set(AsyncActionOption.allCases)
+  var showsProgressView = true
 
   @ViewBuilder var label: () -> Label
 
   // MARK: Private
 
-  @State private var isDisabled = false
-  @State private var showProgressView = false
+  @State private var isRunning = false
 
-}
-
-// MARK: - AsyncActionOption
-
-public enum AsyncActionOption: CaseIterable {
-  case disableButton
-  case showProgressView
-  case handleError
 }

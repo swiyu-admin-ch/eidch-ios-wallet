@@ -14,22 +14,9 @@ import SwiftUI
 @Observable
 final class ScanDocumentViewModel: ViewModel, Vibrating {
 
-  // MARK: Lifecycle
-
-  override init() {
-    super.init()
-    avBeam.messageDelegate = self
-    avBeam.scanDocumentDelegate = self
-  }
-
   // MARK: Internal
 
-  enum StateView: Equatable {
-    case loading
-    case camera
-  }
-
-  var state = StateView.loading
+  var isLoading = true
   var isNotificationPresented = false
   var notification: AVBeamNotification?
   var buttonState = RecordingState.initial
@@ -38,7 +25,6 @@ final class ScanDocumentViewModel: ViewModel, Vibrating {
   @ObservationIgnored @Injected(\.avBeam) var avBeam: AVBeamProtocol
 
   var scanFrame = CGRect.zero
-
   var scanningState = ScanningState.recto
 
   var overlayImage: (front: Image, back: Image) {
@@ -54,7 +40,7 @@ final class ScanDocumentViewModel: ViewModel, Vibrating {
 
   var title: String {
     switch (context.identityType, scanningState) {
-    case (.passport, _): L10n.eidRequestMrzScannerPassportScreenTitle
+    case (.passport, _): L10n.eidRequestDocScanPassportScreenTitle
     case (_, .recto): L10n.tkEidRequestMrzScannerRecto
     case (_, .verso): L10n.tkEidRequestMrzScannerVerso
     }
@@ -69,45 +55,23 @@ final class ScanDocumentViewModel: ViewModel, Vibrating {
     }
   }
 
-  func checkInitializationState() {
-    switch avBeam.state {
-    case .notInitialized:
-      avBeam.shutdown()
-
-      do {
-        let config = AVBeamInitConfig(appId: avBeamAppID)
-        try avBeam.initialize(using: config)
-      } catch {
-        handleError(error)
-      }
-
-    case .initializing:
-      state = .loading
-
-    case .initialized:
-      startCamera()
-    }
-  }
-
-  func cancelInitialization(_ navigator: Navigator) {
-    avBeam.shutdown()
-    navigator.returnToCheckpointSafely(EIDRequestCheckpoints.scanDocumentInformation)
-  }
-
   func stop() {
     avBeam.stopScanDocument()
     try? avBeam.stopCamera()
+
+    avBeam.messageDelegate = nil
+    avBeam.scanDocumentDelegate = nil
   }
 
   func startCamera() {
+    avBeam.messageDelegate = self
+    avBeam.scanDocumentDelegate = self
+
     let avBeam = avBeam
 
     Task.detached { [weak self] in
       do {
         try avBeam.startCamera()
-        await MainActor.run {
-          self?.state = .camera
-        }
       } catch {
         await MainActor.run {
           self?.handleError(error)
@@ -167,7 +131,6 @@ final class ScanDocumentViewModel: ViewModel, Vibrating {
 
   @ObservationIgnored @Injected(\.cameraAccessibilityFeedback) private var cameraAccessibilityFeedback
   @ObservationIgnored @Injected(\.scanDelay) private var scanDelay
-  @ObservationIgnored @Injected(\.avBeamAppID) private var avBeamAppID
   @ObservationIgnored @Injected(\.eidRequestContext) private var context
   @ObservationIgnored @Injected(\.eidRequestFlowCoordinator) private var coordinator
   @ObservationIgnored @Injected(\.updateInputFileUseCase) private var updateInputFileUseCase: UpdateInputFileUseCaseProtocol
@@ -214,15 +177,13 @@ extension ScanDocumentViewModel: AVBeamMessageDelegate {
 
   func didReceiveNotification(notification: AVBeamNotification) {
     switch notification {
-    case .initialized:
-      startCamera()
-
     case .idDetectionDone,
          .idDocNotMatched,
          .idRecognitionStopped:
       break
 
     case .streamingStarted:
+      isLoading = false
       buttonState = .initial
 
     case .idDocMatched:
@@ -239,6 +200,7 @@ extension ScanDocumentViewModel: AVBeamMessageDelegate {
     default:
       isNotificationPresented = true
       self.notification = notification
+      cameraAccessibilityFeedback.announceCameraStatus(notification.localizedDescription)
     }
   }
 

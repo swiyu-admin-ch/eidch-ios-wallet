@@ -77,7 +77,7 @@ extension EIDRequestErrorType {
     case .critical(let error):
       ErrorDataset(
         [
-          .hero(image: error.image),
+          .hero(error.image),
           .title(error.title),
           .body(error.content),
           .captionErrorCode(AppErrorEvent(from: error)),
@@ -88,7 +88,7 @@ extension EIDRequestErrorType {
     case .error(let error, let action):
       ErrorDataset(
         [
-          .hero(image: error.image),
+          .hero(error.image),
           .title(error.title),
           .body(error.content),
           .captionErrorCode(AppErrorEvent(from: error)),
@@ -163,7 +163,7 @@ extension EIDRequestErrorType {
         ],
         actions: [
           .primary(L10n.tkEidRequestNfcScanErrorButtonRetry, retryAction),
-          .secondary(L10n.tkPushNotificationPermissionSecondaryButton, skipAction),
+          .secondary(L10n.eidRequestPushNotificationPermissionSkipButton, skipAction),
         ])
     }
   }

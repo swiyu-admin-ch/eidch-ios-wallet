@@ -15,6 +15,8 @@ public struct Toast: Equatable {
 
   public let message: String
 
+  // MARK: Internal
+
   struct Config {
     let foregroundColor: Color
     let backgroundColor: Color
@@ -22,6 +24,7 @@ public struct Toast: Equatable {
     let position: ToastPosition
     let verticalPadding: Double
     let dismissOnTap: Bool
+    let announces: Bool
   }
 }
 
@@ -35,7 +38,8 @@ extension View {
     position: ToastPosition = .bottom,
     type: ToastType = .success,
     dismissOnTap: Bool = true,
-    duration: TimeInterval? = 3)
+    duration: TimeInterval? = 3,
+    announces: Bool = true)
     -> some View
   {
     let config = Toast.Config(
@@ -44,7 +48,8 @@ extension View {
       duration: duration,
       position: position,
       verticalPadding: verticalPadding,
-      dismissOnTap: dismissOnTap)
+      dismissOnTap: dismissOnTap,
+      announces: announces)
 
     return ZStack {
       self

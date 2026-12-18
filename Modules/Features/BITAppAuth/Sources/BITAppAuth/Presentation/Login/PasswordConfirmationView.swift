@@ -27,7 +27,7 @@ public struct PasswordConfirmationView: View {
       placeholder: L10n.globalPasswordBody,
       accessibilityLabel: L10n.tkLoginPasswordAlt,
       message: message,
-      errorMessage: viewModel.attempts > 0 ? viewModel.inputFieldMessage : nil,
+      errorMessage: viewModel.inputFieldMessage,
       attempts: viewModel.attempts,
       isSubmitEnabled: !viewModel.pinCode.isEmpty && viewModel.state == .loginPassword,
       onSubmit: viewModel.pinCodeAuthentication)

@@ -1,5 +1,7 @@
 import BITAVWrapper
 import BITEIDRequestShared
+
+// swiftlint:disable:next no_l10n_in_domain
 import BITL10n
 import FactoryKit
 import Foundation
@@ -37,14 +39,12 @@ struct AVBeamNFCConfigurator: AVBeamNFCConfiguratorProtocol {
 
   // MARK: Private
 
-  private static let scanResultXmlFileName = "result.xml"
-
   @Injected(\.avSocketUrl) private var avSocketUrl
   @Injected(\.eIDRequestCaseRepository) private var eIDRequestCaseRepository: EIDRequestCaseRepositoryProtocol
 
   private func fetchDocumentScanResultFiles(for caseId: String) async throws -> [AVBeamFile] {
     let scanResultJsonFile = try await eIDRequestCaseRepository.getFile(forRequestCaseId: caseId, name: EIDRequestCaseFile.resultJsonFileName, category: .documentScan)
-    let scanResultXmlFile = try await eIDRequestCaseRepository.getFile(forRequestCaseId: caseId, name: Self.scanResultXmlFileName, category: .documentScan)
+    let scanResultXmlFile = try await eIDRequestCaseRepository.getFile(forRequestCaseId: caseId, name: EIDRequestCaseFile.resultXmlFileName, category: .documentScan)
 
     let jsonFile = AVBeamFile(scanResultJsonFile)
     let xmlFile = AVBeamFile(scanResultXmlFile)

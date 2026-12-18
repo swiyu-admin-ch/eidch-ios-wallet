@@ -16,7 +16,7 @@ extension CredentialGeneratorContext {
       issuerDisplays: [CredentialIssuerDisplay(
         id: UUID(),
         image: nil)],
-      rawCredentialData: RawCredentialData())
+      medias: [])
   }
 }
 

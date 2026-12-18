@@ -11,7 +11,7 @@ struct AuthorizationRequestTests {
 
   // MARK: Internal
 
-  struct ValidationCase: Sendable {
+  struct ValidationCase {
     let data: Data
     let expected: AuthorizationRequestDecodingError
   }
@@ -22,11 +22,11 @@ struct AuthorizationRequestTests {
 
     let authorizationRequest = try decoder.decode(AuthorizationRequest.self, from: data)
 
-    #expect(authorizationRequest.dcqlQuery.credentials?.count == 1)
+    #expect(authorizationRequest.dcqlQuery == nil)
     #expect(authorizationRequest.identityTrustStatement?.payload.entityNames.getAllDisplays().count == 3)
-    #expect(authorizationRequest.verificationQueryPublicStatement != nil)
+    #expect(authorizationRequest.verificationQueryPublicStatements.count == 1)
     #expect(authorizationRequest.scope == "com.example.credential_presentation")
-    #expect(authorizationRequest.protectedVerificationAuthorizationTrustStatement == nil)
+    #expect(authorizationRequest.protectedVerificationAuthorizationTrustStatements.isEmpty)
   }
 
   @Test
@@ -35,7 +35,8 @@ struct AuthorizationRequestTests {
 
     let authorizationRequest = try decoder.decode(AuthorizationRequest.self, from: data)
 
-    #expect(authorizationRequest.dcqlQuery.credentials?.count == 1)
+    #expect(authorizationRequest.dcqlQuery?.query.credentials?.count == 1)
+    #expect(authorizationRequest.verificationQueryPublicStatements.isEmpty)
     #expect(authorizationRequest.responseUri != nil)
     #expect(authorizationRequest.clientMetadata != nil)
     #expect(authorizationRequest.clientMetadata?.clientName != nil)
@@ -43,13 +44,15 @@ struct AuthorizationRequestTests {
   }
 
   @Test
-  func decodingAuthorizationRequestWithVerifiedAndUnverifiedQueryWithoutScope() throws {
-    let data = AuthorizationRequestJWS.Mock.verifiedAndUnverifiedQueryWithoutScope
+  func decodingMatchingQueriesWithoutScope_usesRequestQuery() throws {
+    let data = AuthorizationRequestJWS.Mock.matchingQueryData
 
     let authorizationRequest = try decoder.decode(AuthorizationRequest.self, from: data)
 
-    #expect(authorizationRequest.dcqlQuery.credentials?.count == 1)
-    #expect(authorizationRequest.verificationQueryPublicStatement == nil)
+    let statementQuery = try #require(authorizationRequest.verificationQueryPublicStatements.first?.payload.request.dcqlQuery.query)
+    #expect(authorizationRequest.dcqlQuery?.query == statementQuery)
+    #expect(authorizationRequest.dcqlQuery?.query !== statementQuery)
+    #expect(authorizationRequest.dcqlQuery?.query.credentials?.count == 1)
     #expect(authorizationRequest.scope == nil)
     #expect(authorizationRequest.responseUri != nil)
     #expect(authorizationRequest.clientMetadata != nil)
@@ -63,7 +66,7 @@ struct AuthorizationRequestTests {
 
     let authorizationRequest = try decoder.decode(AuthorizationRequest.self, from: data)
 
-    #expect(authorizationRequest.protectedVerificationAuthorizationTrustStatement != nil)
+    #expect(authorizationRequest.protectedVerificationAuthorizationTrustStatements.count == 1)
   }
 
   @Test
@@ -72,8 +75,9 @@ struct AuthorizationRequestTests {
 
     let authorizationRequest = try decoder.decode(AuthorizationRequest.self, from: data)
 
-    #expect(authorizationRequest.protectedVerificationAuthorizationTrustStatement != nil)
-    #expect(authorizationRequest.verificationQueryPublicStatement != nil)
+    #expect(authorizationRequest.identityTrustStatement == nil)
+    #expect(authorizationRequest.protectedVerificationAuthorizationTrustStatements.count == 2)
+    #expect(authorizationRequest.verificationQueryPublicStatements.count == 2)
   }
 
   @Test
@@ -81,7 +85,7 @@ struct AuthorizationRequestTests {
     let data = AuthorizationRequestJWS.Mock.unsupportedClientMetadata
     let authorizationRequest = try decoder.decode(AuthorizationRequest.self, from: data)
 
-    #expect(authorizationRequest.dcqlQuery.credentials?.count == 1)
+    #expect(authorizationRequest.dcqlQuery?.query.credentials?.count == 1)
     #expect(authorizationRequest.responseUri != nil)
     #expect(authorizationRequest.clientMetadata != nil)
     #expect(authorizationRequest.clientMetadata?.clientName == nil)
@@ -93,7 +97,7 @@ struct AuthorizationRequestTests {
     let data = AuthorizationRequestJWS.Mock.withoutClientMetadataData
     let authorizationRequest = try decoder.decode(AuthorizationRequest.self, from: data)
 
-    #expect(authorizationRequest.dcqlQuery.credentials?.count == 1)
+    #expect(authorizationRequest.dcqlQuery?.query.credentials?.count == 1)
     #expect(authorizationRequest.responseUri != nil)
     #expect(authorizationRequest.clientMetadata == nil)
   }
@@ -123,8 +127,8 @@ struct AuthorizationRequestTests {
 
     #expect(authorizationRequest.expectedOrigins == ["iso18013-5://test"])
     #expect(authorizationRequest.identityTrustStatement == nil)
-    #expect(authorizationRequest.protectedVerificationAuthorizationTrustStatement == nil)
-    #expect(authorizationRequest.verificationQueryPublicStatement == nil)
+    #expect(authorizationRequest.protectedVerificationAuthorizationTrustStatements.isEmpty)
+    #expect(authorizationRequest.verificationQueryPublicStatements.isEmpty)
   }
 
   @Test

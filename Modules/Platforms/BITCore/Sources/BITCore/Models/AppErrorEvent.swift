@@ -37,8 +37,14 @@ public struct AppErrorEvent: AnalyticsErrorEventProtocol, Equatable, Hashable {
     appError
   }
 
-  public func name(_ error: any CustomStringConvertible & Error, _ provider: any AnalyticsProviderProtocol.Type) -> String {
-    "\(displayCode): \(appError.failureReason ?? "No failure reason found")"
+  public func name(_ provider: any AnalyticsProviderProtocol.Type) -> String {
+    if case .unknown(let underlyingError) = appError as? CommonAppError {
+      let error = underlyingError as NSError
+      return "\(displayCode) \(error.domain) \(error.code)"
+    }
+
+    let caseName = String(describing: appError).prefix { $0 != "(" }
+    return "\(displayCode) \(type(of: appError)).\(caseName)"
   }
 
   public func hash(into hasher: inout Hasher) {

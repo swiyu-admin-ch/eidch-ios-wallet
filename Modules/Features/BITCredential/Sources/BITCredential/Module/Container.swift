@@ -1,3 +1,4 @@
+import BITActivity
 import BITCredentialShared
 import BITJWT
 import BITOpenID
@@ -10,16 +11,24 @@ extension Container {
 
   // MARK: Public
 
-  public var selectCredentialBundleItemUseCase: Factory<SelectCredentialBundleItemUseCaseProtocol> {
-    self { SelectCredentialBundleItemUseCase() }
-  }
-
-  public var rotateNextPresentableBundleItemUseCase: Factory<RotateNextPresentableBundleItemUseCaseProtocol> {
-    self { RotateNextPresentableBundleItemUseCase() }
+  public var checkAndUpdateCredentialStatusUseCase: Factory<CheckAndUpdateCredentialStatusUseCaseProtocol> {
+    self { CheckAndUpdateCredentialStatusUseCase() }
   }
 
   public var credentialExternalViewProvider: Factory<(any NavigationViewProviding<CredentialExternalDestinations>)?> {
     self { nil }
+  }
+
+  public var credentialRenderer: Factory<CredentialRendererProtocol> {
+    self { CredentialRenderer() }
+  }
+
+  public var activityActorDisplayRendererImplementation: Factory<ActivityActorDisplayRendererProtocol> {
+    self { ActivityActorDisplayRenderer() }
+  }
+
+  public var activityCredentialRendererImplementation: Factory<ActivityCredentialRendererProtocol> {
+    self { ActivityCredentialRenderer() }
   }
 
   // MARK: Internal
@@ -46,6 +55,18 @@ extension Container {
 
   var metadataCredentialGenerator: Factory<MetadataCredentialGeneratorProtocol> {
     self { MetadataCredentialGenerator() }
+  }
+
+  var metadataRenderer: Factory<MetadataRendererProtocol> {
+    self { MetadataRenderer() }
+  }
+
+  var ocaRenderer: Factory<OcaRendererProtocol> {
+    self { OcaRenderer() }
+  }
+
+  var issuerDisplayGenerator: Factory<IssuerDisplayGeneratorProtocol> {
+    self { IssuerDisplayGenerator() }
   }
 
   var ocaCredentialGenerator: Factory<OcaCredentialGeneratorProtocol> {
@@ -106,10 +127,6 @@ extension Container {
     self { GetCredentialListUseCase() }
   }
 
-  public var getCredentialUseCase: Factory<GetCredentialUseCaseProtocol> {
-    self { GetCredentialUseCase() }
-  }
-
   public var deleteCredentialUseCase: Factory<DeleteCredentialUseCaseProtocol> {
     self { DeleteCredentialUseCase() }
   }
@@ -138,6 +155,10 @@ extension Container {
     self { AcceptCredentialUseCase() }
   }
 
+  public var getCredentialDetailUseCase: Factory<GetCredentialDetailUseCaseProtocol> {
+    self { GetCredentialDetailUseCase() }
+  }
+
   // MARK: Internal
 
   var protectedIssuanceValidator: Factory<ProtectedIssuanceValidatorProtocol> {
@@ -150,10 +171,6 @@ extension Container {
 
   var valueTypeResolver: Factory<ValueTypeResolverProtocol> {
     self { ValueTypeResolver() }
-  }
-
-  var checkAndUpdateCredentialStatusUseCase: Factory<CheckAndUpdateCredentialStatusUseCaseProtocol> {
-    self { CheckAndUpdateCredentialStatusUseCase() }
   }
 
   var refreshDeferredCredentialUseCase: Factory<RefreshDeferredCredentialUseCaseProtocol> {
@@ -196,6 +213,10 @@ extension Container {
 
   public var credentialRepository: Factory<CredentialRepositoryProtocol> {
     self { CredentialRepository() }
+  }
+
+  public var presentationRepository: Factory<PresentationRepositoryProtocol> {
+    self { PresentationRepository() }
   }
 
 }

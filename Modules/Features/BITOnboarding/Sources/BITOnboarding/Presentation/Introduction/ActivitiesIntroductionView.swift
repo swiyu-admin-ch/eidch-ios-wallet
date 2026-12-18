@@ -16,21 +16,18 @@ struct ActivitiesIntroductionView: View {
   }
 
   var body: some View {
-    InformationView(
-      image: Assets.history.swiftUIImage,
-      backgroundImage: ThemingAssets.Gradient.gradient6.swiftUIImage,
-      content: {
-        DefaultInformationContentView(
-          primary: L10n.tkOnboardingIntroductionStepActivitiesPrimary,
-          secondary: L10n.tkOnboardingIntroductionStepActivitiesSecondary)
-      },
-      footer: {
-        DefaultInformationFooterView(
-          primaryButtonLabel: L10n.tkGlobalContinue,
-          primaryButtonAction: { navigator.navigate(to: OnboardingDestinations.credentialIntroduction) })
-      })
-      .accessibilityElement(children: .contain)
-      .accessibilityIdentifier(AccessibilityIdentifier.content.rawValue)
+    InformationView {
+      InformationHero(image: Assets.history.swiftUIImage, background: .image(ThemingAssets.Gradient.gradient6.swiftUIImage))
+    } content: {
+      InformationTitle(L10n.tkOnboardingIntroductionStepActivitiesPrimary)
+      InformationBody(L10n.tkOnboardingIntroductionStepActivitiesSecondary)
+    } actions: {
+      InformationButton(L10n.tkGlobalContinue) {
+        navigator.navigate(to: OnboardingDestinations.credentialIntroduction)
+      }
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier(AccessibilityIdentifier.content.rawValue)
   }
 
   // MARK: Private

@@ -12,12 +12,6 @@ public struct ClusterDisplay: Codable, Hashable, Equatable, DisplayLocalizable, 
     self.name = name
   }
 
-  public init(_ entity: CredentialClaimClusterDisplayEntity) {
-    id = entity.id
-    locale = entity.locale
-    name = entity.name
-  }
-
   public init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     id = try container.decode(UUID.self, forKey: .id)

@@ -1,4 +1,5 @@
 // swiftlint:disable implicitly_unwrapped_optional
+import BITL10n
 import FactoryKit
 import FactoryTesting
 import Foundation
@@ -82,7 +83,7 @@ struct PinCodeConfirmationViewModelTests {
 
     #expect(viewModel.pinCode == "111111")
     #expect(viewModel.attempts == 1)
-    #expect(viewModel.errorMessage != nil)
+    #expect(viewModel.errorMessage == L10n.tkGlobalPasswordInputErrorIncorrect(4, ""))
 
     #expect(viewModel.destination == nil)
     #expect(!viewModel.isAttemptsLimitReached)
@@ -125,7 +126,7 @@ struct PinCodeConfirmationViewModelTests {
     #expect(viewModel.attempts == 2)
 
     #expect(viewModel.isAttemptsLimitReached)
-    #expect(spyDelegate.didTryTooManyAttemptsCalled)
+    #expect(spyDelegate.didTryTooManyAttemptsDisplayCodeReceivedDisplayCode == "")
   }
 
   @Test(arguments: ["", "12345", " 12345", " 12345 ", "123 4"])

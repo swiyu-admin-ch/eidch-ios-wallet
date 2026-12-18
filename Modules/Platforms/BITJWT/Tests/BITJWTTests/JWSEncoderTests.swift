@@ -33,7 +33,7 @@ final class JWSEncoderTests: XCTestCase {
       fatalError("Failed to parse JWK")
     }
     XCTAssertEqual(jwk, try JWK(from: publicKey))
-    XCTAssertNoThrow(try JWSSignatureValidator().validate(decoded, with: jwk))
+    XCTAssertNoThrow(try JWSSignatureValidator().validate(decoded.rawJWS, with: jwk))
   }
 
   func testEncode_EncodePayloadAndDecodeNoneKeyEncodingStrategy_PayloadAndHeaderFieldsMatch() throws {

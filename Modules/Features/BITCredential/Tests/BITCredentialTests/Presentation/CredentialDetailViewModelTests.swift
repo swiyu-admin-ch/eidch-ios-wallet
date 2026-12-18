@@ -1,3 +1,4 @@
+import BITCore
 import Combine
 import FactoryKit
 import NavigatorUI
@@ -25,6 +26,7 @@ final class CredentialDetailViewModelTests: XCTestCase {
     createSuccessState()
 
     viewModel = CredentialDetailViewModel(mockVerifiableCredential.id, getActivityHistoryEnabledSubject: getActivityHistoryEnabledSubjectUseCaseSpy)
+    await deliverPendingHistorySettingValue()
   }
 
   override func tearDown() async throws {
@@ -53,7 +55,7 @@ final class CredentialDetailViewModelTests: XCTestCase {
   }
 
   func testOnAppear_withDeferredCredential_doNothing() async {
-    getCredentialUseCaseSpy.callAsFunctionIdReturnValue = mockDeferredCredential
+    getCredentialDetailUseCaseSpy.callAsFunctionIdReturnValue = mockDeferredCredential
     viewModel = CredentialDetailViewModel(mockDeferredCredential.id, getActivityHistoryEnabledSubject: getActivityHistoryEnabledSubjectUseCaseSpy)
 
     await viewModel.onAppear()
@@ -67,7 +69,7 @@ final class CredentialDetailViewModelTests: XCTestCase {
   func testOnAppear_withVerifiableCredential_argumentsPassed() async {
     await viewModel.onAppear()
 
-    XCTAssertEqual(getCredentialUseCaseSpy.callAsFunctionIdReceivedId, mockVerifiableCredential.id)
+    XCTAssertEqual(getCredentialDetailUseCaseSpy.callAsFunctionIdReceivedId, mockVerifiableCredential.id)
     XCTAssertEqual(getCredentialActivitiesUseCaseSpy.callAsFunctionForLimitReceivedArguments?.credentialId, mockVerifiableCredential.id)
     XCTAssertEqual(getCredentialActivitiesUseCaseSpy.callAsFunctionForLimitReceivedArguments?.limit, 2)
     XCTAssertEqual(checkAndUpdateCredentialStatusUseCaseSpy.callAsFunctionForReceivedCredential, mockVerifiableCredential)
@@ -76,20 +78,20 @@ final class CredentialDetailViewModelTests: XCTestCase {
   }
 
   func testOnAppear_refreshesCredentialFromDatabaseBeforeUpdatingStatus() async {
-    getCredentialUseCaseSpy.callAsFunctionIdReturnValue = updatemockVerifiableCredential
+    getCredentialDetailUseCaseSpy.callAsFunctionIdReturnValue = updatemockVerifiableCredential
     checkAndUpdateCredentialStatusUseCaseSpy.callAsFunctionForReturnValue = updatemockVerifiableCredential
 
     await viewModel.onAppear()
 
-    XCTAssertEqual(getCredentialUseCaseSpy.callAsFunctionIdCallsCount, 1)
-    XCTAssertEqual(getCredentialUseCaseSpy.callAsFunctionIdReceivedId, mockVerifiableCredential.id)
+    XCTAssertEqual(getCredentialDetailUseCaseSpy.callAsFunctionIdCallsCount, 1)
+    XCTAssertEqual(getCredentialDetailUseCaseSpy.callAsFunctionIdReceivedId, mockVerifiableCredential.id)
     XCTAssertEqual(checkAndUpdateCredentialStatusUseCaseSpy.callAsFunctionForReceivedCredential, updatemockVerifiableCredential)
     XCTAssertEqual(viewModel.credential as? VerifiableCredential, updatemockVerifiableCredential)
     XCTAssertNil(viewModel.errorEvent)
   }
 
   func testOnAppear_getCredentialThrows_logsAndShowsError() async {
-    getCredentialUseCaseSpy.callAsFunctionIdThrowableError = TestingError.error
+    getCredentialDetailUseCaseSpy.callAsFunctionIdThrowableError = TestingError.error
 
     await viewModel.onAppear()
 
@@ -121,7 +123,7 @@ final class CredentialDetailViewModelTests: XCTestCase {
   }
 
   func testOnRefresh_withDeferredCredential_doNothing() async {
-    getCredentialUseCaseSpy.callAsFunctionIdReturnValue = mockDeferredCredential
+    getCredentialDetailUseCaseSpy.callAsFunctionIdReturnValue = mockDeferredCredential
     viewModel = CredentialDetailViewModel(mockDeferredCredential.id, getActivityHistoryEnabledSubject: getActivityHistoryEnabledSubjectUseCaseSpy)
     await viewModel.onAppear()
 
@@ -165,10 +167,81 @@ final class CredentialDetailViewModelTests: XCTestCase {
     }
   }
 
-  func testHandleCredentialRefreshed_updatesCredentialAndShowsToast() {
-    viewModel.handleCredentialRefreshed(updatemockVerifiableCredential)
+  func testOnAppear_loadsTheCredentialDetailOnce() async {
+    let loaded = withClusters([CredentialClaimCluster.Mock.singleLevel], of: mockVerifiableCredential)
+    getCredentialDetailUseCaseSpy.callAsFunctionIdReturnValue = loaded
+    checkAndUpdateCredentialStatusUseCaseSpy.callAsFunctionForClosure = { $0 }
 
-    XCTAssertEqual(viewModel.credential as? VerifiableCredential, updatemockVerifiableCredential)
+    await viewModel.onAppear()
+
+    XCTAssertEqual(getCredentialDetailUseCaseSpy.callAsFunctionIdCallsCount, 1)
+    XCTAssertEqual(viewModel.credential as? VerifiableCredential, loaded)
+  }
+
+  func testOnAppear_statusChanged_reloadsTheCredentialDetail() async {
+    let reloaded = withClusters([CredentialClaimCluster.Mock.singleLevel], of: Self.withEveryBundleItem(of: mockVerifiableCredential, in: .revoked))
+    checkAndUpdateCredentialStatusUseCaseSpy.callAsFunctionForClosure = { [getCredentialDetailUseCaseSpy] credential in
+      getCredentialDetailUseCaseSpy?.callAsFunctionIdReturnValue = reloaded
+      var checked = Self.withEveryBundleItem(of: credential, in: .revoked)
+      checked.displays = []
+      checked.clusters = []
+      return checked
+    }
+
+    await viewModel.onAppear()
+
+    XCTAssertEqual(getCredentialDetailUseCaseSpy.callAsFunctionIdCallsCount, 2)
+    XCTAssertEqual(viewModel.credential as? VerifiableCredential, reloaded)
+  }
+
+  func testOnAppear_presentableItemChanged_reloadsTheCredentialDetail() async {
+    let reloaded = withClusters([CredentialClaimCluster.Mock.singleLevel], of: VerifiableCredential.Mock.diploma)
+    checkAndUpdateCredentialStatusUseCaseSpy.callAsFunctionForClosure = { [getCredentialDetailUseCaseSpy] credential in
+      getCredentialDetailUseCaseSpy?.callAsFunctionIdReturnValue = reloaded
+      var checked = credential
+      checked.nextPresentableBundleItemId = UUID()
+      return checked
+    }
+
+    await viewModel.onAppear()
+
+    XCTAssertEqual(getCredentialDetailUseCaseSpy.callAsFunctionIdReceivedInvocations, [mockVerifiableCredential.id, mockVerifiableCredential.id])
+    XCTAssertEqual(viewModel.credential as? VerifiableCredential, reloaded)
+  }
+
+  func testOnAppear_statusChangedAndReloadFails_keepsTheLoadedCredential() async {
+    var checked = mockVerifiableCredential
+    checked.nextPresentableBundleItemId = UUID()
+    checkAndUpdateCredentialStatusUseCaseSpy.callAsFunctionForClosure = { [getCredentialDetailUseCaseSpy] _ in
+      getCredentialDetailUseCaseSpy?.callAsFunctionIdThrowableError = TestingError.error
+      return checked
+    }
+
+    await viewModel.onAppear()
+
+    XCTAssertEqual(viewModel.credential as? VerifiableCredential, mockVerifiableCredential)
+    XCTAssertNil(viewModel.errorEvent)
+  }
+
+  func testHandleCredentialRefreshed_reloadsTheCredentialDetail() async {
+    let reloaded = withClusters([CredentialClaimCluster.Mock.singleLevel], of: mockVerifiableCredential)
+    getCredentialDetailUseCaseSpy.callAsFunctionIdReturnValue = reloaded
+
+    await viewModel.handleCredentialRefreshed()
+
+    XCTAssertEqual(getCredentialDetailUseCaseSpy.callAsFunctionIdReceivedId, mockVerifiableCredential.id)
+    XCTAssertEqual(viewModel.credential as? VerifiableCredential, reloaded)
+    XCTAssertEqual(viewModel.toast, Toast(L10n.tkDisplayrefreshNotificationSuccess))
+  }
+
+  func testHandleCredentialRefreshed_reloadFails_keepsTheShownCredential() async {
+    checkAndUpdateCredentialStatusUseCaseSpy.callAsFunctionForClosure = { $0 }
+    await viewModel.onAppear()
+    getCredentialDetailUseCaseSpy.callAsFunctionIdThrowableError = TestingError.error
+
+    await viewModel.handleCredentialRefreshed()
+
+    XCTAssertEqual(viewModel.credential as? VerifiableCredential, mockVerifiableCredential)
     XCTAssertEqual(viewModel.toast, Toast(L10n.tkDisplayrefreshNotificationSuccess))
   }
 
@@ -211,14 +284,61 @@ final class CredentialDetailViewModelTests: XCTestCase {
 
   func testGetActivityHistoryEnabledSubjectReceive_newValue_setsValueAndFetchesActivities() async {
     await viewModel.onAppear()
-    XCTAssertEqual(getCredentialActivitiesUseCaseSpy.callAsFunctionForLimitCallsCount, 1)
+    let loadsBefore = getCredentialActivitiesUseCaseSpy.callAsFunctionForLimitCallsCount
+    let reloaded = expectation(description: "activities reloaded")
+    getCredentialActivitiesUseCaseSpy.callAsFunctionForLimitClosure = { _, _ in
+      reloaded.fulfill()
+      return []
+    }
 
     subjectMock.send(false)
 
-    try? await Task.sleep(nanoseconds: 1_000_000)
-
+    await fulfillment(of: [reloaded], timeout: 1)
     XCTAssertFalse(viewModel.isActivityHistoryEnabled)
+    XCTAssertEqual(getCredentialActivitiesUseCaseSpy.callAsFunctionForLimitCallsCount, loadsBefore + 1)
+  }
+
+  func testHistoryChangedWhileAnEarlierLoadRuns_keepsOnlyTheLatestLoad() async {
+    let firstLoadStarted = expectation(description: "first load started")
+    let latestLoadStarted = expectation(description: "latest load started")
+    let (firstLoadRelease, firstLoadReleaser) = AsyncStream<Void>.makeStream()
+    getCredentialActivitiesUseCaseSpy.callAsFunctionForLimitClosure = { [getCredentialActivitiesUseCaseSpy, activitiesMock] _, _ in
+      guard getCredentialActivitiesUseCaseSpy?.callAsFunctionForLimitCallsCount == 1 else {
+        latestLoadStarted.fulfill()
+        return []
+      }
+      firstLoadStarted.fulfill()
+      for await _ in firstLoadRelease {}
+      return activitiesMock
+    }
+
+    let appear = Task { await viewModel.onAppear() }
+    await fulfillment(of: [firstLoadStarted], timeout: 1)
+    subjectMock.send(false)
+    await fulfillment(of: [latestLoadStarted], timeout: 1)
+    firstLoadReleaser.finish()
+    await appear.value
+
     XCTAssertEqual(getCredentialActivitiesUseCaseSpy.callAsFunctionForLimitCallsCount, 2)
+    XCTAssertTrue(viewModel.activities.isEmpty)
+  }
+
+  func testScreenLeftWhileTheActivitiesLoad_keepsThemEmpty() async {
+    let loadStarted = expectation(description: "load started")
+    let (loadRelease, loadReleaser) = AsyncStream<Void>.makeStream()
+    getCredentialActivitiesUseCaseSpy.callAsFunctionForLimitClosure = { [activitiesMock] _, _ in
+      loadStarted.fulfill()
+      for await _ in loadRelease {}
+      return activitiesMock
+    }
+
+    let appear = Task { await viewModel.onAppear() }
+    await fulfillment(of: [loadStarted], timeout: 1)
+    appear.cancel()
+    loadReleaser.finish()
+    await appear.value
+
+    XCTAssertTrue(viewModel.activities.isEmpty)
   }
 
   func testWillResignActive_resetsDeleteAlert() async {
@@ -230,12 +350,34 @@ final class CredentialDetailViewModelTests: XCTestCase {
     XCTAssertFalse(viewModel.isDeleteCredentialAlertPresented)
   }
 
-  func testIssuerReport_whenNonComplianceReportIsDisabled_isNil() async {
+  func testIssuerReport_whenNonComplianceReportIsDisabled_isUnavailable() async {
     let viewModel = makeViewModel(isNonComplianceReportEnabled: false)
 
     await viewModel.onAppear()
+    let report = await viewModel.issuerReport()
 
-    XCTAssertNil(viewModel.destination)
+    XCTAssertFalse(viewModel.isIssuerReportAvailable)
+    XCTAssertNil(report)
+    XCTAssertFalse(credentialRepositorySpy.getIdCalled)
+  }
+
+  func testIssuerReport_whenNonComplianceReportIsEnabled_isAvailable() async {
+    let viewModel = makeViewModel(isNonComplianceReportEnabled: true)
+
+    await viewModel.onAppear()
+
+    XCTAssertTrue(viewModel.isIssuerReportAvailable)
+  }
+
+  func testIssuerReport_forDeferredCredential_isUnavailable() async {
+    getCredentialDetailUseCaseSpy.callAsFunctionIdReturnValue = mockDeferredCredential
+    let viewModel = makeViewModel(isNonComplianceReportEnabled: true)
+
+    await viewModel.onAppear()
+    let report = await viewModel.issuerReport()
+
+    XCTAssertFalse(viewModel.isIssuerReportAvailable)
+    XCTAssertNil(report)
   }
 
   func testIssuerReport_whenNonComplianceReportIsEnabled_forwardsTheCredentialIssuerIdentity() async throws {
@@ -243,36 +385,41 @@ final class CredentialDetailViewModelTests: XCTestCase {
 
     await viewModel.onAppear()
 
-    let evidence = try issuerReport(of: viewModel).evidence
+    let evidence = try await issuerReport(of: viewModel).evidence
     XCTAssertEqual(evidence.issuerDid, updatemockVerifiableCredential.issuer)
     XCTAssertEqual(evidence.issuerUrl, updatemockVerifiableCredential.issuerUrl.absoluteString)
     XCTAssertEqual(evidence.createdAt, updatemockVerifiableCredential.createdAt)
   }
 
   func testIssuerReport_forwardsTheRetainedIssuerMetadataAndIssuedCredential() async throws {
-    let credential = try makeCredential(
-      rawCredentialData: RawCredentialData(rawOIDMetadata: Data("metadata-jws".utf8), rawOcaBundle: Data("oca-bundle".utf8)),
+    var credential = try makeCredential(
       bundleItems: [BundleItem(payload: Data("issued-credential".utf8))],
       issuerDisplays: [CredentialIssuerDisplay(locale: "en", name: "Issuer name", image: Data("logo".utf8))])
-    checkAndUpdateCredentialStatusUseCaseSpy.callAsFunctionForReturnValue = credential
+    credential.media = [
+      CredentialMedia(kind: .issuerMetadata, mimeType: MimeType.jwt.rawValue, data: Data("metadata-jws".utf8)),
+      CredentialMedia(kind: .ocaBundle, mimeType: MimeType.json.rawValue, data: Data("oca-bundle".utf8)),
+    ]
+    getCredentialDetailUseCaseSpy.callAsFunctionIdReturnValue = credential
+    checkAndUpdateCredentialStatusUseCaseSpy.callAsFunctionForClosure = { $0 }
     let viewModel = makeViewModel(isNonComplianceReportEnabled: true)
 
     await viewModel.onAppear()
 
-    let evidence = try issuerReport(of: viewModel).evidence
+    let evidence = try await issuerReport(of: viewModel).evidence
     XCTAssertEqual(evidence.signedMetadataJwt, "metadata-jws")
     XCTAssertEqual(evidence.ocaBundle, "oca-bundle")
     XCTAssertEqual(evidence.issuedCredential, "issued-credential")
   }
 
   func testIssuerReport_whenTheCredentialRetainedNoIssuerMetadata_leavesItAbsent() async throws {
-    let credential = try makeCredential(rawCredentialData: nil, bundleItems: [], issuerDisplays: [])
-    checkAndUpdateCredentialStatusUseCaseSpy.callAsFunctionForReturnValue = credential
+    let credential = try makeCredential(bundleItems: [], issuerDisplays: [])
+    getCredentialDetailUseCaseSpy.callAsFunctionIdReturnValue = credential
+    checkAndUpdateCredentialStatusUseCaseSpy.callAsFunctionForClosure = { $0 }
     let viewModel = makeViewModel(isNonComplianceReportEnabled: true)
 
     await viewModel.onAppear()
 
-    let evidence = try issuerReport(of: viewModel).evidence
+    let evidence = try await issuerReport(of: viewModel).evidence
     XCTAssertNil(evidence.signedMetadataJwt)
     XCTAssertNil(evidence.ocaBundle)
     XCTAssertNil(evidence.issuedCredential)
@@ -280,15 +427,15 @@ final class CredentialDetailViewModelTests: XCTestCase {
 
   func testIssuerReport_forwardsTheResolvedIssuerDisplayAsTheReportedActor() async throws {
     let credential = try makeCredential(
-      rawCredentialData: nil,
       bundleItems: [],
       issuerDisplays: [CredentialIssuerDisplay(locale: "en", name: "Issuer name", image: Data("logo".utf8))])
-    checkAndUpdateCredentialStatusUseCaseSpy.callAsFunctionForReturnValue = credential
+    getCredentialDetailUseCaseSpy.callAsFunctionIdReturnValue = credential
+    checkAndUpdateCredentialStatusUseCaseSpy.callAsFunctionForClosure = { $0 }
     let viewModel = makeViewModel(isNonComplianceReportEnabled: true)
 
     await viewModel.onAppear()
 
-    let actor = try issuerReport(of: viewModel).actor
+    let actor = try await issuerReport(of: viewModel).actor
     XCTAssertEqual(actor?.name, "Issuer name")
     XCTAssertEqual(actor?.image, Data("logo".utf8))
   }
@@ -297,7 +444,7 @@ final class CredentialDetailViewModelTests: XCTestCase {
 
   private let mockVerifiableCredential = VerifiableCredential.Mock.sample
   private let mockDeferredCredential = DeferredCredential.Mock.sample
-  private let updatemockVerifiableCredential = VerifiableCredential.Mock.diploma
+  private let updatemockVerifiableCredential = CredentialDetailViewModelTests.withEveryBundleItem(of: VerifiableCredential.Mock.sample, in: .revoked)
   private let credentialDisplayMock = CredentialDisplay.Mock.lightEnglish
   private let activitiesMock: [ActivityListItem] = [.Mock.issuance, .Mock.acceptedPresentation]
   private let themeMock = "light"
@@ -308,17 +455,37 @@ final class CredentialDetailViewModelTests: XCTestCase {
 
   private var analytics: AnalyticsProtocolSpy!
   private var deleteCredentialUseCaseSpy: DeleteCredentialUseCaseProtocolSpy!
+  private var credentialRepositorySpy: CredentialRepositoryProtocolSpy!
   private var checkAndUpdateCredentialStatusUseCaseSpy: CheckAndUpdateCredentialStatusUseCaseProtocolSpy!
-  private var getCredentialUseCaseSpy: GetCredentialUseCaseProtocolSpy!
+  private var getCredentialDetailUseCaseSpy: GetCredentialDetailUseCaseProtocolSpy!
   private var getCredentialDisplayUseCaseSpy: GetCredentialDisplayUseCaseProtocolSpy!
   private var getCredentialActivitiesUseCaseSpy: GetCredentialActivitiesUseCaseProtocolSpy!
   private var getActivityHistoryEnabledSubjectUseCaseSpy: GetActivityHistoryEnabledSubjectUseCaseProtocolSpy!
 
+  nonisolated private static func withEveryBundleItem(of credential: VerifiableCredential, in status: CredentialStatus) -> VerifiableCredential {
+    var credential = credential
+    credential.bundleItems = credential.bundleItems.map { item in
+      var item = item
+      item.status = status
+      return item
+    }
+    return credential
+  }
+
   // swiftlint:enable implicitly_unwrapped_optional
 
+  private func deliverPendingHistorySettingValue() async {
+    await withCheckedContinuation { continuation in
+      DispatchQueue.main.async { continuation.resume() }
+    }
+  }
+
   private func createSuccessState() {
-    getCredentialUseCaseSpy.callAsFunctionIdReturnValue = mockVerifiableCredential
-    checkAndUpdateCredentialStatusUseCaseSpy.callAsFunctionForReturnValue = updatemockVerifiableCredential
+    getCredentialDetailUseCaseSpy.callAsFunctionIdReturnValue = mockVerifiableCredential
+    checkAndUpdateCredentialStatusUseCaseSpy.callAsFunctionForClosure = { [getCredentialDetailUseCaseSpy, updatemockVerifiableCredential] _ in
+      getCredentialDetailUseCaseSpy?.callAsFunctionIdReturnValue = updatemockVerifiableCredential
+      return updatemockVerifiableCredential
+    }
     deleteCredentialUseCaseSpy.executeClosure = { _ in }
     getCredentialDisplayUseCaseSpy.executeForColorSchemeReturnValue = credentialDisplayMock
     getCredentialActivitiesUseCaseSpy.callAsFunctionForLimitReturnValue = activitiesMock
@@ -336,8 +503,8 @@ final class CredentialDetailViewModelTests: XCTestCase {
     self.deleteCredentialUseCaseSpy = deleteCredentialUseCaseSpy
     let checkAndUpdateCredentialStatusUseCaseSpy = CheckAndUpdateCredentialStatusUseCaseProtocolSpy()
     self.checkAndUpdateCredentialStatusUseCaseSpy = checkAndUpdateCredentialStatusUseCaseSpy
-    let getCredentialUseCaseSpy = GetCredentialUseCaseProtocolSpy()
-    self.getCredentialUseCaseSpy = getCredentialUseCaseSpy
+    let getCredentialDetailUseCaseSpy = GetCredentialDetailUseCaseProtocolSpy()
+    self.getCredentialDetailUseCaseSpy = getCredentialDetailUseCaseSpy
     let getCredentialDisplayUseCaseSpy = GetCredentialDisplayUseCaseProtocolSpy()
     self.getCredentialDisplayUseCaseSpy = getCredentialDisplayUseCaseSpy
     let getCredentialActivitiesUseCaseSpy = GetCredentialActivitiesUseCaseProtocolSpy()
@@ -346,10 +513,14 @@ final class CredentialDetailViewModelTests: XCTestCase {
     self.getActivityHistoryEnabledSubjectUseCaseSpy = getActivityHistoryEnabledSubjectUseCaseSpy
     Container.shared.deleteCredentialUseCase.register { deleteCredentialUseCaseSpy }
     Container.shared.checkAndUpdateCredentialStatusUseCase.register { checkAndUpdateCredentialStatusUseCaseSpy }
-    Container.shared.getCredentialUseCase.register { getCredentialUseCaseSpy }
+    Container.shared.getCredentialDetailUseCase.register { getCredentialDetailUseCaseSpy }
     Container.shared.getCredentialDisplayUseCase.register { getCredentialDisplayUseCaseSpy }
     Container.shared.getCredentialActivitiesUseCase.register { getCredentialActivitiesUseCaseSpy }
     Container.shared.getActivityHistoryEnabledSubjectUseCase.register { getActivityHistoryEnabledSubjectUseCaseSpy }
+    let credentialRepositorySpy = CredentialRepositoryProtocolSpy()
+    credentialRepositorySpy.getIdReturnValue = mockVerifiableCredential
+    self.credentialRepositorySpy = credentialRepositorySpy
+    Container.shared.credentialRepository.register { credentialRepositorySpy }
   }
 
   private func makeViewModel(isNonComplianceReportEnabled: Bool) -> CredentialDetailViewModel {
@@ -357,16 +528,16 @@ final class CredentialDetailViewModelTests: XCTestCase {
     return CredentialDetailViewModel(mockVerifiableCredential.id, getActivityHistoryEnabledSubject: getActivityHistoryEnabledSubjectUseCaseSpy)
   }
 
-  private func issuerReport(of viewModel: CredentialDetailViewModel) throws
+  private func issuerReport(of viewModel: CredentialDetailViewModel) async throws
     -> (evidence: NonComplianceIssuerEvidence, actor: NonComplianceActorDisplay?)
   {
-    switch try XCTUnwrap(viewModel.destination) {
+    let report = await viewModel.issuerReport()
+    return switch try XCTUnwrap(report) {
     case .nonCompliantIssuerReport(let evidence, let actor): (evidence, actor)
     }
   }
 
   private func makeCredential(
-    rawCredentialData: RawCredentialData?,
     bundleItems: [BundleItem],
     issuerDisplays: [CredentialIssuerDisplay])
     throws -> VerifiableCredential
@@ -378,8 +549,13 @@ final class CredentialDetailViewModelTests: XCTestCase {
       issuerUrl: XCTUnwrap(URL(string: "https://issuer.example.ch")),
       issuer: "did:example:issuer",
       authentication: CredentialAuthentication(accessToken: "accessToken"),
-      rawCredentialData: rawCredentialData,
       issuerDisplays: issuerDisplays)
+  }
+
+  private func withClusters(_ clusters: [CredentialClaimCluster], of credential: VerifiableCredential) -> VerifiableCredential {
+    var credential = credential
+    credential.clusters = clusters
+    return credential
   }
 
   private func makeBatchCredential(allBundleItemsPresented: Bool) -> VerifiableCredential {

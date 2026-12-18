@@ -31,8 +31,6 @@ packages:
     path: ../../Modules/Platforms/BITTheming
   BITVault:
     path: ../../Modules/Platforms/BITVault
-  BITDataStore:
-    path: ../../Modules/Platforms/BITDataStore
   BITDeeplink:
     path: ../../Modules/Platforms/BITDeeplink
   BITJWT:

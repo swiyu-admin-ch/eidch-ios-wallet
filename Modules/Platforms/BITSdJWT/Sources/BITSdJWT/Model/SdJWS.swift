@@ -65,49 +65,33 @@ open class SdJWS<T: JWT>: JWS<T> {
   }
 
   public func getPresentingPaths(for paths: [ClaimsPathPointer]) -> [ClaimsPathPointer] {
-    let disclosures = findDisclosures(for: paths)
-    return Array(Set(disclosures.flatMap(\.paths)))
+    findDisclosures(for: paths).flatMap(\.disclosedPaths)
   }
 
   // MARK: Private
 
-  private func findDisclosures(for paths: [ClaimsPathPointer]) -> Set<SdJWTDisclosure> {
-    var result = Set<SdJWTDisclosure>()
+  private func findDisclosures(for paths: [ClaimsPathPointer]) -> [SdJWTDisclosure] {
+    let requiredPaths = requiredDisclosurePaths(for: paths)
+    return disclosures.compactMap { disclosure in
+      guard requiredPaths.contains(disclosure.path) else { return nil }
+      return disclosure
+    }
+  }
+
+  private func requiredDisclosurePaths(for paths: [ClaimsPathPointer]) -> Set<ClaimsPathPointer> {
+    var requiredPaths = Set<ClaimsPathPointer>()
     for disclosure in disclosures {
-      let isRequested = paths.contains(where: { path in
-        disclosure.paths.contains(where: { path.pointsAtSetOf($0) })
-      })
-      if isRequested {
-        result.insert(disclosure)
-        let parentDisclosures = findParentDisclosures(for: disclosure.paths.first ?? [])
-        result = result.union(parentDisclosures)
+      let isRequested = paths.contains { request in
+        request.pointsAtSetOf(disclosure.path) || disclosure.disclosedPaths.contains { request.pointsAtSetOf($0) }
+      }
+      guard isRequested else { continue }
+
+      var path = disclosure.path
+      while !path.isEmpty, requiredPaths.insert(path).inserted {
+        path.removeLast()
       }
     }
-    return result
-  }
-
-  private func findParentDisclosures(for path: ClaimsPathPointer) -> Set<SdJWTDisclosure> {
-    var result = Set<SdJWTDisclosure>()
-    var currentPath = path
-    while currentPath.last != nil {
-      let parentPath = currentPath.parentPath
-      let parentDisclosure = disclosures.first { $0.paths.contains(parentPath) }
-      if let parentDisclosure {
-        result.insert(parentDisclosure)
-      }
-      currentPath = currentPath.dropLast()
-    }
-    return result
-  }
-}
-
-extension ClaimsPathPointer {
-  var parentPath: ClaimsPathPointer {
-    if case .index = last {
-      dropLast() + [.null]
-    } else {
-      dropLast()
-    }
+    return requiredPaths
   }
 }
 

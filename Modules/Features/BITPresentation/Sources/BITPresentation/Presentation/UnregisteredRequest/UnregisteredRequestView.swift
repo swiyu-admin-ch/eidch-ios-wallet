@@ -17,28 +17,27 @@ struct UnregisteredRequestView: View {
   // MARK: Internal
 
   var body: some View {
-    InformationView2(
-      image: Assets.warningShield.swiftUIImage,
-      contents: [
-        .title(L10n.tkPresentUnregisteredRequestTitle),
-        .body(L10n.tkPresentUnregisteredRequestBody),
-      ],
-      actions: [
-        .secondary(L10n.tkPresentUnregisteredRequestPrimaryButton) { _ in
-          viewModel.proceed()
-        },
-        .anyView {
-          Button {
-            viewModel.cancel(navigator)
-          } label: {
-            Text(L10n.tkGlobalCancel)
-              .padding(.vertical, .x3)
-              .foregroundStyle(ThemingAssets.Label.primary.swiftUIColor)
-          }
-        },
-      ])
-      .navigationBarBackButtonHidden()
-      .navigate(to: $viewModel.destination)
+    InformationView {
+      InformationHero(image: Assets.warningShield.swiftUIImage)
+    } content: {
+      InformationTitle(L10n.tkPresentUnregisteredRequestTitle)
+      InformationBody(L10n.tkPresentUnregisteredRequestBody)
+    } actions: {
+      InformationButton(L10n.tkPresentUnregisteredRequestPrimaryButton, identifier: InformationButton.secondaryButton) {
+        viewModel.proceed()
+      }
+      .buttonStyle(.secondary)
+      Button {
+        viewModel.cancel(navigator)
+      } label: {
+        Text(L10n.tkGlobalCancel)
+          .padding(.vertical, .x3)
+          .foregroundStyle(ThemingAssets.Label.primary.swiftUIColor)
+      }
+      .buttonStyle(.borderless)
+    }
+    .navigationBarBackButtonHidden()
+    .navigate(to: $viewModel.destination)
   }
 
   // MARK: Private

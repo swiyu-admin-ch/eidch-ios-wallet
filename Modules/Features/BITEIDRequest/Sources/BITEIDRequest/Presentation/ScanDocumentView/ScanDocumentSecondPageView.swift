@@ -1,5 +1,6 @@
 import BITL10n
 import BITTheming
+import NavigatorUI
 import SwiftUI
 
 struct ScanDocumentSecondPageView: View {
@@ -13,22 +14,23 @@ struct ScanDocumentSecondPageView: View {
   // MARK: Internal
 
   var body: some View {
-    InformationView2(
-      lottie: Lotties.scanDocBack,
-      contents: [
-        .title(L10n.tkEidRequestScanDocumentSecondPageIdCardPrimary),
-        .body(L10n.tkEidRequestScanDocumentSecondPageIdCardSecondary),
-      ],
-      actions: [
-        .primary(L10n.tkGlobalContinue) { navigator in
-          navigator.dismiss()
-          action(())
-        },
-      ])
-      .toolbar(.visible)
+    InformationView {
+      InformationHero(lottie: Lotties.scanDocBack)
+    } content: {
+      InformationTitle(L10n.tkEidRequestScanDocumentSecondPageIdCardPrimary)
+      InformationBody(L10n.tkEidRequestScanDocumentSecondPageIdCardSecondary)
+    } actions: {
+      InformationButton(L10n.tkGlobalContinue) {
+        navigator.dismiss()
+        action(())
+      }
+    }
+    .toolbar(.visible)
   }
 
   // MARK: Private
+
+  @Environment(\.navigator) private var navigator
 
   private var action: (Void) -> Void
 

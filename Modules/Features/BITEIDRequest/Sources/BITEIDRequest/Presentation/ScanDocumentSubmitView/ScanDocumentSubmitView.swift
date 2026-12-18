@@ -14,21 +14,18 @@ struct ScanDocumentSubmitView: View {
   // MARK: Internal
 
   var body: some View {
-    ZStack {
-      ThemingAssets.Background.secondary.swiftUIColor
-        .frame(maxWidth: .infinity)
-        .ignoresSafeArea()
-      List {
-        Section {
-          ScanResultListView(entries: viewModel.scanImages, buttonAction: viewModel.displayScanImageOverview)
-        }
-        .listRowInsets(EdgeInsets())
-        .groupedRowBackground()
-        .textCase(nil)
+    List {
+      SectionView {
+        ScanResultListView(entries: viewModel.scanImages, buttonAction: viewModel.displayScanImageOverview)
       }
-      .frame(maxWidth: 635)
-      .scrollContentBackground(.hidden)
+      .listRowInsets(EdgeInsets())
+      .groupedRowBackground()
     }
+    .contentMargins(.top, 0, for: .scrollContent)
+    .scrollContentBackground(.hidden)
+    .frame(maxWidth: 635)
+    .frame(maxWidth: .infinity) // Needed to have background color as full screen
+    .background(ThemingAssets.Background.secondary.swiftUIColor)
     .safeAreaInset(edge: .bottom) {
       VStack(spacing: .x4) {
         AsyncButton(action: viewModel.submit, label: {
@@ -41,7 +38,7 @@ struct ScanDocumentSubmitView: View {
         Button(action: {
           navigator.returnToCheckpointSafely(EIDRequestCheckpoints.scanDocumentInformation)
         }, label: {
-          Text(L10n.tkEidRequestScanDocumentSubmitSecondaryButton)
+          Text(L10n.eidRequestDocScanResultRetryButton)
             .frame(maxWidth: .infinity)
         })
         .buttonStyle(.secondary)
@@ -52,7 +49,7 @@ struct ScanDocumentSubmitView: View {
     .defaultEidRequestToolbar()
     .navigate(to: $viewModel.destination)
     .navigationBarBackButtonHidden()
-    .navigationTitle(L10n.tkEidRequestScanDocumentSubmitTitle)
+    .navigationTitle(L10n.eidRequestDocScanResultScreenTitle)
     .navigationBarTitleDisplayMode(.inline)
     .navigationBar(.default)
     .navigationDismiss(trigger: $viewModel.isNavigationCloseTriggered)

@@ -17,12 +17,13 @@ struct PushPermissionView: View {
 
   var body: some View {
     BITPushNotification.PushPermissionView(
-      permissionNotDeterminedTitle: L10n.tkPushNotificationPermissionTitle,
-      permissionNotDeterminedBody: L10n.tkPushNotificationPermissionBody,
+      permissionNotDeterminedTitle: L10n.eidRequestPushNotificationPermissionTitle,
+      permissionNotDeterminedBody: L10n.eidRequestPushNotificationPermissionBody,
       permissionDeniedTitle: L10n.tkPushNotificationPermissionDeniedTitle,
       permissionDeniedBody: L10n.tkPushNotificationPermissionDeniedBody,
       primaryButtonNotDeterminatedTitle: L10n.tkGlobalContinue,
-      primaryButtonDeniedTitle: L10n.tkGlobalTothesettings,
+      primaryButtonDeniedTitle: L10n.globalSettingsButton,
+      skipButtonTitle: L10n.eidRequestPushNotificationPermissionSkipButton,
       onSkipAction: {
         Task {
           await viewModel.continueNavigation(withPush: false)
@@ -32,9 +33,7 @@ struct PushPermissionView: View {
         viewModel.presentError(error)
       },
       onGrantPermissionAction: {
-        Task {
-          await viewModel.continueNavigation(withPush: true)
-        }
+        await viewModel.continueNavigation(withPush: true)
       },
       onDeniedPermissionAction: openSettings,
       onCloseAction: close)

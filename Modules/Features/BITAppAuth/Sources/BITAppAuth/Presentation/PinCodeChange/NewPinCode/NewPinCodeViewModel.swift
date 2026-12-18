@@ -55,10 +55,13 @@ final class NewPinCodeViewModel: ViewModel {
 
   private func handleError(_ error: Error) {
     withAnimation {
-      errorMessage = if error as? PinCodeError == .tooLong {
-        L10n.globalPasswordInputErrorTooLong(pinCodeMaximumSize)
-      } else {
+      errorMessage = switch error {
+      case PinCodeError.tooLong:
+        L10n.tkGlobalPasswordInputErrorTooLong(pinCodeMaximumSize)
+      case is PinCodeError:
         error.localizedDescription
+      default:
+        "\(error.localizedDescription) (\(log(error).displayCode))"
       }
     }
   }
@@ -68,6 +71,7 @@ final class NewPinCodeViewModel: ViewModel {
 
 extension NewPinCodeViewModel: NewPinCodeDelegate {
   func didFail(displayCode: String) {
-    toast = Toast(L10n.settingsGeneralSecurityPrivacyChangePasswordNewPasswordAttemptsBody(displayCode))
+    let codeSuffix = displayCode.isEmpty ? "" : " (\(displayCode))"
+    toast = Toast(L10n.tkGlobalPasswordInputErrorTooManyAttempts(codeSuffix))
   }
 }

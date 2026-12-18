@@ -37,13 +37,13 @@ class ActivityDetailViewModel: ViewModel {
   func send(_ event: Event) async {
     switch event {
     case .onColorSchemeChange(let colorScheme):
-      loadActivityDetail(for: colorScheme)
+      await showActivityDetail(for: colorScheme)
     case .nonComplianceReportSent:
       presentNonComplianceReportSent()
     case .deleteActivity:
       presentDeletionConfirmation()
     case .activityDeletionConfirmed:
-      deleteActivity()
+      await deleteActivity()
     case .clearToast:
       clearToast()
     }
@@ -52,20 +52,32 @@ class ActivityDetailViewModel: ViewModel {
   // MARK: Private
 
   private let activityId: UUID
+  @ObservationIgnored private var activityDetail: ActivityDetail?
+  @ObservationIgnored private var colorScheme: String?
+  @ObservationIgnored private var isLoading = false
 
   @ObservationIgnored @Injected(\.getActivityDetailUseCase) private var getActivityDetailUseCase
   @ObservationIgnored @Injected(\.isNonComplianceReportEnabled) private var isNonComplianceReportEnabled
   @ObservationIgnored @Injected(\.deleteActivityUseCase) private var deleteActivityUseCase
   @ObservationIgnored @Injected(\.analytics) private var analytics
 
-  private func loadActivityDetail(for colorScheme: String) {
-    do {
-      let activityDetail = try getActivityDetailUseCase(activityId)
-      destination = makeDestination(for: activityDetail)
+  private func showActivityDetail(for colorScheme: String) async {
+    self.colorScheme = colorScheme
+    if let activityDetail {
       state = .result(ActivityDetailState.Result(activityDetail, colorScheme: colorScheme))
+      return
+    }
+    guard !isLoading else { return }
+
+    isLoading = true
+    defer { isLoading = false }
+    do {
+      let activityDetail = try await getActivityDetailUseCase(activityId)
+      self.activityDetail = activityDetail
+      destination = makeDestination(for: activityDetail)
+      state = .result(ActivityDetailState.Result(activityDetail, colorScheme: self.colorScheme ?? colorScheme))
     } catch {
-      let errorEvent = log(error)
-      state = .error(errorEvent)
+      state = .error(log(error))
     }
   }
 
@@ -88,10 +100,10 @@ class ActivityDetailViewModel: ViewModel {
     isDeleteConfirmationPresented = true
   }
 
-  private func deleteActivity() {
+  private func deleteActivity() async {
     isDeleteConfirmationPresented = false
     do {
-      try deleteActivityUseCase(activityId)
+      try await deleteActivityUseCase(activityId)
     } catch {
       analytics.log(errorEvent: AnalyticsErrorEvent.couldNotDeleteActivity(error: error))
     }

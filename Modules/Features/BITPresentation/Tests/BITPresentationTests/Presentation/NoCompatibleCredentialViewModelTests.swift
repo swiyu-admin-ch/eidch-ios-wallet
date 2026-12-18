@@ -1,83 +1,97 @@
 import FactoryKit
+import Foundation
 import NavigatorUI
-import XCTest
-@testable import BITCore
-@testable import BITCredential
+import Testing
 @testable import BITOpenID
 @testable import BITPresentation
 @testable import BITTestingCore
 @testable import BITTheming
 
-// swiftlint:disable force_unwrapping implicitly_unwrapped_optional
-
 @MainActor
-final class NoCompatibleCredentialViewModelTests: XCTestCase {
+@Suite(.container)
+struct NoCompatibleCredentialViewModelTests {
 
-  // MARK: Internal
+  // MARK: Lifecycle
 
-  override func setUp() async throws {
-    try await super.setUp()
-    Container.shared.preferredUserLanguageCodes.register { ["en"] }
+  init() {
     let declinePresentationUseCase = DeclinePresentationUseCaseProtocolSpy()
     self.declinePresentationUseCase = declinePresentationUseCase
+
+    Container.shared.preferredUserLanguageCodes.register { ["en"] }
     Container.shared.declinePresentationUseCase.register { declinePresentationUseCase }
+
     viewModel = NoCompatibleCredentialViewModel(context: context)
   }
 
-  override func tearDown() async throws {
-    Container.shared.reset()
-    try await super.tearDown()
+  // MARK: Internal
+
+  @Test
+  func verifierDisplay_oneLanguage_returnsDisplayInLanguage() throws {
+    #expect(viewModel.verifierDisplay.name == "entityName en-US")
+    #expect(try String(data: #require(viewModel.verifierDisplay.logo), encoding: .utf8) == "EN_logoUri")
+    #expect(viewModel.verifierDisplay.isCheckApp == context.isCheckApp)
   }
 
-  func testVerifierDisplay_oneLanguage_returnsDisplayInLanguage() throws {
-    XCTAssertEqual(viewModel.verifierDisplay.name, "entityName en-US")
-    XCTAssertEqual(try String(data: XCTUnwrap(viewModel.verifierDisplay.logo), encoding: .utf8), "EN_logoUri")
-    XCTAssertEqual(viewModel.verifierDisplay.isCheckApp, context.isCheckApp)
-  }
-
-  func testDeclineRequest_success() async {
+  @Test
+  func declineRequest_success_declinesAndRecordsActivity() async throws {
     await viewModel.declineRequest(Navigator(configuration: NavigationConfiguration()))
 
-    XCTAssertEqual(declinePresentationUseCase.callAsFunctionContextCallsCount, 1)
-    XCTAssertEqual(declinePresentationUseCase.callAsFunctionContextReceivedContext, context)
-    XCTAssertNil(viewModel.destination)
+    let arguments = try #require(declinePresentationUseCase.callAsFunctionContextRecordDeclinedActivityReceivedArguments)
+    #expect(arguments.context == context)
+    #expect(arguments.recordDeclinedActivity)
+    #expect(viewModel.destination == nil)
   }
 
-  func testDeclineRequest_withRedirectUri_navigatesToResultStateView() async {
+  @Test
+  func declineRequest_noCompatibleCredential_declinesWithoutAPresentedItem() async throws {
+    let context = AuthorizationRequestContext(authorizationRequestJWS: .Mock.sample, compatibleCredentials: [])
+    let viewModel = NoCompatibleCredentialViewModel(context: context)
+
+    await viewModel.declineRequest(Navigator(configuration: NavigationConfiguration()))
+
+    let arguments = try #require(declinePresentationUseCase.callAsFunctionContextRecordDeclinedActivityReceivedArguments)
+    #expect(arguments.context == context)
+    #expect(arguments.context.selectedCredential == nil)
+  }
+
+  @Test
+  func declineRequest_withRedirectUri_navigatesToResultStateView() async {
     let presentationResponse = PresentationResponse(redirectUri: redirectUri)
-    declinePresentationUseCase.callAsFunctionContextReturnValue = presentationResponse
+    declinePresentationUseCase.callAsFunctionContextRecordDeclinedActivityReturnValue = presentationResponse
 
     await viewModel.declineRequest(Navigator(configuration: NavigationConfiguration()))
 
-    XCTAssertEqual(
-      viewModel.destination,
-      .result(.deny(presentationResponse), context))
+    #expect(viewModel.destination == .result(.deny(presentationResponse), context))
   }
 
-  func testDeclineRequest_invalidRedirectUri_presentsErrorView() async {
-    declinePresentationUseCase.callAsFunctionContextThrowableError = PresentationResponseValidationError.invalidRedirectUri
+  @Test
+  func declineRequest_invalidRedirectUri_presentsErrorView() async throws {
+    declinePresentationUseCase.callAsFunctionContextRecordDeclinedActivityThrowableError = PresentationResponseValidationError.invalidRedirectUri
 
     await viewModel.declineRequest(Navigator(configuration: NavigationConfiguration()))
 
-    guard case .error(let dataset, _) = viewModel.destination else {
-      return XCTFail("Expected error destination")
+    guard case .error(let dataset, nil) = viewModel.destination else {
+      Issue.record("Expected error destination")
+      return
     }
-    XCTAssertEqual(dataset.error as? PresentationResponseValidationError, .invalidRedirectUri)
+    #expect(try #require(dataset.error as? PresentationResponseValidationError) == .invalidRedirectUri)
   }
 
-  func testDeclineRequest_useCaseThrowsError_retry() async {
-    declinePresentationUseCase.callAsFunctionContextThrowableError = TestingError.error
+  @Test
+  func declineRequest_useCaseThrowsError_retry() async {
+    declinePresentationUseCase.callAsFunctionContextRecordDeclinedActivityThrowableError = TestingError.error
 
     await viewModel.declineRequest(Navigator(configuration: NavigationConfiguration()))
 
-    XCTAssertEqual(declinePresentationUseCase.callAsFunctionContextCallsCount, 1)
+    #expect(declinePresentationUseCase.callAsFunctionContextRecordDeclinedActivityCallsCount == 1)
   }
 
   // MARK: Private
 
   private let context = AuthorizationRequestContext.Mock.vcSdJwtSample
-  private let redirectUri = URL(string: "https://verifier.ch")!
+  private let redirectUri = URL(string: "https://verifier.ch")
 
-  private var viewModel: NoCompatibleCredentialViewModel!
-  private var declinePresentationUseCase: DeclinePresentationUseCaseProtocolSpy!
+  private let declinePresentationUseCase: DeclinePresentationUseCaseProtocolSpy
+
+  private let viewModel: NoCompatibleCredentialViewModel
 }

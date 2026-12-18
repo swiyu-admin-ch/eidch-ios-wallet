@@ -41,10 +41,8 @@ struct OTPCodeView: View {
       isPresented: viewModel.isSubmitting,
       message: L10n.tkPresentReviewLoading,
       accessibility: .voiceOver())
-    .toolbar {
-      CloseButtonToolbar {
-        navigator.dismiss()
-      }
+    .closeButtonToolbar {
+      navigator.dismiss()
     }
     .task {
       guard !viewModel.isSubmitting else { return }

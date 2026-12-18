@@ -27,10 +27,12 @@ final class SetupViewModelTests: XCTestCase {
     let validateDeviceSecurityRequirementsUseCase = ValidateDeviceSecurityRequirementsUseCaseProtocolSpy()
     self.validateDeviceSecurityRequirementsUseCase = validateDeviceSecurityRequirementsUseCase
     mockContext = LAContextProtocolSpy()
+    eidRequestContext = EIDRequestContext()
+    let eidRequestContext = eidRequestContext
+    Container.shared.eidRequestContext.register { eidRequestContext! }
 
     let avBeam = AVBeamProtocolSpy()
     self.avBeam = avBeam
-    avBeam.state = .initialized
     let appId = appId
     Container.shared.avBeam.register { avBeam }
     Container.shared.avBeamAppID.register { appId }
@@ -57,106 +59,109 @@ final class SetupViewModelTests: XCTestCase {
   }
 
   func testFetchAttestations_withContext_success() async {
-    let startTime = Date()
-
     await viewModel.fetchAttestations()
-
-    let elapsedTime = Date().timeIntervalSince(startTime)
+    viewModel.didReceiveNotification(notification: .initialized)
 
     XCTAssertTrue(validateDeviceSecurityRequirementsUseCase.callAsFunctionCalled)
+    XCTAssertEqual(avBeam.shutdownCallsCount, 1)
     XCTAssertEqual(viewModel.destination, .legalRepresentant)
-    XCTAssertGreaterThanOrEqual(elapsedTime, 2.0)
-    XCTAssertEqual(avBeam.initializeUsingCallsCount, 1)
-    XCTAssertEqual(avBeam.initializeUsingReceivedConfig?.appId, appId)
+    XCTAssertTrue(eidRequestContext.isSDKInitialized)
   }
 
-  func testFetchAttestations_clientAttestationFails_continuesFlow() async {
+  func testFetchAttestations_clientAttestationFails_displaysErrorView() async {
     validateDeviceSecurityRequirementsUseCase.callAsFunctionThrowableError = ValidateDeviceSecurityRequirementsUseCaseError.invalidClientAttestation
-    let startTime = Date()
 
     await viewModel.fetchAttestations()
-
-    let elapsedTime = Date().timeIntervalSince(startTime)
 
     XCTAssertEqual(viewModel.destination, .error(.clientAttestation(AppErrorEvent(from: ValidateDeviceSecurityRequirementsUseCaseError.invalidClientAttestation))))
-    XCTAssertGreaterThanOrEqual(elapsedTime, 2.0)
   }
 
-  func testFetchAttestations_keyAttestationFails_continuesFlow() async {
+  func testFetchAttestations_keyAttestationFails_displaysErrorView() async {
     validateDeviceSecurityRequirementsUseCase.callAsFunctionThrowableError = ValidateDeviceSecurityRequirementsUseCaseError.invalidKeyAttestation
-    let startTime = Date()
 
     await viewModel.fetchAttestations()
 
-    let elapsedTime = Date().timeIntervalSince(startTime)
-
     XCTAssertEqual(viewModel.destination, .error(.keyAttestation(AppErrorEvent(from: ValidateDeviceSecurityRequirementsUseCaseError.invalidKeyAttestation))))
-    XCTAssertGreaterThanOrEqual(elapsedTime, 2.0)
   }
 
   func testFetchAttestations_attestationTimeout_displaysErrorView() async {
     validateDeviceSecurityRequirementsUseCase.callAsFunctionThrowableError =
       ValidateDeviceSecurityRequirementsUseCaseError.attestationTimeout
-    let startTime = Date()
 
     await viewModel.fetchAttestations()
 
-    let elapsedTime = Date().timeIntervalSince(startTime)
-
     XCTAssertEqual(viewModel.destination, .error(.attestationService(AppErrorEvent(from: ValidateDeviceSecurityRequirementsUseCaseError.attestationTimeout))))
-    XCTAssertGreaterThanOrEqual(elapsedTime, 2.0)
   }
 
   func testFetchAttestations_attestationServiceDeactivated_displaysErrorView() async {
     validateDeviceSecurityRequirementsUseCase.callAsFunctionThrowableError =
       ValidateDeviceSecurityRequirementsUseCaseError.attestationServiceDeactivated
-    let startTime = Date()
 
     await viewModel.fetchAttestations()
-
-    let elapsedTime = Date().timeIntervalSince(startTime)
 
     XCTAssertEqual(viewModel.destination, .error(.attestationService(AppErrorEvent(from: ValidateDeviceSecurityRequirementsUseCaseError.attestationServiceDeactivated))))
-    XCTAssertGreaterThanOrEqual(elapsedTime, 2.0)
   }
 
-  func testFetchAttestations_fastExecution_appliesMinimumDelay() async {
-    let startTime = Date()
+  func testFetchAttestations_sdkInitializationFails_displaysRetryErrorAndDoesNotNavigate() async {
+    avBeam.initializeUsingThrowableError = TestingError.error
+
     await viewModel.fetchAttestations()
-    let elapsedTime = Date().timeIntervalSince(startTime)
+    viewModel.didReceiveError(error: .moduleNotInitialized)
+    viewModel.didReceiveNotification(notification: .initialized)
 
-    XCTAssertGreaterThanOrEqual(elapsedTime, 2.0)
-    XCTAssertLessThan(elapsedTime, 2.5, "Should not take significantly longer than minimum delay")
-  }
-
-  func testFetchAttestations_slowExecution_noAdditionalDelay() async {
-    validateDeviceSecurityRequirementsUseCase.callAsFunctionClosure = { _ in
-      try await Task.sleep(nanoseconds: 2_000_000_000)
+    if case .error = viewModel.destination {
+      XCTAssertTrue(true)
+    } else {
+      XCTFail("viewModel.destination should be .error")
     }
-
-    viewModel = SetupViewModel()
-
-    let startTime = Date()
-    await viewModel.fetchAttestations()
-    let elapsedTime = Date().timeIntervalSince(startTime)
-
-    XCTAssertGreaterThanOrEqual(elapsedTime, 2.0)
-    XCTAssertLessThan(elapsedTime, 4.5, "Should not add delay when execution is already slow")
+    XCTAssertFalse(eidRequestContext.isSDKInitialized)
   }
 
-  func testFetchAttestations_moderateExecution_minimalAdditionalDelay() async {
-    validateDeviceSecurityRequirementsUseCase.callAsFunctionClosure = { _ in
-      try await Task.sleep(nanoseconds: 1_000_000_000)
-    }
+  func testFetchAttestations_attestationFailsThenSDKInitialized_keepsErrorDestination() async {
+    validateDeviceSecurityRequirementsUseCase.callAsFunctionThrowableError = ValidateDeviceSecurityRequirementsUseCaseError.invalidKeyAttestation
 
-    viewModel = SetupViewModel()
-
-    let startTime = Date()
     await viewModel.fetchAttestations()
-    let elapsedTime = Date().timeIntervalSince(startTime)
+    viewModel.didReceiveNotification(notification: .initialized)
 
-    XCTAssertGreaterThanOrEqual(elapsedTime, 2.0)
-    XCTAssertLessThan(elapsedTime, 2.5, "Should add minimal delay to reach 3 seconds")
+    XCTAssertEqual(viewModel.destination, .error(.keyAttestation(AppErrorEvent(from: ValidateDeviceSecurityRequirementsUseCaseError.invalidKeyAttestation))))
+    XCTAssertFalse(eidRequestContext.isSDKInitialized)
+  }
+
+  func testFetchAttestations_retryAfterFailure_clearsStoredError() async {
+    validateDeviceSecurityRequirementsUseCase.callAsFunctionThrowableError = ValidateDeviceSecurityRequirementsUseCaseError.invalidKeyAttestation
+    await viewModel.fetchAttestations()
+    validateDeviceSecurityRequirementsUseCase.callAsFunctionThrowableError = nil
+    viewModel.destination = nil
+
+    await viewModel.fetchAttestations()
+    viewModel.didReceiveNotification(notification: .initialized)
+
+    XCTAssertEqual(viewModel.destination, .legalRepresentant)
+  }
+
+  func testFetchAttestations_registersDelegate() async {
+    XCTAssertNil(avBeam.messageDelegate)
+
+    await viewModel.fetchAttestations()
+
+    XCTAssertTrue(avBeam.messageDelegate === viewModel)
+  }
+
+  func testFetchAttestations_afterOnDisappear_registersDelegateAgain() async {
+    await viewModel.fetchAttestations()
+    viewModel.onDisappear()
+
+    await viewModel.fetchAttestations()
+
+    XCTAssertTrue(avBeam.messageDelegate === viewModel)
+  }
+
+  func testOnDisappear_removesDelegate() async {
+    await viewModel.fetchAttestations()
+
+    viewModel.onDisappear()
+
+    XCTAssertNil(avBeam.messageDelegate)
   }
 
   func testCancelInitialization_sdkIsStopped() {
@@ -172,6 +177,7 @@ final class SetupViewModelTests: XCTestCase {
   private var validateDeviceSecurityRequirementsUseCase: ValidateDeviceSecurityRequirementsUseCaseProtocolSpy!
   private var mockContext: LAContextProtocolSpy!
   private var avBeam: AVBeamProtocolSpy!
+  private var eidRequestContext: EIDRequestContext!
   private let appId = "test-app-id"
 
   private func success() {

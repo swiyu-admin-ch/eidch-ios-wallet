@@ -14,8 +14,9 @@ public struct JWK: Codable, Equatable, Sendable {
     kid: String? = nil,
     crv: String,
     x: String,
-    y: String,
-    alg: String? = nil)
+    y: String? = nil,
+    alg: String? = nil,
+    d: String? = nil)
   {
     self.kty = kty
     self.kid = kid
@@ -23,11 +24,13 @@ public struct JWK: Codable, Equatable, Sendable {
     self.x = x
     self.y = y
     self.alg = alg
+    self.d = d
   }
 
-  public init(from secKey: SecKey) throws {
+  public init(from secKey: SecKey, withPrivateKey: Bool = false) throws {
     do {
-      let data = try secKey.publicKey.exportKey(format: .jwk)
+      let key = withPrivateKey ? secKey : secKey.publicKey
+      let data = try key.exportKey(format: .jwk)
       self = try JSONDecoder().decode(Self.self, from: data)
     } catch {
       throw JWKError.invalidSecKey
@@ -48,10 +51,11 @@ public struct JWK: Codable, Equatable, Sendable {
 
   public let crv: String
   public let x: String
-  public let y: String
+  public let y: String?
   public let alg: String?
   public let kid: String?
   public let kty: String
+  public let d: String?
 
 }
 

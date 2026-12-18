@@ -4,7 +4,7 @@ import FactoryTesting
 import Foundation
 import Testing
 @testable import BITAppAuth
-@testable import BITDataStore
+@testable import BITEntities
 @testable import BITLocalAuthentication
 @testable import BITTestingCore
 

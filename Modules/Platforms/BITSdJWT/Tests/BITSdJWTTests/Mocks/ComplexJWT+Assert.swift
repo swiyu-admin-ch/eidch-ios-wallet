@@ -49,23 +49,23 @@ extension SdJWS<ComplexJWT> {
     XCTAssertEqual(disclosures.count, 15)
 
     disclosures.assertContains(ComplexJWT.flatPath, rawDisclosure: ComplexJWT.Mock.flatDisclosure)
-    disclosures.assertContains([ComplexJWT.flatArrayPath, ComplexJWT.flatArrayElement1Path, ComplexJWT.flatArrayElement2Path], rawDisclosure: ComplexJWT.Mock.flatArrayDisclosure)
-    disclosures.assertContains([ComplexJWT.flatObjectPath, ComplexJWT.flatObjectElement1Path, ComplexJWT.flatObjectElement2Path], rawDisclosure: ComplexJWT.Mock.flatObjectDisclosure)
+    disclosures.assertContains(ComplexJWT.flatArrayPath, disclosedPaths: [ComplexJWT.flatArrayElement1Path, ComplexJWT.flatArrayElement2Path], rawDisclosure: ComplexJWT.Mock.flatArrayDisclosure)
+    disclosures.assertContains(ComplexJWT.flatObjectPath, disclosedPaths: [ComplexJWT.flatObjectElement1Path, ComplexJWT.flatObjectElement2Path], rawDisclosure: ComplexJWT.Mock.flatObjectDisclosure)
 
     disclosures.assertContains(ComplexJWT.partlyDisclosedArrayPath + [.index(0)], rawDisclosure: ComplexJWT.Mock.arrayPartlyDisclosedDisclosure1)
     disclosures.assertContains(ComplexJWT.partlyDisclosedArrayPath + [.index(2)], rawDisclosure: ComplexJWT.Mock.arrayPartlyDisclosedDisclosure3)
 
-    disclosures.assertContains([ComplexJWT.PartlyDisclosedObject.key2Path, ComplexJWT.PartlyDisclosedObject12.key2Path], rawDisclosure: ComplexJWT.Mock.objectPartlyDisclosedDisclosure1_2)
+    disclosures.assertContains(ComplexJWT.PartlyDisclosedObject.key2Path, disclosedPaths: [ComplexJWT.PartlyDisclosedObject12.key2Path], rawDisclosure: ComplexJWT.Mock.objectPartlyDisclosedDisclosure1_2)
     disclosures.assertContains(ComplexJWT.PartlyDisclosedObject12.key1Path, rawDisclosure: ComplexJWT.Mock.objectPartlyDisclosedDisclosure1_2_1)
-    disclosures.assertContains(ComplexJWT.PartlyDisclosedObject12.key3Path + [.null], rawDisclosure: ComplexJWT.Mock.objectPartlyDisclosedDisclosure1_2_3)
+    disclosures.assertContains(ComplexJWT.PartlyDisclosedObject12.key3Path, disclosedPaths: [], rawDisclosure: ComplexJWT.Mock.objectPartlyDisclosedDisclosure1_2_3)
 
-    disclosures.assertContains([ComplexJWT.PartlyDisclosedObject12.key3Path + [.index(0)], ComplexJWT.PartlyDisclosedObject123.getKeyPath(index: 0) + [.null], ComplexJWT.PartlyDisclosedObject123.getKeyPath(index: 0) + [.index(0)]], rawDisclosure: ComplexJWT.Mock.objectPartlyDisclosedDisclosure1_2_3_1)
-    disclosures.assertContains(ComplexJWT.PartlyDisclosedObject12.key3Path + [.index(1)], rawDisclosure: ComplexJWT.Mock.objectPartlyDisclosedDisclosure1_2_3_2)
-    disclosures.assertContains(ComplexJWT.PartlyDisclosedObject123.getKeyPath(index: 1) + [ .null], rawDisclosure: ComplexJWT.Mock.objectPartlyDisclosedDisclosure1_2_3_2_1)
+    disclosures.assertContains(ComplexJWT.PartlyDisclosedObject12.key3Path + [.index(0)], disclosedPaths: [ComplexJWT.PartlyDisclosedObject123.getKeyPath(index: 0) + [.index(0)]], rawDisclosure: ComplexJWT.Mock.objectPartlyDisclosedDisclosure1_2_3_1)
+    disclosures.assertContains(ComplexJWT.PartlyDisclosedObject12.key3Path + [.index(1)], disclosedPaths: [], rawDisclosure: ComplexJWT.Mock.objectPartlyDisclosedDisclosure1_2_3_2)
+    disclosures.assertContains(ComplexJWT.PartlyDisclosedObject123.getKeyPath(index: 1), disclosedPaths: [], rawDisclosure: ComplexJWT.Mock.objectPartlyDisclosedDisclosure1_2_3_2_1)
 
     disclosures.assertContains(ComplexJWT.PartlyDisclosedObject123.getKeyPath(index: 1) + [.index(0)], rawDisclosure: ComplexJWT.Mock.objectPartlyDisclosedDisclosure1_2_3_2_1_1)
 
-    disclosures.assertContains(ComplexJWT.PartlyDisclosedObject.key3Path + [.null], rawDisclosure: ComplexJWT.Mock.objectPartlyDisclosedDisclosure1_3)
+    disclosures.assertContains(ComplexJWT.PartlyDisclosedObject.key3Path, disclosedPaths: [], rawDisclosure: ComplexJWT.Mock.objectPartlyDisclosedDisclosure1_3)
     disclosures.assertContains(ComplexJWT.PartlyDisclosedObject.key3Path + [.index(0)], rawDisclosure: ComplexJWT.Mock.objectPartlyDisclosedDisclosure1_3_1)
     disclosures.assertContains(ComplexJWT.PartlyDisclosedObject.key3Path + [.index(1)], rawDisclosure: ComplexJWT.Mock.objectPartlyDisclosedDisclosure1_3_2)
   }
@@ -77,7 +77,7 @@ extension ComplexJWT {
   }
 
   static var flatArrayPath: ClaimsPathPointer {
-    [.string(CodingKeys.flatArray.rawValue), .null]
+    [.string(CodingKeys.flatArray.rawValue)]
   }
 
   static var flatArrayElement1Path: ClaimsPathPointer {

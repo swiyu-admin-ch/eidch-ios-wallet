@@ -24,9 +24,9 @@ extension SdJWS<FlatObjectArrayJWT> {
   func assertDisclosures(fullyDisclosed: Bool) {
     XCTAssertEqual(disclosures.count, fullyDisclosed ? 2 : 1)
     if fullyDisclosed {
-      disclosures.assertContains([FlatObjectArrayJWT.element1Path, FlatObjectArrayJWT.nestedElementPath_1_1, FlatObjectArrayJWT.nestedElementPath_1_2], rawDisclosure: FlatObjectArrayJWT.Mock.disclosureElement1)
+      disclosures.assertContains(FlatObjectArrayJWT.element1Path, disclosedPaths: [FlatObjectArrayJWT.nestedElementPath_1_1, FlatObjectArrayJWT.nestedElementPath_1_2], rawDisclosure: FlatObjectArrayJWT.Mock.disclosureElement1)
     }
-    disclosures.assertContains([FlatObjectArrayJWT.element2Path, FlatObjectArrayJWT.nestedElementPath_2_1, FlatObjectArrayJWT.nestedElementPath_2_2], rawDisclosure: FlatObjectArrayJWT.Mock.disclosureElement2)
+    disclosures.assertContains(FlatObjectArrayJWT.element2Path, disclosedPaths: [FlatObjectArrayJWT.nestedElementPath_2_1, FlatObjectArrayJWT.nestedElementPath_2_2], rawDisclosure: FlatObjectArrayJWT.Mock.disclosureElement2)
   }
 }
 

@@ -3,12 +3,14 @@ import BITCrypto
 import FactoryKit
 import Foundation
 import JWSETKit
+import Spyable
 
 // MARK: - JWSSignatureValidatorProtocol
 
+@Spyable(behindPreprocessorFlag: "DEBUG")
 public protocol JWSSignatureValidatorProtocol: Sendable {
-  func validate(_ jws: JWS<some JWT>) async throws
-  func validate(_ jws: JWS<some JWT>, with jwk: BITCrypto.JWK) throws
+  func validate(_ rawJWS: String) async throws
+  func validate(_ rawJWS: String, with jwk: BITCrypto.JWK) throws
   func validate(_ detachedJWS: DetachedJWS, payload: Data) async throws
 }
 
@@ -16,6 +18,7 @@ public protocol JWSSignatureValidatorProtocol: Sendable {
 
 public enum JWSSignatureValidatorError: AppError {
   case cannotResolveDid(_ error: Error)
+  case invalidJWS
   case invalidSignature
 
   // MARK: Public
@@ -23,6 +26,7 @@ public enum JWSSignatureValidatorError: AppError {
   public var code: String {
     switch self {
     case .cannotResolveDid: "JW000"
+    case .invalidJWS: "JW401"
     case .invalidSignature: "JW400"
     }
   }
@@ -30,6 +34,7 @@ public enum JWSSignatureValidatorError: AppError {
   public var failureReason: String? {
     switch self {
     case .cannotResolveDid(let error): "DID cannot be resolved, reason: \(error.localizedDescription)"
+    case .invalidJWS: "JWS could not be parsed"
     case .invalidSignature: "JWS signature did not pass validation"
     }
   }
@@ -41,13 +46,21 @@ struct JWSSignatureValidator: JWSSignatureValidatorProtocol {
 
   // MARK: Internal
 
-  func validate(_ jws: JWS<some JWT>) async throws {
-    let jwk = try await getJWK(from: jws.header.keyIdentifier)
-    try validate(jws, with: jwk)
+  func validate(_ rawJWS: String) async throws {
+    guard let jws = try? JSONWebSignaturePlain(from: rawJWS) else {
+      throw JWSSignatureValidatorError.invalidJWS
+    }
+    let jwk = try await getJWK(from: jws.header.keyId)
+    guard isSignatureValid(of: jws, jwk: jwk) else {
+      throw JWSSignatureValidatorError.invalidSignature
+    }
   }
 
-  func validate(_ jws: JWS<some JWT>, with jwk: BITCrypto.JWK) throws {
-    guard validateSignature(for: jws, jwk: jwk) else {
+  func validate(_ rawJWS: String, with jwk: BITCrypto.JWK) throws {
+    guard let jws = try? JSONWebSignaturePlain(from: rawJWS) else {
+      throw JWSSignatureValidatorError.invalidJWS
+    }
+    guard isSignatureValid(of: jws, jwk: jwk) else {
       throw JWSSignatureValidatorError.invalidSignature
     }
   }
@@ -69,13 +82,6 @@ struct JWSSignatureValidator: JWSSignatureValidatorProtocol {
     } catch {
       throw JWSSignatureValidatorError.cannotResolveDid(error)
     }
-  }
-
-  private func validateSignature(for jws: JWS<some JWT>, jwk: BITCrypto.JWK) -> Bool {
-    guard let signedJws = try? JSONWebSignaturePlain(from: jws.rawJWS) else {
-      return false
-    }
-    return isSignatureValid(of: signedJws, jwk: jwk)
   }
 
   private func validateSignature(for detachedJWS: DetachedJWS, over payload: Data, jwk: BITCrypto.JWK) -> Bool {
@@ -108,6 +114,8 @@ extension JWSSignatureValidatorError: Equatable {
   public static func == (lhs: JWSSignatureValidatorError, rhs: JWSSignatureValidatorError) -> Bool {
     switch (lhs, rhs) {
     case (.cannotResolveDid, .cannotResolveDid):
+      true
+    case (.invalidJWS, .invalidJWS):
       true
     case (.invalidSignature, .invalidSignature):
       true

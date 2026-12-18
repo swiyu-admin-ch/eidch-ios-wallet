@@ -83,6 +83,10 @@ struct InvitationErrorMapper: InvitationErrorMapping {
       }
     }
 
+    if let decodingError = error as? AuthorizationRequestDecodingError {
+      return InvitationError.invalidAuthorizationRequest(decodingError.code)
+    }
+
     if let fetchError = error as? FetchAuthorizationRequestUseCaseError {
       switch fetchError {
       case .invalidUrl:

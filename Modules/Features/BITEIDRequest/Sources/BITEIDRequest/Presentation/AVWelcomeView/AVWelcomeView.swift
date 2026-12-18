@@ -15,25 +15,26 @@ struct AVWelcomeView: View {
   // MARK: Internal
 
   var body: some View {
-    InformationView2(
-      image: Assets.hand.swiftUIImage,
-      contents: [
-        .title(L10n.tkEidRequestAutoVerificationWelcomePrimary),
-        .body(L10n.tkEidRequestAutoVerificationWelcomeSecondary),
-        .spacer(),
-        .bodyBold(L10n.tkEidRequestAutoVerificationWelcomeTertiaryTip),
-        .caption(L10n.tkEidRequestAutoVerificationWelcomeTertiary),
-      ],
-      actions: [
-        .primary(L10n.tkEidRequestAutoVerificationWelcomeButton, identifier: "primaryButton") { navigator in
-          navigator.push(EIDRequestDestinations.walletPairing(caseId: caseId))
-        },
-      ])
-      .defaultEidRequestToolbar()
-      .navigationCheckpoint(EIDRequestCheckpoints.start)
+    InformationView {
+      InformationHero(image: Assets.hand.swiftUIImage)
+    } content: {
+      InformationTitle(L10n.eidRequestAutoVerificationIntroTitle)
+      InformationBody(L10n.eidRequestAutoVerificationIntroBody)
+      Spacer().frame(height: .x4)
+      InformationBody(L10n.eidRequestAutoVerificationIntroTipTitle)
+        .emphasized()
+      InformationCaption(L10n.eidRequestAutoVerificationIntroTipBody)
+    } actions: {
+      InformationButton(L10n.eidRequestAutoVerificationIntroButton) {
+        navigator.push(EIDRequestDestinations.walletPairing(caseId: caseId))
+      }
+    }
+    .defaultEidRequestToolbar()
   }
 
   // MARK: Private
+
+  @Environment(\.navigator) private var navigator
 
   private let caseId: String
 }

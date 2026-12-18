@@ -1,251 +1,318 @@
-// swiftlint: disable implicitly_unwrapped_optional force_unwrapping
 import BITNetworking
 import FactoryKit
-import Moya
-import XCTest
+import FactoryTesting
+import Foundation
+import Testing
 @testable import BITActivity
-@testable import BITAnyCredentialFormat
 @testable import BITCredential
 @testable import BITCredentialShared
-@testable import BITJWT
-@testable import BITLocalAuthentication
 @testable import BITOpenID
 @testable import BITPresentation
-@testable import BITSdJWT
 @testable import BITTestingCore
-@testable import BITVault
 
 // MARK: - SubmitPresentationUseCaseTests
 
-final class SubmitPresentationUseCaseTests: XCTestCase {
+@Suite(.container)
+struct SubmitPresentationUseCaseTests {
 
-  // MARK: Internal
+  // MARK: Lifecycle
 
-  override func setUp() {
-    super.setUp()
-    setupMocks()
+  init() {
+    let repository = OpenID4VPRepositoryProtocolSpy()
+    let authorizationResponseBodyGenerator = AuthorizationResponseBodyGeneratorProtocolSpy()
+    let authorizationResponseEncryptionGenerator = AuthorizationResponseEncryptionGeneratorProtocolSpy()
+    let proximityRepository = ProximityPresentationRepositoryProtocolSpy()
+    let presentationRepository = PresentationRepositoryProtocolSpy()
+    let activityRepository = ActivityRepositoryProtocolSpy()
+    authorizationResponseBodyGenerator.callAsFunctionForAuthorizationRequestWithOriginReturnValue = Self.authorizationResponse
+    authorizationResponseEncryptionGenerator.callAsFunctionForReturnValue = Self.encryption
+    repository.submitAuthorizationResponseToEncryptionReturnValue = Self.redirect
+    proximityRepository.submitAuthorizationResponseReturnValue = .just(.success)
+    activityRepository.isActivityHistoryEnabledReturnValue = true
+
+    Container.shared.openID4VPRepository.register { repository }
+    Container.shared.authorizationResponseBodyGenerator.register { authorizationResponseBodyGenerator }
+    Container.shared.authorizationResponseEncryptionGenerator.register { authorizationResponseEncryptionGenerator }
+    Container.shared.proximityPresentationRepository.register { proximityRepository }
+    Container.shared.presentationRepository.register { presentationRepository }
+    Container.shared.activityRepository.register { activityRepository }
+
+    self.repository = repository
+    self.authorizationResponseBodyGenerator = authorizationResponseBodyGenerator
+    self.authorizationResponseEncryptionGenerator = authorizationResponseEncryptionGenerator
+    self.proximityRepository = proximityRepository
+    self.presentationRepository = presentationRepository
+    self.activityRepository = activityRepository
     useCase = SubmitPresentationUseCase()
   }
 
-  @MainActor
-  func testSubmitPresentation_Success_JustRuns() async throws {
-    prepareSuccess()
-    let redirect = PresentationResponse(redirectUri: URL(string: "https://verifier.ch"))
-    repositorySpy.submitAuthorizationResponseToEncryptionReturnValue = redirect
+  // MARK: Internal
 
-    try await useCase.execute(context: context).collectAndAssertEquals([.success(redirect)])
-    XCTAssertEqual(repositorySpy.submitAuthorizationResponseToEncryptionReceivedArguments?.url, context.authorizationRequest.responseUri)
-    XCTAssertEqual(repositorySpy.submitAuthorizationResponseToEncryptionReceivedArguments?.authorizationResponse, authorizationResponseMock)
-    XCTAssertEqual(repositorySpy.submitAuthorizationResponseToEncryptionReceivedArguments?.encryption, encryptionMock)
+  @Test
+  func execute_network_submitsTheResponse() async throws {
+    let context = makeContext()
 
-    XCTAssertEqual(authorizationResponseBodyGeneratorSpy.callAsFunctionForAuthorizationRequestWithOriginReceivedArguments?.compatibleCredential, mockCompatibleCredential)
-    XCTAssertEqual(authorizationResponseBodyGeneratorSpy.callAsFunctionForAuthorizationRequestWithOriginReceivedArguments?.authorizationRequest, context.authorizationRequest)
-    XCTAssertEqual(authorizationResponseEncryptionGeneratorSpy.callAsFunctionForReceivedClientMetadata, context.authorizationRequest.clientMetadata)
-    XCTAssertEqual(activityServiceSpy.createCredentialIdCallsCount, 1)
-    XCTAssertEqual(activityServiceSpy.createCredentialIdReceivedArguments?.activity.type, .presentationAccepted)
-    XCTAssertEqual(activityServiceSpy.createCredentialIdReceivedArguments?.credentialId, mockCompatibleCredential.id)
-    XCTAssertEqual(rotateNextPresentableBundleItemUseCaseProtocolSpy.callAsFunctionCallsCount, 1)
+    let events = try await useCase.execute(context: context).collect()
+
+    #expect(events == [.success(Self.redirect)])
+    #expect(authorizationResponseBodyGenerator.callAsFunctionForAuthorizationRequestWithOriginReceivedArguments?.compatibleCredential == credential)
+    #expect(authorizationResponseBodyGenerator.callAsFunctionForAuthorizationRequestWithOriginReceivedArguments?.authorizationRequest == context.authorizationRequest)
+    #expect(authorizationResponseEncryptionGenerator.callAsFunctionForReceivedClientMetadata == context.authorizationRequest.clientMetadata)
+    #expect(repository.submitAuthorizationResponseToEncryptionReceivedArguments?.authorizationResponse == Self.authorizationResponse)
+    #expect(repository.submitAuthorizationResponseToEncryptionReceivedArguments?.url == context.authorizationRequest.responseUri)
+    #expect(repository.submitAuthorizationResponseToEncryptionReceivedArguments?.encryption == Self.encryption)
   }
 
-  @MainActor
-  func testSubmitPresentation_generatorThrows_ThrowsError() async throws {
-    prepareSuccess()
-    authorizationResponseBodyGeneratorSpy.callAsFunctionForAuthorizationRequestWithOriginThrowableError = TestingError.error
+  @Test
+  func execute_countsAndRecordsTheAcceptedPresentationOfThePresentedItem() async throws {
+    let context = makeContext()
 
-    await XCTAssertThrowsErrorAsync(try await useCase.execute(context: context).collect()) { error in
-      XCTAssertEqual(error as? TestingError, .error)
-      XCTAssertFalse(repositorySpy.submitAuthorizationResponseToEncryptionCalled)
+    try await useCase.execute(context: context).collect()
+
+    let presentedItem = try #require(credential.presentedItem)
+    let presentation = try #require(presentationRepository.recordAcceptanceReceivedPresentation)
+    #expect(presentationRepository.countPresentationOfCallsCount == 1)
+    #expect(presentationRepository.countPresentationOfReceivedBatchItemIds == [presentedItem.id])
+    #expect(presentationRepository.recordAcceptanceCallsCount == 1)
+    #expect(presentation == PresentationRecord(
+      id: presentation.id,
+      verifierDid: context.authorizationRequest.clientIdentifier.clientId,
+      batchItemIds: [presentedItem.id],
+      requestObject: Data(context.authorizationRequestJWS.rawJWS.utf8)))
+    #expect(!presentationRepository.recordDeclineCalled)
+    #expect(!presentationRepository.deleteCalled)
+  }
+
+  @Test
+  func execute_recordsTheComplianceStatementOfTheContext() async throws {
+    let context = makeContext()
+    context.nonComplianceStatement = Data("statement".utf8)
+
+    try await useCase.execute(context: context).collect()
+
+    #expect(presentationRepository.recordAcceptanceReceivedPresentation?.complianceStatement == Data("statement".utf8))
+  }
+
+  @Test
+  func execute_recordsThePresentationBeforeSubmitting() async throws {
+    let presentationRepository = presentationRepository
+    repository.submitAuthorizationResponseToEncryptionClosure = { _, _, _ in
+      #expect(presentationRepository.countPresentationOfCalled)
+      #expect(presentationRepository.recordAcceptanceCalled)
+      return Self.redirect
+    }
+
+    try await useCase.execute(context: makeContext()).collect()
+
+    #expect(repository.submitAuthorizationResponseToEncryptionCalled)
+  }
+
+  @Test
+  func execute_historyDisabled_countsThePresentationWithoutRecordingIt() async throws {
+    activityRepository.isActivityHistoryEnabledReturnValue = false
+
+    try await useCase.execute(context: makeContext()).collect()
+
+    #expect(presentationRepository.countPresentationOfCallsCount == 1)
+    #expect(!presentationRepository.recordAcceptanceCalled)
+  }
+
+  @Test
+  func execute_historySettingUnreadable_countsThePresentationWithoutRecordingItAndSubmits() async throws {
+    activityRepository.isActivityHistoryEnabledThrowableError = TestingError.error
+
+    let events = try await useCase.execute(context: makeContext()).collect()
+
+    #expect(events == [.success(Self.redirect)])
+    #expect(presentationRepository.countPresentationOfCallsCount == 1)
+    #expect(!presentationRepository.recordAcceptanceCalled)
+  }
+
+  @Test
+  func execute_historyDisabledAndConnectionError_hasNothingToRemove() async throws {
+    activityRepository.isActivityHistoryEnabledReturnValue = false
+    repository.submitAuthorizationResponseToEncryptionThrowableError = NetworkError(status: .noConnection)
+
+    await #expect(throws: NetworkError.self) {
+      try await useCase.execute(context: makeContext()).collect()
+    }
+
+    #expect(presentationRepository.countPresentationOfCallsCount == 1)
+    #expect(!presentationRepository.deleteCalled)
+  }
+
+  @Test(arguments: [NetworkErrorStatus.hostnameNotFound, .noConnection, .timeout, .unknown(message: nil)])
+  func execute_connectionError_removesThePresentationAndKeepsTheCount(status: NetworkErrorStatus) async throws {
+    repository.submitAuthorizationResponseToEncryptionThrowableError = NetworkError(status: status)
+
+    await #expect(throws: NetworkError.self) {
+      try await useCase.execute(context: makeContext()).collect()
+    }
+
+    #expect(presentationRepository.countPresentationOfCallsCount == 1)
+    #expect(presentationRepository.deleteCallsCount == 1)
+    #expect(presentationRepository.deleteReceivedId == presentationRepository.recordAcceptanceReceivedPresentation?.id)
+  }
+
+  @Test
+  func execute_encryptionFails_neitherRecordsNorSubmits() async throws {
+    authorizationResponseEncryptionGenerator.callAsFunctionForThrowableError = TestingError.error
+
+    await #expect(throws: TestingError.error) {
+      try await useCase.execute(context: makeContext()).collect()
+    }
+
+    #expect(!presentationRepository.countPresentationOfCalled)
+    #expect(!presentationRepository.recordAcceptanceCalled)
+    #expect(!repository.submitAuthorizationResponseToEncryptionCalled)
+    #expect(!presentationRepository.deleteCalled)
+  }
+
+  @Test
+  func execute_removingThePresentationFails_throwsTheSubmitError() async throws {
+    repository.submitAuthorizationResponseToEncryptionThrowableError = NetworkError(status: .timeout)
+    presentationRepository.deleteThrowableError = TestingError.error
+
+    await #expect {
+      try await useCase.execute(context: makeContext()).collect()
+    } throws: { error in
+      (error as? NetworkError)?.status == .timeout
     }
   }
 
-  @MainActor
-  func testSubmitPresentation_NoSelectedCredential_ThrowsMissingSelectedCredential() async throws {
-    prepareSuccess()
+  @Test
+  func execute_verifierRejectsTheResponse_keepsThePresentation() async throws {
+    repository.submitAuthorizationResponseToEncryptionThrowableError = NetworkError(status: .badRequest)
+
+    await #expect(throws: NetworkError.self) {
+      try await useCase.execute(context: makeContext()).collect()
+    }
+
+    #expect(presentationRepository.recordAcceptanceCallsCount == 1)
+    #expect(!presentationRepository.deleteCalled)
+  }
+
+  @Test
+  func execute_invalidRedirect_keepsThePresentation() async throws {
+    repository.submitAuthorizationResponseToEncryptionThrowableError = PresentationResponseValidationError.invalidRedirectUri
+
+    await #expect(throws: PresentationResponseValidationError.invalidRedirectUri) {
+      try await useCase.execute(context: makeContext()).collect()
+    }
+
+    #expect(!presentationRepository.deleteCalled)
+  }
+
+  @Test
+  func execute_countingFails_neitherRecordsNorSubmits() async throws {
+    presentationRepository.countPresentationOfThrowableError = TestingError.error
+
+    await #expect(throws: TestingError.error) {
+      try await useCase.execute(context: makeContext()).collect()
+    }
+
+    #expect(!presentationRepository.recordAcceptanceCalled)
+    #expect(!repository.submitAuthorizationResponseToEncryptionCalled)
+  }
+
+  @Test
+  func execute_recordingFails_doesNotSubmit() async throws {
+    presentationRepository.recordAcceptanceThrowableError = TestingError.error
+
+    await #expect(throws: TestingError.error) {
+      try await useCase.execute(context: makeContext()).collect()
+    }
+
+    #expect(!repository.submitAuthorizationResponseToEncryptionCalled)
+    #expect(!presentationRepository.deleteCalled)
+  }
+
+  @Test
+  func execute_generatorFails_neitherRecordsNorSubmits() async throws {
+    authorizationResponseBodyGenerator.callAsFunctionForAuthorizationRequestWithOriginThrowableError = TestingError.error
+
+    await #expect(throws: TestingError.error) {
+      try await useCase.execute(context: makeContext()).collect()
+    }
+
+    #expect(!presentationRepository.countPresentationOfCalled)
+    #expect(!presentationRepository.recordAcceptanceCalled)
+    #expect(!repository.submitAuthorizationResponseToEncryptionCalled)
+  }
+
+  @Test
+  func execute_noSelectedCredential_throwsMissingSelectedCredential() async throws {
+    let context = makeContext()
     context.selectedCredential = nil
 
-    await XCTAssertThrowsErrorAsync(try await useCase.execute(context: context).collect()) { error in
-      XCTAssertEqual(error as? SubmitPresentationUseCaseError, .missingSelectedCredential)
-      XCTAssertFalse(repositorySpy.submitAuthorizationResponseToEncryptionCalled)
+    await #expect(throws: SubmitPresentationUseCaseError.missingSelectedCredential) {
+      try await useCase.execute(context: context).collect()
     }
+
+    #expect(!presentationRepository.countPresentationOfCalled)
+    #expect(!presentationRepository.recordAcceptanceCalled)
+    #expect(!repository.submitAuthorizationResponseToEncryptionCalled)
   }
 
-  @MainActor
-  func testSubmitPresentation_AuthorizationResponseBodyGeneratorThrows_ThrowsException() async throws {
-    prepareSuccess()
-    authorizationResponseBodyGeneratorSpy.callAsFunctionForAuthorizationRequestWithOriginThrowableError = TestingError.error
+  @Test
+  func execute_noPresentedItem_throwsMissingPresentedItem() async throws {
+    var withoutPresentableItem = credential.credential
+    withoutPresentableItem.nextPresentableBundleItemId = nil
+    let context = makeContext(selecting: CompatibleCredential(credential: withoutPresentableItem, presentingPaths: []))
 
-    await XCTAssertThrowsErrorAsync(try await useCase.execute(context: context).collect()) { error in
-      XCTAssertEqual(error as? TestingError, .error)
-      XCTAssertTrue(authorizationResponseBodyGeneratorSpy.callAsFunctionForAuthorizationRequestWithOriginCalled)
+    await #expect(throws: SubmitPresentationUseCaseError.missingPresentedItem) {
+      try await useCase.execute(context: context).collect()
     }
+
+    #expect(!authorizationResponseBodyGenerator.callAsFunctionForAuthorizationRequestWithOriginCalled)
+    #expect(!presentationRepository.countPresentationOfCalled)
+    #expect(!presentationRepository.recordAcceptanceCalled)
+    #expect(!repository.submitAuthorizationResponseToEncryptionCalled)
   }
 
-  @MainActor
-  func testSubmitPresentation_activityServiceThrows_justRuns() async throws {
-    prepareSuccess()
-    activityServiceSpy.createCredentialIdThrowableError = TestingError.error
+  @Test
+  func execute_proximity_submitsOverProximityAndRecordsThePresentation() async throws {
+    let events = try await useCase.execute(context: makeContext(transport: .proximity)).collect()
 
-    try await useCase.execute(context: context).collectAndAssertEquals([.success(nil)])
+    #expect(events == [.success(nil)])
+    #expect(proximityRepository.submitAuthorizationResponseCallsCount == 1)
+    #expect(!repository.submitAuthorizationResponseToEncryptionCalled)
+    #expect(!authorizationResponseEncryptionGenerator.callAsFunctionForCalled)
+    #expect(presentationRepository.countPresentationOfCallsCount == 1)
+    #expect(presentationRepository.recordAcceptanceCallsCount == 1)
+    #expect(!presentationRepository.deleteCalled)
   }
 
-  @MainActor
-  func testSubmitPresentation_encryptionGeneratorThrows_ThrowsException() async throws {
-    prepareSuccess()
-    authorizationResponseEncryptionGeneratorSpy.callAsFunctionForThrowableError = TestingError.error
-
-    await XCTAssertThrowsErrorAsync(try await useCase.execute(context: context).collect()) { error in
-      XCTAssertEqual(error as? TestingError, .error)
-    }
-  }
-
-  @MainActor
-  func testSubmitPresentation_RepositoryThrows_ThrowsException() async throws {
-    prepareSuccess()
-    repositorySpy.submitAuthorizationResponseToEncryptionThrowableError = TestingError.error
-
-    await XCTAssertThrowsErrorAsync(try await useCase.execute(context: context).collect()) { error in
-      XCTAssertEqual(error as? TestingError, .error)
-      XCTAssertTrue(repositorySpy.submitAuthorizationResponseToEncryptionCalled)
-      XCTAssertEqual(rotateNextPresentableBundleItemUseCaseProtocolSpy.callAsFunctionCallsCount, 1)
-      XCTAssertEqual(activityServiceSpy.createCredentialIdCallsCount, 0)
-    }
-  }
-
-  @MainActor
-  func testSubmitPresentation_RepositoryThrowsTimeout_DoesNotCreateActivity() async throws {
-    prepareSuccess()
-    repositorySpy.submitAuthorizationResponseToEncryptionThrowableError = NetworkError(status: .timeout)
-
-    await XCTAssertThrowsErrorAsync(try await useCase.execute(context: context).collect()) { error in
-      XCTAssertEqual((error as? NetworkError)?.status, .timeout)
-      XCTAssertTrue(repositorySpy.submitAuthorizationResponseToEncryptionCalled)
-      XCTAssertEqual(activityServiceSpy.createCredentialIdCallsCount, 0)
-    }
-  }
-
-  @MainActor
-  func testSubmitPresentation_RepositoryThrowsNoConnection_DoesNotCreateActivity() async throws {
-    prepareSuccess()
-    repositorySpy.submitAuthorizationResponseToEncryptionThrowableError = NetworkError(status: .noConnection)
-
-    await XCTAssertThrowsErrorAsync(try await useCase.execute(context: context).collect()) { error in
-      XCTAssertEqual((error as? NetworkError)?.status, .noConnection)
-      XCTAssertTrue(repositorySpy.submitAuthorizationResponseToEncryptionCalled)
-      XCTAssertEqual(activityServiceSpy.createCredentialIdCallsCount, 0)
-    }
-  }
-
-  @MainActor
-  func testSubmitPresentation_RepositoryThrowsHttpNetworkError_CreatesActivity() async throws {
-    prepareSuccess()
-    repositorySpy.submitAuthorizationResponseToEncryptionThrowableError = NetworkError(status: .badRequest)
-
-    await XCTAssertThrowsErrorAsync(try await useCase.execute(context: context).collect()) { error in
-      XCTAssertEqual((error as? NetworkError)?.status, .badRequest)
-      XCTAssertTrue(repositorySpy.submitAuthorizationResponseToEncryptionCalled)
-      XCTAssertEqual(activityServiceSpy.createCredentialIdCallsCount, 1)
-      XCTAssertEqual(activityServiceSpy.createCredentialIdReceivedArguments?.activity.type, .presentationAccepted)
-      XCTAssertEqual(activityServiceSpy.createCredentialIdReceivedArguments?.credentialId, mockCompatibleCredential.id)
-    }
-  }
-
-  @MainActor
-  func testSubmitPresentation_RepositoryThrowsPresentationResponseValidationError_CreatesActivity() async throws {
-    prepareSuccess()
-    repositorySpy.submitAuthorizationResponseToEncryptionThrowableError = PresentationResponseValidationError.invalidRedirectUri
-
-    await XCTAssertThrowsErrorAsync(try await useCase.execute(context: context).collect()) { error in
-      XCTAssertEqual(error as? PresentationResponseValidationError, .invalidRedirectUri)
-      XCTAssertTrue(repositorySpy.submitAuthorizationResponseToEncryptionCalled)
-      XCTAssertEqual(activityServiceSpy.createCredentialIdCallsCount, 1)
-      XCTAssertEqual(activityServiceSpy.createCredentialIdReceivedArguments?.activity.type, .presentationAccepted)
-      XCTAssertEqual(activityServiceSpy.createCredentialIdReceivedArguments?.credentialId, mockCompatibleCredential.id)
-    }
-  }
-
-  @MainActor
-  func testSubmitPresentation_Proximity_UsesProximityRepository() async throws {
-    prepareSuccess(mockProximityRepository: true)
-
-    let proximityContext = AuthorizationRequestContext(
-      authorizationRequestJWS: contextProximity.authorizationRequestJWS,
-      compatibleCredentials: contextProximity.compatibleCredentials,
-      transport: .proximity)
-    proximityContext.selectedCredential = context.selectedCredential
-
-    try await useCase.execute(context: proximityContext).collectAndAssertEquals([.success(nil)])
-    XCTAssertEqual(proximityRepository.submitAuthorizationResponseCallsCount, 1)
-    XCTAssertFalse(repositorySpy.submitAuthorizationResponseToEncryptionCalled)
-    XCTAssertEqual(rotateNextPresentableBundleItemUseCaseProtocolSpy.callAsFunctionCallsCount, 1)
-    XCTAssertEqual(authorizationResponseEncryptionGeneratorSpy.callAsFunctionForCallsCount, 0)
-  }
-
-  @MainActor
-  func testSubmitPresentation_Proximity_RepositoryThrows_ThrowsException() async throws {
-    prepareSuccess()
-
+  @Test
+  func execute_proximityFails_removesThePresentation() async throws {
     proximityRepository.submitAuthorizationResponseReturnValue = .fail(TestingError.error)
 
-    let proximityContext = AuthorizationRequestContext(
-      authorizationRequestJWS: contextProximity.authorizationRequestJWS,
-      compatibleCredentials: contextProximity.compatibleCredentials,
-      transport: .proximity)
-    proximityContext.selectedCredential = context.selectedCredential
-
-    await XCTAssertThrowsErrorAsync(try await useCase.execute(context: proximityContext).collect()) { error in
-      XCTAssertEqual(error as? TestingError, .error)
-      XCTAssertEqual(proximityRepository.submitAuthorizationResponseCallsCount, 1)
-      XCTAssertFalse(repositorySpy.submitAuthorizationResponseToEncryptionCalled)
-      XCTAssertEqual(rotateNextPresentableBundleItemUseCaseProtocolSpy.callAsFunctionCallsCount, 1)
+    await #expect(throws: TestingError.error) {
+      try await useCase.execute(context: makeContext(transport: .proximity)).collect()
     }
+
+    #expect(presentationRepository.deleteReceivedId == presentationRepository.recordAcceptanceReceivedPresentation?.id)
   }
 
   // MARK: Private
 
-  private let context = AuthorizationRequestContext.Mock.vcSdJwtSample
-  private let authorizationResponseMock = AuthorizationResponse(vpToken: ["id": ["token"]])
-  private let encryptionMock = AuthorizationResponseEncryption(jwk: .Mock.validSample, algorithm: .A256GCM)
-  private let contextProximity = AuthorizationRequestContext.Mock.vcSdJwtSampleProximity
+  private static let redirect = PresentationResponse(redirectUri: URL(string: "https://verifier.ch"))
+  private static let authorizationResponse = AuthorizationResponse(vpToken: ["id": ["token"]])
+  private static let encryption = AuthorizationResponseEncryption(jwk: .Mock.validSample, algorithm: .A256GCM)
 
-  private var mockCompatibleCredential: CompatibleCredential!
-  private var useCase: SubmitPresentationUseCase!
-  private var repositorySpy: OpenID4VPRepositoryProtocolSpy!
-  private var authorizationResponseBodyGeneratorSpy: AuthorizationResponseBodyGeneratorProtocolSpy!
-  private var authorizationResponseEncryptionGeneratorSpy: AuthorizationResponseEncryptionGeneratorProtocolSpy!
-  private var activityServiceSpy: ActivityServiceProtocolSpy!
-  private var proximityRepository: ProximityPresentationRepositoryProtocolSpy!
-  private var rotateNextPresentableBundleItemUseCaseProtocolSpy: RotateNextPresentableBundleItemUseCaseProtocolSpy!
+  private let credential = CompatibleCredential.Mock.BIT
+  private let repository: OpenID4VPRepositoryProtocolSpy
+  private let authorizationResponseBodyGenerator: AuthorizationResponseBodyGeneratorProtocolSpy
+  private let authorizationResponseEncryptionGenerator: AuthorizationResponseEncryptionGeneratorProtocolSpy
+  private let proximityRepository: ProximityPresentationRepositoryProtocolSpy
+  private let presentationRepository: PresentationRepositoryProtocolSpy
+  private let activityRepository: ActivityRepositoryProtocolSpy
+  private let useCase: SubmitPresentationUseCase
 
-  private func setupMocks() {
-    let repositorySpy = OpenID4VPRepositoryProtocolSpy()
-    self.repositorySpy = repositorySpy
-    let authorizationResponseBodyGeneratorSpy = AuthorizationResponseBodyGeneratorProtocolSpy()
-    self.authorizationResponseBodyGeneratorSpy = authorizationResponseBodyGeneratorSpy
-    let authorizationResponseEncryptionGeneratorSpy = AuthorizationResponseEncryptionGeneratorProtocolSpy()
-    self.authorizationResponseEncryptionGeneratorSpy = authorizationResponseEncryptionGeneratorSpy
-    let activityServiceSpy = ActivityServiceProtocolSpy()
-    self.activityServiceSpy = activityServiceSpy
-    let proximityRepository = ProximityPresentationRepositoryProtocolSpy()
-    self.proximityRepository = proximityRepository
-    let rotateNextPresentableBundleItemUseCaseProtocolSpy = RotateNextPresentableBundleItemUseCaseProtocolSpy()
-    self.rotateNextPresentableBundleItemUseCaseProtocolSpy = rotateNextPresentableBundleItemUseCaseProtocolSpy
-
-    Container.shared.openID4VPRepository.register { repositorySpy }
-    Container.shared.authorizationResponseBodyGenerator.register { authorizationResponseBodyGeneratorSpy }
-    Container.shared.authorizationResponseEncryptionGenerator.register { authorizationResponseEncryptionGeneratorSpy }
-    Container.shared.activityService.register { activityServiceSpy }
-    Container.shared.proximityPresentationRepository.register { proximityRepository }
-    Container.shared.rotateNextPresentableBundleItemUseCase.register { rotateNextPresentableBundleItemUseCaseProtocolSpy }
-
-    mockCompatibleCredential = .Mock.BIT
-  }
-
-  private func prepareSuccess(mockProximityRepository: Bool = false) {
-    context.selectedCredential = mockCompatibleCredential
-    authorizationResponseBodyGeneratorSpy.callAsFunctionForAuthorizationRequestWithOriginReturnValue = authorizationResponseMock
-    if mockProximityRepository {
-      proximityRepository.submitAuthorizationResponseReturnValue = .just(.success)
-    }
-    authorizationResponseEncryptionGeneratorSpy.callAsFunctionForReturnValue = encryptionMock
+  private func makeContext(selecting selectedCredential: CompatibleCredential? = nil, transport: PresentationTransport = .network) -> AuthorizationRequestContext {
+    let jws = transport == .proximity ? AuthorizationRequestJWS.Mock.sampleProximityDcApiJWT : AuthorizationRequestJWS.Mock.sample
+    let context = AuthorizationRequestContext(authorizationRequestJWS: jws, compatibleCredentials: [credential], transport: transport)
+    context.selectedCredential = selectedCredential ?? credential
+    return context
   }
 }

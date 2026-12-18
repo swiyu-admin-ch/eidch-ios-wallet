@@ -1,70 +1,88 @@
 import Foundation
-import Spyable
-import XCTest
+import Testing
 @testable import BITOpenID
 
 // MARK: - TokenStatusListByteDecoderTests
 
-final class TokenStatusListByteDecoderTests: XCTestCase {
+@Suite
+struct TokenStatusListByteDecoderTests {
 
   // MARK: Internal
 
-  override func setUp() {
-    decoder = TokenStatusListByteDecoder()
+  @Test(arguments: [
+    (index: 0, expected: 1),
+    (index: 1, expected: 2),
+    (index: 6, expected: 0),
+    (index: 10, expected: 3),
+  ])
+  func decode_statusListWith3BytesAnd2Bits_returnsExpectedStatusCode(index: Int, expected: Int) throws {
+    let value = try decoder.decode(Data(fromArray: Self.BYTES), bits: 2, index: index)
+
+    #expect(value == expected)
   }
 
-  func testTokenStatusListWith3BytesAnd2Bits() throws {
-    var value = try decoder.decode(Data(fromArray: BYTES), bits: 2, index: 0)
-    XCTAssertEqual(value, 1)
+  @Test(arguments: [
+    (index: 0, expected: 1),
+    (index: 1, expected: 0),
+    (index: 2, expected: 0),
+    (index: 3, expected: 1),
+    (index: 4, expected: 0),
+    (index: 5, expected: 0),
+    (index: 6, expected: 1),
+    (index: 7, expected: 1),
+  ])
+  func decode_statusListWith1ByteAnd1Bit_returnsExpectedStatusCode(index: Int, expected: Int) throws {
+    let value = try decoder.decode(Data(fromArray: Self.BYTES_SHORT), bits: 1, index: index)
 
-    value = try decoder.decode(Data(fromArray: BYTES), bits: 2, index: 1)
-    XCTAssertEqual(value, 2)
-
-    value = try decoder.decode(Data(fromArray: BYTES), bits: 2, index: 6)
-    XCTAssertEqual(value, 0)
-
-    value = try decoder.decode(Data(fromArray: BYTES), bits: 2, index: 10)
-    XCTAssertEqual(value, 3)
+    #expect(value == expected)
   }
 
-  func testTokenStatusListWith1ByteAnd1Bits() throws {
-    let startIndex = BIT_STRING_SHORT.startIndex
-    for index in BIT_STRING_SHORT.indices {
-      let value = try decoder.decode(Data(fromArray: BYTES_SHORT), bits: 1, index: BIT_STRING_SHORT.distance(from: startIndex, to: index))
-      let expected = String(BIT_STRING_SHORT.reversed())[index].wholeNumberValue
-      XCTAssertEqual(value, expected)
+  @Test(arguments: [
+    (index: 0, expected: 9),
+    (index: 1, expected: 12),
+  ])
+  func decode_statusListWith1ByteAnd4Bits_returnsExpectedStatusCode(index: Int, expected: Int) throws {
+    let value = try decoder.decode(Data(fromArray: Self.BYTES_SHORT), bits: 4, index: index)
+
+    #expect(value == expected)
+  }
+
+  @Test
+  func decode_statusListWith1ByteAnd8Bits_returnsExpectedStatusCode() throws {
+    let value = try decoder.decode(Data(fromArray: Self.BYTES_SHORT), bits: 8, index: 0)
+
+    #expect(value == 201)
+  }
+
+  @Test(arguments: [
+    (bits: 2, index: 1000),
+    (bits: 8, index: 1),
+    (bits: 8, index: -1),
+    (bits: 8, index: Int.max),
+  ])
+  func decode_indexOutOfBounds_throws(bits: Int, index: Int) {
+    #expect(throws: TokenStatusListByteDecoder.DecoderError.indexOutOfBounds) {
+      try decoder.decode(Data(fromArray: Self.BYTES_SHORT), bits: bits, index: index)
     }
   }
 
-  func testTokenStatusListWith1ByteAnd4Bits() throws {
-    var value = try decoder.decode(Data(fromArray: BYTES_SHORT), bits: 4, index: 0)
-    XCTAssertEqual(value, 9)
-
-    value = try decoder.decode(Data(fromArray: BYTES_SHORT), bits: 4, index: 1)
-    XCTAssertEqual(value, 12)
-  }
-
-  func testTokenStatusListWith1ByteAnd8Bits() throws {
-    let value = try decoder.decode(Data(fromArray: BYTES_SHORT), bits: 8, index: 0)
-    XCTAssertEqual(value, 201)
-  }
-
-  func testTokenStatusListWithIndexOutOfBounds() throws {
-    XCTAssertThrowsError(try decoder.decode(Data(fromArray: BYTES_SHORT), bits: 2, index: 1000)) { error in
-      XCTAssertEqual(error as? TokenStatusListByteDecoder.DecoderError, .indexOutOfBounds)
+  @Test(arguments: [
+    (bits: 5, index: 1),
+    (bits: 0, index: 0),
+  ])
+  func decode_unsupportedBitSize_throws(bits: Int, index: Int) {
+    #expect(throws: TokenStatusListByteDecoder.DecoderError.unsupportedBitSize) {
+      try decoder.decode(Data(fromArray: Self.BYTES_SHORT), bits: bits, index: index)
     }
   }
 
   // MARK: Private
 
-  // swiftlint: disable all
   // Create a token status list like in 9.1 of https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-02.html#name-further-examples
-  private let BYTES = [0xC9, 0x44, 0xF9] as [UInt8] // "110010010100010011111001"
-  private let BYTES_SHORT = [0xC9] as [UInt8] // "11001001"
-  private let BIT_STRING_SHORT = "11001001"
-  private var decoder: TokenStatusListByteDecoder!
+  private static let BYTES = [0xC9, 0x44, 0xF9] as [UInt8] // "110010010100010011111001"
+  private static let BYTES_SHORT = [0xC9] as [UInt8] // "11001001"
 
-  // swiftlint: enable all
+  private let decoder = TokenStatusListByteDecoder()
 }
 
 extension Data {

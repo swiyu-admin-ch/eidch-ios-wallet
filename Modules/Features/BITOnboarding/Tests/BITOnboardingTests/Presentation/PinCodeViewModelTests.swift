@@ -82,7 +82,7 @@ struct PinCodeViewModelTests {
     viewModel.submit()
 
     #expect(viewModel.attempts == 1)
-    #expect(viewModel.errorMessage == L10n.globalPasswordInputErrorTooLong(2048))
+    #expect(viewModel.errorMessage == L10n.tkGlobalPasswordInputErrorTooLong(2048))
     #expect(viewModel.destination == nil)
   }
 

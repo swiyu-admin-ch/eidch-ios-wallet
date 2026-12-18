@@ -1,7 +1,6 @@
 import BITClaimsPathPointer
 import BITCore
 import FactoryKit
-import Foundation
 import Spyable
 
 // MARK: - ValidateVerificationAuthorizationTrustStatementUseCaseProtocol
@@ -14,7 +13,7 @@ public protocol ValidateVerificationAuthorizationTrustStatementUseCaseProtocol: 
 // MARK: - ValidateVerificationAuthorizationTrustStatementUseCaseError
 
 public enum ValidateVerificationAuthorizationTrustStatementUseCaseError: AppError {
-  case unauthorizedVerification(presentationResponse: PresentationResponse? = nil)
+  case unauthorizedVerification
 
   // MARK: Public
 
@@ -29,12 +28,6 @@ public enum ValidateVerificationAuthorizationTrustStatementUseCaseError: AppErro
     case .unauthorizedVerification: "Presentation authorization request asks for protected claims without ProtectedVerificationAuthorizationTrustStatement (pvaTS)"
     }
   }
-
-  public static func == (lhs: ValidateVerificationAuthorizationTrustStatementUseCaseError, rhs: ValidateVerificationAuthorizationTrustStatementUseCaseError) -> Bool {
-    switch (lhs, rhs) {
-    case (.unauthorizedVerification, .unauthorizedVerification): true
-    }
-  }
 }
 
 // MARK: - ValidateVerificationAuthorizationTrustStatementUseCase
@@ -44,21 +37,16 @@ struct ValidateVerificationAuthorizationTrustStatementUseCase: ValidateVerificat
   // MARK: Internal
 
   func callAsFunction(authorizationRequest: AuthorizationRequest, requestedClaims: [ClaimsPathPointer]) async throws {
-    do {
-      let protectedClaims = getProtectedClaims(requestedClaims)
-      guard !protectedClaims.isEmpty else { return }
-
-      guard
-        let trustStatement = authorizationRequest.protectedVerificationAuthorizationTrustStatement,
-        protectedClaims.allSatisfy(trustStatement.payload.authorizedFields.contains)
-      else {
-        throw GovernanceError.unauthorizedVerification
+    var claimsToAuthorize = getProtectedClaims(requestedClaims)
+    let verifierDid = authorizationRequest.clientIdentifier.clientId
+    for statement in authorizationRequest.protectedVerificationAuthorizationTrustStatements {
+      if claimsToAuthorize.isEmpty { return }
+      if await isValid(statement, for: verifierDid) {
+        claimsToAuthorize.removeAll(where: statement.payload.authorizedFields.contains)
       }
-
-      try await trustStatementValidator.validate(trustStatement, for: authorizationRequest.clientIdentifier.clientId)
-    } catch {
-      let presentationResponse = try await declineRequest(authorizationRequest)
-      throw ValidateVerificationAuthorizationTrustStatementUseCaseError.unauthorizedVerification(presentationResponse: presentationResponse)
+    }
+    guard claimsToAuthorize.isEmpty else {
+      throw ValidateVerificationAuthorizationTrustStatementUseCaseError.unauthorizedVerification
     }
   }
 
@@ -66,28 +54,13 @@ struct ValidateVerificationAuthorizationTrustStatementUseCase: ValidateVerificat
 
   @Injected(\.trustStatementValidator) private var trustStatementValidator
   @Injected(\.protectedVerificationClaims) private var protectedVerificationClaims
-  @Injected(\.authorizationRequestService) private var authorizationRequestService
 
   private func getProtectedClaims(_ requestedClaims: [ClaimsPathPointer]) -> [String] {
-    requestedClaims.flatMap { path in
-      path.compactMap { component in
-        if case .string(let string) = component, protectedVerificationClaims.contains(string) {
-          return string
-        }
-        return nil
-      }
-    }.uniqued()
+    let requestedComponents = requestedClaims.joined()
+    return protectedVerificationClaims.filter { requestedComponents.contains(.string($0)) }
   }
 
-  private func declineRequest(_ authorizationRequest: AuthorizationRequest) async throws -> PresentationResponse? {
-    guard let url = authorizationRequest.responseUri else { return nil }
-
-    do {
-      return try await authorizationRequestService.decline(url: url, state: authorizationRequest.state, with: .accessDenied)
-    } catch let error as PresentationResponseValidationError {
-      throw error
-    } catch {
-      return nil
-    }
+  private func isValid(_ statement: ProtectedVerificationAuthorizationTrustStatement, for verifierDid: String) async -> Bool {
+    (try? await trustStatementValidator.validate(statement, for: verifierDid)) != nil
   }
 }

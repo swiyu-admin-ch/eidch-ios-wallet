@@ -145,6 +145,11 @@ struct InvitationErrorMapperTests {
 
   // MARK: FetchAuthorizationRequestUseCaseError
 
+  @Test(arguments: [AuthorizationRequestDecodingError.missingDcqlQuery, .verifiedAndNotVerifiedQueryPresent])
+  func queryDecodingErrorsAreMappedToInvalidAuthorizationRequest(_ error: AuthorizationRequestDecodingError) {
+    #expect(map(error) as? InvitationError == .invalidAuthorizationRequest(error.code))
+  }
+
   @Test("Authorization request errors are mapped to their dedicated case", arguments: [
     (FetchAuthorizationRequestUseCaseError.invalidRequest("invalid_request"), InvitationError.invalidAuthorizationRequest("invalid_request")),
     (.transactionDataNotSupported("transaction_data"), .transactionDataNotSupported("transaction_data")),

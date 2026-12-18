@@ -67,7 +67,7 @@ struct CompatibleCredentialView: View {
   private var footer: some View {
     ButtonSheet(colorConfig: .secondary) {
       Button(action: {
-        navigator.returnToHomeSafely()
+        navigator.dismiss()
       }) {
         Label(L10n.tkGlobalCancel, systemImage: "xmark")
           .frame(maxWidth: .infinity)

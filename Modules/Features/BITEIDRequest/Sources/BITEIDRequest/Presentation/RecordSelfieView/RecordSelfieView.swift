@@ -12,55 +12,37 @@ struct RecordSelfieView: View {
 
   var body: some View {
     GeometryReader { geo in
-      content()
+      cameraView
+        .loadingOverlay(isPresented: viewModel.isLoading, message: L10n.tkLoaderInitializationPrimary)
+        .disabled(viewModel.isLoading)
         .suspendInactivityTimeout()
         .onDisappear {
           viewModel.stop()
         }
         .cameraPermission { state in
           if state == .authorized {
-            viewModel.checkInitializationState()
+            if isCameraAuthorized {
+              viewModel.startCamera()
+            }
+
+            isCameraAuthorized = true
           }
         }
         .disablePhoneLock()
         .foregroundStyle(ThemingAssets.Label.primary.swiftUIColor)
         .font(.custom.body)
-        .animation(.easeInOut(duration: 0.4), value: viewModel.state)
         .defaultEidRequestToolbar()
         .navigationBarBackButtonHidden()
-        .navigationTitle(viewModel.state == .camera ? L10n.tkEidRequestRecordSelfieTitle : "")
+        .navigationTitle(L10n.tkEidRequestRecordSelfieTitle)
         .navigationBarTitleDisplayMode(.inline)
         .navigate(to: $viewModel.destination)
         .transparentToolbarBackground(isActive: true, topInset: geo.safeAreaInsets.top)
     }
   }
 
-  func content() -> some View {
-    ZStack {
-      Color.clear
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipShape(RoundedCorner(radius: .x6, corners: [.topLeft, .topRight]))
-        .ignoresSafeArea(edges: .bottom)
-
-      switch viewModel.state {
-      case .loading:
-        LoadingView(
-          primary: L10n.tkLoaderInitializationPrimary,
-          secondary: L10n.tkLoaderInitializationSecondary,
-          action: LoadingView.Action(
-            action: { viewModel.cancelInitialization(navigator) },
-            buttonText: L10n.tkGlobalCancel))
-          .transition(.opacity)
-      case .camera:
-        cameraView()
-          .transition(.opacity)
-      }
-    }
-  }
-
   // MARK: Private
 
-  @Environment(\.navigator) private var navigator
+  @State private var isCameraAuthorized = false
 
   @InjectedObservable(\.recordSelfieViewModel) private var viewModel: RecordSelfieViewModel
 
@@ -68,12 +50,17 @@ struct RecordSelfieView: View {
 }
 
 extension RecordSelfieView {
-  private func cameraView() -> some View {
+  private var cameraView: some View {
     ZStack(alignment: .center) {
-      GLViewWrapper(viewModel.avBeam.getGLView, orientation: orientation)
-        .background(ThemingAssets.Background.secondary.swiftUIColor)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .ignoresSafeArea()
+      if isCameraAuthorized {
+        GLViewWrapper(viewModel.avBeam.getGLView, orientation: orientation, viewDidLoad: viewModel.startCamera)
+          .background(ThemingAssets.Background.secondary.swiftUIColor)
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .ignoresSafeArea()
+      } else {
+        ThemingAssets.Background.secondary.swiftUIColor
+          .ignoresSafeArea()
+      }
 
       Assets.selfieOverlay.swiftUIImage
         .aspectRatio(contentMode: .fit)
@@ -81,6 +68,7 @@ extension RecordSelfieView {
         .accessibilityPriorityFocus()
         .accessibilityLabel("\(L10n.eidRequestCameraOnAlt). \(L10n.tkEidRequestRecordSelfiePictureFrameAlt)")
         .accessibilitySortPriority(AccessibilityPriority.x1.rawValue)
+        .accessibilityRemoveTraits(.isImage)
 
       if orientation.isLandscape {
         HStack {
@@ -90,7 +78,7 @@ extension RecordSelfieView {
       }
     }
     .ignoresSafeArea(edges: orientation.isLandscape ? [.horizontal] : [])
-    .toast($viewModel.toast, position: .top, type: .info)
+    .toast($viewModel.toast, position: .top, type: .info, announces: false)
     .safeAreaInset(edge: .bottom) {
       if !orientation.isLandscape {
         recordButtonView()

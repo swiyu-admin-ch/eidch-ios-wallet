@@ -58,13 +58,24 @@ struct MapCredentialsToKeyBindingsUseCaseTests {
 
     #expect(result[1].credential.raw == vcSdJwtMock2.raw)
     #expect(result[1].keyBinding == keyBindingMock2)
-    #expect(result[1].keyBinding == keyBindingMock2)
 
     let passedRightOptions = keyBindingGeneratorSpy.generateFromReceivedInvocations.allSatisfy { keyPair in
-      let expectedOptions: VaultOptions = (keyPair?.identifier == keyPairMock1.identifier ? .none : .secureEnclave)
-      return keyPair?.options == expectedOptions
+      let expectedOptions: VaultOptions = (keyPair.identifier == keyPairMock1.identifier ? .none : .secureEnclave)
+      return keyPair.options == expectedOptions
     }
     #expect(passedRightOptions == true)
+  }
+
+  @Test
+  func callAsFunction_withKeyPairsInDifferentOrder_mapsByPublicKey() throws {
+    let result = try useCase(credentials: [vcSdJwtMock1, vcSdJwtMock2], keyPairs: [keyPairMock2, keyPairMock1])
+
+    #expect(result.count == 2)
+    #expect(result[0].credential.raw == vcSdJwtMock1.raw)
+    #expect(result[0].keyBinding == keyBindingMock1)
+
+    #expect(result[1].credential.raw == vcSdJwtMock2.raw)
+    #expect(result[1].keyBinding == keyBindingMock2)
   }
 
   @Test
@@ -75,10 +86,10 @@ struct MapCredentialsToKeyBindingsUseCaseTests {
   }
 
   @Test
-  func callAsFunction_noJwkOnCredential_returnsCredentialWithoutKeyBinding() throws {
+  func callAsFunction_noJwkOnCredentialAndNoKeyPairs_returnsCredentialWithoutKeyBinding() throws {
     let credential = VcSdJWS.Mock.noKeyBinding
 
-    let result = try useCase(credentials: [credential], keyBindings: [keyBindingMock1])
+    let result = try useCase(credentials: [credential], keyPairs: [])
 
     #expect(result.count == 1)
     #expect(result.first?.credential.raw == credential.raw)
@@ -86,18 +97,44 @@ struct MapCredentialsToKeyBindingsUseCaseTests {
   }
 
   @Test
-  func callAsFunction_withEmptyCredentials_returnsEmpty() throws {
-    let result = try useCase(credentials: [], keyPairs: [keyPairMock1])
-
-    #expect(result.isEmpty)
+  func callAsFunction_withBoundCredentialAndNoKeyPairs_throwsNoMatchingKeyBinding() {
+    #expect(throws: MapCredentialsToKeyBindingsUseCaseError.noMatchingKeyBinding) {
+      _ = try useCase(credentials: [vcSdJwtMock1], keyPairs: [])
+    }
   }
 
   @Test
-  func callAsFunction_keyBindingGeneratorThrows_throwsError() {
-    keyBindingGeneratorSpy.generateFromThrowableError = TestingError.error
+  func callAsFunction_withEmptyCredentialsAndKeyPairs_throwsNoMatchingKeyBinding() {
+    #expect(throws: MapCredentialsToKeyBindingsUseCaseError.noMatchingKeyBinding) {
+      _ = try useCase(credentials: [], keyPairs: [keyPairMock1])
+    }
+  }
 
-    #expect(throws: TestingError.error) {
-      _ = try useCase(credentials: [vcSdJwtMock1], keyPairs: [keyPairMock1])
+  @Test
+  func callAsFunction_withNoJwkOnCredentialAndKeyPairs_throwsNoMatchingKeyBinding() {
+    #expect(throws: MapCredentialsToKeyBindingsUseCaseError.noMatchingKeyBinding) {
+      _ = try useCase(credentials: [VcSdJWS.Mock.noKeyBinding], keyPairs: [keyPairMock1])
+    }
+  }
+
+  @Test
+  func callAsFunction_withMoreCredentialsThanKeyPairs_throwsCredentialCountMismatch() {
+    #expect(throws: MapCredentialsToKeyBindingsUseCaseError.credentialCountMismatch) {
+      _ = try useCase(credentials: [vcSdJwtMock1, vcSdJwtMock2], keyPairs: [keyPairMock1])
+    }
+  }
+
+  @Test
+  func callAsFunction_withDuplicateCredentialKeyBinding_throwsCredentialCountMismatch() {
+    #expect(throws: MapCredentialsToKeyBindingsUseCaseError.credentialCountMismatch) {
+      _ = try useCase(credentials: [vcSdJwtMock1, vcSdJwtMock1], keyPairs: [keyPairMock1])
+    }
+  }
+
+  @Test
+  func callAsFunction_withFewerCredentialsThanKeyPairs_throwsNoMatchingKeyBinding() {
+    #expect(throws: MapCredentialsToKeyBindingsUseCaseError.noMatchingKeyBinding) {
+      _ = try useCase(credentials: [vcSdJwtMock1], keyPairs: [keyPairMock1, keyPairMock2])
     }
   }
 

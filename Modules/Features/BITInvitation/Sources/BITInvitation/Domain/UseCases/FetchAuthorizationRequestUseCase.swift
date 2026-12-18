@@ -21,10 +21,10 @@ struct FetchAuthorizationRequestUseCase: FetchAuthorizationRequestUseCaseProtoco
   // MARK: Internal
 
   func callAsFunction(url: URL) async throws -> AuthorizationRequestContext {
-    let request = try await fetchRequest(from: url)
+    let (request, query, hasVerifiedQuery) = try await fetchRequest(from: url)
     try await validateActor(in: request.payload)
-    let compatibleCredentials = try await getCompatibleCredentialsUseCase(using: request.payload)
-    return await createContext(authorizationRequestJWS: request, compatibleCredentials: compatibleCredentials)
+    let compatibleCredentials = try await getCompatibleCredentialsUseCase(using: query)
+    return await createContext(authorizationRequestJWS: request, compatibleCredentials: compatibleCredentials, hasVerifiedQuery: hasVerifiedQuery)
   }
 
   // MARK: Private
@@ -34,9 +34,11 @@ struct FetchAuthorizationRequestUseCase: FetchAuthorizationRequestUseCaseProtoco
   @Injected(\.nonComplianceRepository) private var nonComplianceRepository: NonComplianceRepositoryProtocol
   @Injected(\.actorIdentityValidator) private var actorIdentityValidator
 
-  private func fetchRequest(from url: URL) async throws -> AuthorizationRequestJWS {
+  private func fetchRequest(from url: URL) async throws -> (jws: AuthorizationRequestJWS, query: DcqlQuery, hasVerifiedQuery: Bool) {
     do {
       return try await authorizationRequestService.fetch(from: url)
+    } catch let error as AuthorizationRequestDecodingError {
+      throw error
     } catch let error as AuthorizationRequestError {
       switch error {
       case .invalidRequestUrl:
@@ -66,9 +68,11 @@ struct FetchAuthorizationRequestUseCase: FetchAuthorizationRequestUseCaseProtoco
     }
   }
 
-  private func createContext(authorizationRequestJWS: AuthorizationRequestJWS, compatibleCredentials: [CompatibleCredential]) async -> AuthorizationRequestContext {
-    let context = AuthorizationRequestContext(authorizationRequestJWS: authorizationRequestJWS, compatibleCredentials: compatibleCredentials)
-    context.actorCompliance = await fetchActorCompliance(for: authorizationRequestJWS.payload.clientIdentifier.clientId)
+  private func createContext(authorizationRequestJWS: AuthorizationRequestJWS, compatibleCredentials: [CompatibleCredential], hasVerifiedQuery: Bool) async -> AuthorizationRequestContext {
+    let context = AuthorizationRequestContext(authorizationRequestJWS: authorizationRequestJWS, compatibleCredentials: compatibleCredentials, hasVerifiedQuery: hasVerifiedQuery)
+    let check = await fetchActorCompliance(for: authorizationRequestJWS.payload.clientIdentifier.clientId)
+    context.actorCompliance = check.compliance
+    context.nonComplianceStatement = check.statement
     return context
   }
 
@@ -96,8 +100,8 @@ struct FetchAuthorizationRequestUseCase: FetchAuthorizationRequestUseCaseProtoco
     }
   }
 
-  private func fetchActorCompliance(for subjectDid: String) async -> ActorCompliance {
-    (try? await nonComplianceRepository.fetchActorCompliance(for: subjectDid)) ?? .notCompliant(nil)
+  private func fetchActorCompliance(for subjectDid: String) async -> ActorComplianceResult {
+    (try? await nonComplianceRepository.fetchActorCompliance(for: subjectDid)) ?? .unavailable
   }
 }
 

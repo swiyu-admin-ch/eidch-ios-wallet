@@ -16,7 +16,7 @@ final class DocumentSelectionViewModel {
     destination = switch documentSelection.nfcCapability {
     case .always: .dataPrivacyView
     case .maybe: .chipSymbolConfirmation(documentSelection)
-    case .never: .onSiteProcess(documentSelection)
+    case .never: .onSiteProcessIntroduction(documentSelection)
     }
   }
 

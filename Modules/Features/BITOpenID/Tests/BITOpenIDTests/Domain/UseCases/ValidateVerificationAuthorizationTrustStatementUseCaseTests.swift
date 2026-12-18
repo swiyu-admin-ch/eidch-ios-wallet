@@ -26,7 +26,6 @@ struct ValidateVerificationAuthorizationTrustStatementUseCaseTests {
     #expect(trustStatementValidatorSpy.validateForCallsCount == 1)
     #expect(trustStatementValidatorSpy.validateForReceivedTrustStatement?.payload == trustStatementMock.payload)
     #expect(trustStatementValidatorSpy.validateForReceivedSubjectDid == clientId)
-    #expect(!authorizationRequestServiceSpy.declineUrlStateWithCalled)
   }
 
   @Test
@@ -36,7 +35,6 @@ struct ValidateVerificationAuthorizationTrustStatementUseCaseTests {
     try await useCase(authorizationRequest: authorizationRequestMock, requestedClaims: [pointer, otherProtectedPointer, otherPointer])
 
     #expect(trustStatementValidatorSpy.validateForCallsCount == 1)
-    #expect(!authorizationRequestServiceSpy.declineUrlStateWithCalled)
   }
 
   @Test
@@ -46,7 +44,6 @@ struct ValidateVerificationAuthorizationTrustStatementUseCaseTests {
     try await useCase(authorizationRequest: authorizationRequestMock, requestedClaims: [pointer])
 
     #expect(trustStatementValidatorSpy.validateForCallsCount == 0)
-    #expect(!authorizationRequestServiceSpy.declineUrlStateWithCalled)
   }
 
   @Test
@@ -54,22 +51,30 @@ struct ValidateVerificationAuthorizationTrustStatementUseCaseTests {
     try await useCase(authorizationRequest: authorizationRequestMock, requestedClaims: [])
 
     #expect(trustStatementValidatorSpy.validateForCallsCount == 0)
-    #expect(!authorizationRequestServiceSpy.declineUrlStateWithCalled)
+  }
+
+  @Test
+  func call_multipleVerificationAuthorizations_justRuns() async throws {
+    let request = AuthorizationRequestJWS.Mock.multipleVerificationAuthorizations.payload
+    trustStatementValidatorSpy.validateForClosure = { [trustStatementMock] statement, _ in
+      if statement.payload == trustStatementMock.payload { throw TrustStatementValidatorError.validationFailed }
+    }
+
+    try await useCase(authorizationRequest: request, requestedClaims: [pointer])
+
+    #expect(trustStatementValidatorSpy.validateForCallsCount == 3)
+    #expect(trustStatementValidatorSpy.validateForReceivedTrustStatement?.payload.authorizedFields == [protectedClaim])
   }
 
   @Test
   func call_protectedClaimsWithoutTrustStatement_throws() async {
-    let jws = AuthorizationRequestJWS.Mock.sample
+    let request = AuthorizationRequestJWS.Mock.sample
 
     await #expect(
-      throws: ValidateVerificationAuthorizationTrustStatementUseCaseError.unauthorizedVerification())
+      throws: ValidateVerificationAuthorizationTrustStatementUseCaseError.unauthorizedVerification)
     {
-      try await useCase(authorizationRequest: jws.payload, requestedClaims: [pointer])
+      try await useCase(authorizationRequest: request.payload, requestedClaims: [pointer])
     }
-    #expect(authorizationRequestServiceSpy.declineUrlStateWithCallsCount == 1)
-    #expect(authorizationRequestServiceSpy.declineUrlStateWithReceivedArguments?.url == URL(string: "https://eid.admin.ch/response"))
-    #expect(authorizationRequestServiceSpy.declineUrlStateWithReceivedArguments?.error == .accessDenied)
-    #expect(authorizationRequestServiceSpy.declineUrlStateWithReceivedArguments?.state == "1234")
   }
 
   @Test
@@ -77,11 +82,10 @@ struct ValidateVerificationAuthorizationTrustStatementUseCaseTests {
     mockProtectedClaims(["other"])
 
     await #expect(
-      throws: ValidateVerificationAuthorizationTrustStatementUseCaseError.unauthorizedVerification())
+      throws: ValidateVerificationAuthorizationTrustStatementUseCaseError.unauthorizedVerification)
     {
       try await useCase(authorizationRequest: authorizationRequestMock, requestedClaims: [pointer, [.string("other")]])
     }
-    #expect(authorizationRequestServiceSpy.declineUrlStateWithCallsCount == 1)
   }
 
   @Test
@@ -89,46 +93,8 @@ struct ValidateVerificationAuthorizationTrustStatementUseCaseTests {
     trustStatementValidatorSpy.validateForThrowingError = TestingError.error
 
     await #expect(
-      throws: ValidateVerificationAuthorizationTrustStatementUseCaseError.unauthorizedVerification())
+      throws: ValidateVerificationAuthorizationTrustStatementUseCaseError.unauthorizedVerification)
     {
-      try await useCase(authorizationRequest: authorizationRequestMock, requestedClaims: [pointer])
-    }
-    #expect(authorizationRequestServiceSpy.declineUrlStateWithCallsCount == 1)
-  }
-
-  @Test
-  func call_declineThrows_ignoresDeclineError() async {
-    trustStatementValidatorSpy.validateForThrowingError = TrustStatementValidatorError.validationFailed
-    authorizationRequestServiceSpy.declineUrlStateWithThrowableError = TestingError.error
-
-    await #expect(
-      throws: ValidateVerificationAuthorizationTrustStatementUseCaseError.unauthorizedVerification())
-    {
-      try await useCase(authorizationRequest: authorizationRequestMock, requestedClaims: [pointer])
-    }
-    #expect(authorizationRequestServiceSpy.declineUrlStateWithCallsCount == 1)
-  }
-
-  @Test
-  func call_declineWithPresentationResponse_throwsWithResponse() async {
-    let presentationResponse = PresentationResponse(redirectUri: URL(string: "https://verifier.ch"))
-    trustStatementValidatorSpy.validateForThrowingError = TrustStatementValidatorError.validationFailed
-    authorizationRequestServiceSpy.declineUrlStateWithReturnValue = presentationResponse
-
-    await #expect(
-      throws: ValidateVerificationAuthorizationTrustStatementUseCaseError.unauthorizedVerification(
-        presentationResponse: presentationResponse))
-    {
-      try await useCase(authorizationRequest: authorizationRequestMock, requestedClaims: [pointer])
-    }
-  }
-
-  @Test
-  func call_declineWithInvalidRedirectUri_throwsInvalidRedirectUri() async {
-    trustStatementValidatorSpy.validateForThrowingError = TrustStatementValidatorError.validationFailed
-    authorizationRequestServiceSpy.declineUrlStateWithThrowableError = PresentationResponseValidationError.invalidRedirectUri
-
-    await #expect(throws: PresentationResponseValidationError.invalidRedirectUri) {
       try await useCase(authorizationRequest: authorizationRequestMock, requestedClaims: [pointer])
     }
   }
@@ -143,7 +109,6 @@ struct ValidateVerificationAuthorizationTrustStatementUseCaseTests {
   private let trustStatementMock = ProtectedVerificationAuthorizationTrustStatementJWT.Mock.sample
 
   private var trustStatementValidatorSpy: TrustStatementValidatorProtocolSpy<ProtectedVerificationAuthorizationTrustStatementJWT>!
-  private var authorizationRequestServiceSpy: AuthorizationRequestServiceProtocolSpy!
 
   private var useCase: ValidateVerificationAuthorizationTrustStatementUseCase!
 
@@ -157,14 +122,11 @@ struct ValidateVerificationAuthorizationTrustStatementUseCaseTests {
 
   private mutating func registerMocks() {
     let trustStatementValidatorSpy = TrustStatementValidatorProtocolSpy<ProtectedVerificationAuthorizationTrustStatementJWT>()
-    let authorizationRequestServiceSpy = AuthorizationRequestServiceProtocolSpy()
 
     self.trustStatementValidatorSpy = trustStatementValidatorSpy
-    self.authorizationRequestServiceSpy = authorizationRequestServiceSpy
     let protectedClaims = [protectedClaim]
 
     Container.shared.trustStatementValidator.register { trustStatementValidatorSpy }
-    Container.shared.authorizationRequestService.register { authorizationRequestServiceSpy }
     Container.shared.protectedVerificationClaims.register { protectedClaims }
   }
 

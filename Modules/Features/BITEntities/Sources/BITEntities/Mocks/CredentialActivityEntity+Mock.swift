@@ -14,9 +14,8 @@ extension CredentialActivityEntity: Mockable {
       vcSchemaTrust: String = "notProtected",
       actorCompliance: String = "unknown",
       issuer: String = "",
-      credentialRendering: CredentialRenderingEntity? = nil,
-      rawCredentialData: RawCredentialDataEntity? = nil,
       bundleItem: ActivityBundleItemEntity? = nil,
+      media: [MediaEntity] = [],
       actorDisplays: [ActivityActorDisplayEntity] = [],
       nonComplianceReasonDisplays: [NonComplianceReasonDisplayEntity] = [],
       claims: [ActivityClaimEntity] = [],
@@ -32,9 +31,8 @@ extension CredentialActivityEntity: Mockable {
       entity.vcSchemaTrust = vcSchemaTrust
       entity.actorCompliance = actorCompliance
       entity.issuer = issuer
-      entity.credentialRendering = credentialRendering
-      entity.rawCredentialData = rawCredentialData
       entity.bundleItem = bundleItem
+      entity.media.append(objectsIn: media)
 
       let actorList = List<ActivityActorDisplayEntity>()
       actorList.append(objectsIn: actorDisplays)
@@ -50,8 +48,7 @@ extension CredentialActivityEntity: Mockable {
 
       try Realm.save(entity)
       if createParent {
-        let verifiableCredential = try VerifiableCredentialEntity.Mock.create()
-        _ = try CredentialEntity.Mock.create(verifiableCredential: verifiableCredential, activities: [entity])
+        _ = try CredentialEntity.Mock.create(activities: [entity])
       }
       return entity
     }

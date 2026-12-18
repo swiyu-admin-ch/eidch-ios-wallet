@@ -48,8 +48,8 @@ struct KeyAttestationValidatorTests {
   func validate_count_success() async {
     _ = await validator(keyPair: mockKeyPair, with: mockKeyAttestation)
 
-    #expect(jwsValidator.validateActivationBufferCallsCount == 1)
-    #expect(jwsValidator.validateActivationBufferReceivedActivationBuffer == 42)
+    #expect(jwsValidator.validateDateActivationBufferCallsCount == 1)
+    #expect(jwsValidator.validateDateActivationBufferReceivedActivationBuffer == 42)
   }
 
   @Test
@@ -97,7 +97,7 @@ struct KeyAttestationValidatorTests {
 
   @Test
   func validate_jwsValidatorThrows_returnsFalse() async {
-    jwsValidator.validateThrowableError = TestingError.error
+    jwsValidator.validateDateThrowableError = TestingError.error
 
     let result = await validator(keyPair: mockKeyPair, with: mockKeyAttestation)
 

@@ -58,19 +58,14 @@ class ScanDocumentViewModelTests: XCTestCase {
     try await super.tearDown()
   }
 
-  func testInitialization_stateIsLoading() {
-    XCTAssertEqual(viewModel.state, .loading)
+  func testInitialization_isLoading() {
+    XCTAssertTrue(viewModel.isLoading)
     XCTAssertEqual(viewModel.scanningState, .recto)
     XCTAssertFalse(viewModel.isNotificationPresented)
     XCTAssertEqual(viewModel.buttonState, .initial)
     XCTAssertNil(viewModel.notification)
-    XCTAssertNotNil(avBeam.messageDelegate)
-    XCTAssertNotNil(avBeam.scanDocumentDelegate)
-  }
-
-  func testCancelInitialization_sdkIsStopped() {
-    viewModel.cancelInitialization(Navigator(configuration: NavigationConfiguration()))
-    XCTAssertEqual(avBeam.shutdownCallsCount, 1)
+    XCTAssertNil(avBeam.messageDelegate)
+    XCTAssertNil(avBeam.scanDocumentDelegate)
   }
 
   // MARK: - State Management Tests
@@ -85,7 +80,7 @@ class ScanDocumentViewModelTests: XCTestCase {
   func testTitle_passport_isPassportTitle() {
     context.identityType = .passport
 
-    XCTAssertEqual(viewModel.title, L10n.eidRequestMrzScannerPassportScreenTitle)
+    XCTAssertEqual(viewModel.title, L10n.eidRequestDocScanPassportScreenTitle)
   }
 
   func testOverlayImage_identityCard_returnsCorrectImages() {
@@ -106,46 +101,41 @@ class ScanDocumentViewModelTests: XCTestCase {
 
   // MARK: - SDK Initialization Tests
 
-  func testCheckInitializationState_whenAlreadyInitialized_startsCamera() {
-    avBeam.state = .initialized
-
-    viewModel.checkInitializationState()
-
-    XCTAssertFalse(avBeam.initializeUsingCalled)
-  }
-
-  func testCheckInitializationState_whenNotInitialized_initializesSDK() {
-    avBeam.state = .notInitialized
-
-    viewModel.checkInitializationState()
-
-    XCTAssertTrue(avBeam.initializeUsingCalled)
-    XCTAssertNotNil(avBeam.initializeUsingReceivedConfig)
-    XCTAssertEqual(avBeam.initializeUsingReceivedConfig?.appId, appId)
-  }
-
-  func testCheckInitializationState_failure_handlesError() {
-    avBeam.state = .notInitialized
-    avBeam.initializeUsingThrowableError = TestingError.error
-
-    viewModel.checkInitializationState()
-
-    XCTAssertNotNil(viewModel.destination)
-    XCTAssertEqual(viewModel.destination, .error(.retry(AppErrorEvent(from: TestingError.error), { _ in })))
-  }
-
   // MARK: - Camera Tests
 
-  func testStartCamera_success_setsCameraState() async {
-    viewModel.state = .loading
-
+  func testStartCamera_success_startsCamera() async {
     viewModel.startCamera()
 
     // Wait for async task to complete
     try? await Task.sleep(nanoseconds: 600_000_000)
 
     XCTAssertTrue(avBeam.startCameraCalled)
-    XCTAssertEqual(viewModel.state, .camera)
+  }
+
+  func testStartCamera_registersDelegates() {
+    viewModel.startCamera()
+
+    XCTAssertTrue(avBeam.messageDelegate === viewModel)
+    XCTAssertTrue(avBeam.scanDocumentDelegate === viewModel)
+  }
+
+  func testStartCamera_afterStop_registersDelegatesAgain() {
+    viewModel.startCamera()
+    viewModel.stop()
+
+    viewModel.startCamera()
+
+    XCTAssertTrue(avBeam.messageDelegate === viewModel)
+    XCTAssertTrue(avBeam.scanDocumentDelegate === viewModel)
+  }
+
+  func testStop_removesDelegates() {
+    viewModel.startCamera()
+
+    viewModel.stop()
+
+    XCTAssertNil(avBeam.messageDelegate)
+    XCTAssertNil(avBeam.scanDocumentDelegate)
   }
 
   func testStartCamera_failure_handlesError() async {
@@ -248,50 +238,43 @@ class ScanDocumentViewModelTests: XCTestCase {
 
   // MARK: - AVBeamMessageDelegate Tests
 
-  func testDidReceiveNotification_initialized_startsCamera() async {
-    viewModel.didReceiveNotification(notification: .initialized)
-
-    await Task.yield()
-
-    XCTAssertEqual(viewModel.state, .camera)
-  }
-
-  func testDidReceiveNotification_streamingStarted_startsScanning() {
+  func testDidReceiveNotification_streamingStarted_stopsLoading() {
     viewModel.didReceiveNotification(notification: .streamingStarted)
 
-    // The startScan method is called internally
+    XCTAssertFalse(viewModel.isLoading)
+    XCTAssertEqual(viewModel.buttonState, .initial)
   }
 
   func testDidReceiveNotification_idDocMatched_noStateChange() {
-    let initialState = viewModel.state
+    let initialIsLoading = viewModel.isLoading
 
     viewModel.didReceiveNotification(notification: .idDocMatched)
 
-    XCTAssertEqual(viewModel.state, initialState)
+    XCTAssertEqual(viewModel.isLoading, initialIsLoading)
   }
 
   func testDidReceiveNotification_idDocNotMatched_noStateChange() {
-    let initialState = viewModel.state
+    let initialIsLoading = viewModel.isLoading
 
     viewModel.didReceiveNotification(notification: .idDocNotMatched)
 
-    XCTAssertEqual(viewModel.state, initialState)
+    XCTAssertEqual(viewModel.isLoading, initialIsLoading)
   }
 
   func testDidReceiveNotification_idDetectionDone_noStateChange() {
-    let initialState = viewModel.state
+    let initialIsLoading = viewModel.isLoading
 
     viewModel.didReceiveNotification(notification: .idDetectionDone)
 
-    XCTAssertEqual(viewModel.state, initialState)
+    XCTAssertEqual(viewModel.isLoading, initialIsLoading)
   }
 
   func testDidReceiveNotification_idRecognitionStopped_noStateChange() {
-    let initialState = viewModel.state
+    let initialIsLoading = viewModel.isLoading
 
     viewModel.didReceiveNotification(notification: .idRecognitionStopped)
 
-    XCTAssertEqual(viewModel.state, initialState)
+    XCTAssertEqual(viewModel.isLoading, initialIsLoading)
   }
 
   func testDidReceiveNotification_idNeedSecondPageForMatching_changesScanningState() async {
@@ -329,6 +312,7 @@ class ScanDocumentViewModelTests: XCTestCase {
 
     XCTAssertTrue(viewModel.isNotificationPresented)
     XCTAssertEqual(viewModel.notification, testNotification)
+    XCTAssertEqual(cameraAccessibilityFeedback.announceCameraStatusReceivedStatus, testNotification.localizedDescription)
   }
 
   func testDidCompleteScanDocument_noAuthenticationResponse_routeToSubmitDocument() async {
@@ -452,10 +436,9 @@ class ScanDocumentViewModelTests: XCTestCase {
   private let avBeamFile = AVBeamFile(type: .xml, description: "input.xml", data: "input.xml".data(using: .utf8)!)
 
   private func success() {
-    avBeam.state = .initialized
     context.identityType = .identityCard
     viewModel = ScanDocumentViewModel()
-    XCTAssertEqual(viewModel.state, .loading)
+    XCTAssertTrue(viewModel.isLoading)
     compareScanDocumentOutputUseCase.callAsFunctionForWithReturnValue = true
     updateInputFileUseCase.callAsFunctionReturnValue = avBeamFile
     isNFCChipAvailableUseCase.callAsFunctionForReturnValue = true

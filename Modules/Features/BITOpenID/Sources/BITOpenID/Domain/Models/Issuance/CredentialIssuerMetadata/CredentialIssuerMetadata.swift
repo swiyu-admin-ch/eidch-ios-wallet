@@ -266,13 +266,7 @@ extension CredentialIssuerMetadata {
 
       public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CredentialIssuerMetadata.CredentialMetadata.Claim.CodingKeys.self)
-        #warning("TODO: remove stringPath when Raeda doesn't need it anymore")
-        if let stringPath = try? container.decode(String.self, forKey: CredentialIssuerMetadata.CredentialMetadata.Claim.CodingKeys.path) {
-          path = [.string(stringPath)]
-        } else {
-          let array = try container.decode(ClaimsPathPointer.self, forKey: CredentialIssuerMetadata.CredentialMetadata.Claim.CodingKeys.path)
-          path = array
-        }
+        path = try container.decode(ClaimsPathPointer.self, forKey: CredentialIssuerMetadata.CredentialMetadata.Claim.CodingKeys.path)
         mandatory = try container.decodeIfPresent(Bool.self, forKey: CredentialIssuerMetadata.CredentialMetadata.Claim.CodingKeys.mandatory)
         display = try container.decodeIfPresent([CredentialIssuerMetadata.CredentialMetadata.Claim.Display].self, forKey: CredentialIssuerMetadata.CredentialMetadata.Claim.CodingKeys.display)
       }

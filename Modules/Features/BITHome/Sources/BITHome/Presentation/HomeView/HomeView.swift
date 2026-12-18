@@ -22,19 +22,22 @@ struct HomeView: View {
   var body: some View {
     content
       .navigationBar(.secondaryScroll, scrollEdgeAppearance: .secondary)
-      .onAppear(perform: onAppear)
       .onDisappear(perform: viewModel.stopRefresh)
       .navigate(to: $viewModel.destination)
-      .navigationCheckpoint(Checkpoints.home) { state in
+      .onNavigationReceive { (state: HomeCheckpointsState) in
         Task {
           await viewModel.handleNavigationCheckpoint(state: state)
         }
+        return .auto
       }
       .onColorSchemeChange { scheme in
         viewModel.updateCredentialViewModels(with: scheme.rawValue)
       }
       .onChange(of: viewModel.externalURL) { _, externalURL in
         openExternalURL(externalURL)
+      }
+      .task {
+        await viewModel.onAppear()
       }
       .background(ThemingAssets.Background.secondary.swiftUIColor, ignoresSafeAreaEdges: .all)
       .accessibilityElement(children: .contain)
@@ -49,12 +52,6 @@ struct HomeView: View {
   @InjectedObservable(\.homeViewModel) private var viewModel: HomeViewModel
 
   @Orientation private var orientation
-
-  private func onAppear() {
-    Task {
-      await viewModel.onAppear()
-    }
-  }
 
   private func openExternalURL(_ url: URL?) {
     guard let url else { return }
@@ -138,6 +135,7 @@ extension HomeView {
     case .empty:
       CredentialEmptyStateView()
         .listRowSeparator(.hidden)
+        .groupedRowBackground()
     }
   }
 }

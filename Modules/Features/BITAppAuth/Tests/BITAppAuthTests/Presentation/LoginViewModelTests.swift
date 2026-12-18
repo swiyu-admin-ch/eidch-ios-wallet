@@ -1,4 +1,5 @@
 import BITCore
+import BITL10n
 import BITNetworking
 import Combine
 import FactoryKit
@@ -7,7 +8,7 @@ import Testing
 @testable import BITAnalytics
 @testable import BITAppAuth
 @testable import BITAppInfo
-@testable import BITDataStore
+@testable import BITEntities
 @testable import BITTestingCore
 
 // MARK: - LoginViewModelTests
@@ -101,7 +102,7 @@ final class LoginViewModelTests {
 
     viewModel = LoginViewModel(mode: .login(mockRouter))
     #expect(viewModel.pinCode.isEmpty)
-    #expect(viewModel.pinCodeErrorCode == nil)
+    #expect(viewModel.inputFieldMessage == nil)
     #expect(viewModel.attempts == 0)
     #expect(viewModel.isBiometricAuthenticationAvailable)
     #expect(!viewModel.isBiometricTriggered)
@@ -127,7 +128,7 @@ final class LoginViewModelTests {
 
     viewModel = LoginViewModel(mode: .login(mockRouter))
     #expect(viewModel.pinCode.isEmpty)
-    #expect(viewModel.pinCodeErrorCode == nil)
+    #expect(viewModel.inputFieldMessage == nil)
     #expect(viewModel.attempts == 0)
     #expect(viewModel.isBiometricAuthenticationAvailable)
     #expect(!viewModel.isBiometricTriggered)
@@ -157,7 +158,7 @@ final class LoginViewModelTests {
     viewModel = LoginViewModel(mode: .login(mockRouter))
 
     #expect(viewModel.pinCode.isEmpty)
-    #expect(viewModel.pinCodeErrorCode == nil)
+    #expect(viewModel.inputFieldMessage == nil)
     #expect(viewModel.attempts == attemptLimit)
     #expect(!viewModel.isBiometricAuthenticationAvailable)
     #expect(!viewModel.isBiometricTriggered)
@@ -187,7 +188,7 @@ final class LoginViewModelTests {
     viewModel = LoginViewModel(mode: .login(mockRouter))
 
     #expect(viewModel.pinCode.isEmpty)
-    #expect(viewModel.pinCodeErrorCode == nil)
+    #expect(viewModel.inputFieldMessage == nil)
     #expect(viewModel.attempts == 0)
     #expect(!viewModel.isBiometricAuthenticationAvailable)
     #expect(!viewModel.isBiometricTriggered)
@@ -240,7 +241,7 @@ final class LoginViewModelTests {
     viewModel = LoginViewModel(mode: .login(mockRouter))
 
     #expect(viewModel.pinCode.isEmpty)
-    #expect(viewModel.pinCodeErrorCode == nil)
+    #expect(viewModel.inputFieldMessage == nil)
     #expect(viewModel.attempts == attemptLimit)
     #expect(!viewModel.isBiometricAuthenticationAvailable)
     #expect(!viewModel.isBiometricTriggered)
@@ -274,7 +275,7 @@ final class LoginViewModelTests {
     viewModel = LoginViewModel(mode: .login(mockRouter))
 
     #expect(viewModel.pinCode.isEmpty)
-    #expect(viewModel.pinCodeErrorCode == nil)
+    #expect(viewModel.inputFieldMessage == nil)
     #expect(viewModel.attempts == attemptLimit)
     #expect(!viewModel.isBiometricAuthenticationAvailable)
     #expect(!viewModel.isBiometricTriggered)
@@ -348,13 +349,16 @@ final class LoginViewModelTests {
   }
 
   @Test
-  func pinCodeAttemptFailure() async {
+  func pinCodeAttemptFailure() async throws {
     mockRegisterLoginAttemptUseCase.callAsFunctionKindReturnValue = 1
     Container.shared.lockDelay.register { 0 }
     let viewModel = LoginViewModel(mode: .login(mockRouter))
 
     await attemptWithFailure(viewModel: viewModel)
 
+    let event = try #require(mockAnalytics.logErrorEventReceivedErrorEvent as? AppErrorEvent)
+    let expectedMessage = L10n.tkGlobalPasswordInputErrorIncorrect(4, " (\(event.displayCode))")
+    #expect(viewModel.inputFieldMessage == expectedMessage)
     #expect(!mockWarmDatabaseUseCase.callAsFunctionCalled)
   }
 
@@ -494,11 +498,13 @@ final class LoginViewModelTests {
   }
 
   @Test
-  func lockedStateAfterMaxAttempts() async {
+  func lockedStateAfterMaxAttempts() async throws {
     let maxAttempts = 3
     let delay: TimeInterval = 5
     await lockedState(maxAttempts: maxAttempts, delay: delay)
 
+    let event = try #require(mockAnalytics.logErrorEventReceivedErrorEvent as? AppErrorEvent)
+    #expect(viewModel.timeLeft?.hasSuffix(" (\(event.displayCode))") == true)
     #expect(mockLockWalletUseCase.callAsFunctionCalled)
     #expect(mockLockWalletUseCase.callAsFunctionCallsCount == 1)
     #expect(viewModel.isLocked)
@@ -683,7 +689,7 @@ final class LoginViewModelTests {
 
   @Test
   func confirmation_invalidPassword_countsAttempts() {
-    mockGetUniquePassphraseUseCase.callAsFunctionFromThrowableError = TestingError.error
+    mockGetUniquePassphraseUseCase.callAsFunctionFromThrowableError = UniquePassphraseRepositoryError.missingUniquePassphrase
     mockRegisterLoginAttemptUseCase.callAsFunctionKindReturnValue = 1
     viewModel = LoginViewModel(mode: .confirmation)
     viewModel.pinCode = inputPinCode
@@ -691,7 +697,7 @@ final class LoginViewModelTests {
     viewModel.pinCodeAuthentication()
 
     #expect(viewModel.state == .loginPassword)
-    #expect(viewModel.pinCodeErrorCode != nil)
+    #expect(viewModel.inputFieldMessage == L10n.tkGlobalPasswordInputErrorIncorrect(4, ""))
     #expect(viewModel.attempts == 1)
   }
 

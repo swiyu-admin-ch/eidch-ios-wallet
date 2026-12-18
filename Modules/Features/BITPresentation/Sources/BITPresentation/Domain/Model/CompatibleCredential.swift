@@ -10,12 +10,34 @@ public struct CompatibleCredential: Identifiable, Equatable, Sendable {
 
   // MARK: Lifecycle
 
-  public init(credential: VerifiableCredential, presentingPaths: [ClaimsPathPointer], dcqlQueryId: String? = nil) {
+  public init(
+    credential: VerifiableCredential,
+    requestedPaths: [ClaimsPathPointer],
+    presentingPaths: [ClaimsPathPointer],
+    dcqlQueryId: String? = nil)
+  {
+    self.init(
+      credential: credential,
+      requestedPaths: requestedPaths,
+      presentingPaths: presentingPaths,
+      dcqlQueryId: dcqlQueryId,
+      presentedItem: credential.presentableBundleItem)
+  }
+
+  private init(
+    credential: VerifiableCredential,
+    requestedPaths: [ClaimsPathPointer],
+    presentingPaths: [ClaimsPathPointer],
+    dcqlQueryId: String?,
+    presentedItem: BundleItem?)
+  {
     self.credential = credential
     id = credential.id
 
+    self.requestedPaths = requestedPaths
     self.presentingPaths = presentingPaths
     self.dcqlQueryId = dcqlQueryId
+    self.presentedItem = presentedItem
   }
 
   // MARK: Public
@@ -23,6 +45,7 @@ public struct CompatibleCredential: Identifiable, Equatable, Sendable {
   public let id: UUID
   public let credential: VerifiableCredential
   public let dcqlQueryId: String?
+  public let presentedItem: BundleItem?
 
   public var credentialName: String {
     credential.displays.first?.name ?? "Unknown Credential"
@@ -30,38 +53,21 @@ public struct CompatibleCredential: Identifiable, Equatable, Sendable {
 
   public var requestedClaimClusters: [CredentialClaimCluster] {
     credential.resolvedClusters.compactMap {
-      filterClusterClaims($0, presentingPaths: presentingPaths)
+      $0.filtered(toPresentedPaths: presentingPaths)
     }
   }
 
   // MARK: Internal
 
+  let requestedPaths: [ClaimsPathPointer]
   let presentingPaths: [ClaimsPathPointer]
 
-  // MARK: Private
-
-  private func filterClusterClaims(_ cluster: CredentialClaimCluster, presentingPaths: [ClaimsPathPointer]) -> CredentialClaimCluster? {
-    if presentingPaths.contains(where: { $0.pointsAtSetOf(cluster.path) }) { return cluster }
-    let requestedClaims = cluster.claims.filter { claim in
-      matchRequestedClaim(claim, presentingPaths: presentingPaths)
-    }
-    let requestedChildClusters = cluster.childClusters.compactMap { childCluster in
-      filterClusterClaims(childCluster, presentingPaths: presentingPaths)
-    }
-    guard !requestedClaims.isEmpty || !requestedChildClusters.isEmpty else { return nil }
-    return CredentialClaimCluster(
-      id: cluster.id,
-      path: cluster.path,
-      order: cluster.order,
-      isSensitive: cluster.isSensitive,
-      claims: requestedClaims,
-      childClusters: requestedChildClusters,
-      displays: cluster.displays)
-  }
-
-  private func matchRequestedClaim(_ claim: CredentialClaim, presentingPaths: [ClaimsPathPointer]) -> Bool {
-    presentingPaths.contains { path in
-      path.pointsAtSetOf(claim.path)
-    }
+  func rendered(as credential: VerifiableCredential) -> CompatibleCredential {
+    CompatibleCredential(
+      credential: credential,
+      requestedPaths: requestedPaths,
+      presentingPaths: presentingPaths,
+      dcqlQueryId: dcqlQueryId,
+      presentedItem: presentedItem)
   }
 }

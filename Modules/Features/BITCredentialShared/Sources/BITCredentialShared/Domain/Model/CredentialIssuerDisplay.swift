@@ -16,14 +16,6 @@ public struct CredentialIssuerDisplay: Codable, Equatable, DisplayLocalizable, S
     self.image = image
   }
 
-  init(_ entity: CredentialIssuerDisplayEntity) {
-    self.init(
-      id: entity.id,
-      locale: entity.locale,
-      name: entity.name,
-      image: entity.cachedImage)
-  }
-
   public init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     id = try container.decode(UUID.self, forKey: .id)

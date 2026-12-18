@@ -13,7 +13,7 @@ struct TrustStatementRepository: TrustStatementRepositoryProtocol {
   func fetchProtectedIssuanceTrustListStatement(for subjectDid: String) async throws -> ProtectedIssuanceTrustListStatement {
     let url = try urlMapper.map(did: subjectDid)
     let response = try await networkService.request(TrustStatementEndpoint.protectedIssuanceTrustList(url: url))
-    return try jwsDecoder.decode(ProtectedIssuanceTrustListStatementJWT.self, from: response.data)
+    return try await jwsDecoder.decodeVerified(ProtectedIssuanceTrustListStatementJWT.self, from: response.data)
   }
 
   // MARK: Private

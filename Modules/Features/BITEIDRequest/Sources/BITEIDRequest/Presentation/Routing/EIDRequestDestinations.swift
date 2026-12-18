@@ -25,6 +25,8 @@ public enum EIDRequestDestinations: NavigationDestination {
   case residenceStatusSelection
   case documentSelection(ResidenceStatus)
   case chipSymbolConfirmation(DocumentSelection)
+  case swissPassportDocumentSection(DocumentSelection)
+  case onSiteProcessIntroduction(DocumentSelection)
   case onSiteProcess(DocumentSelection)
   case mrzMockData
 

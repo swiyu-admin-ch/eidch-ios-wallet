@@ -1,7 +1,6 @@
 import BITCore
 import BITCrypto
 import BITJWT
-import BITSwiyuShared
 import Foundation
 
 // MARK: - AuthorizationRequestDecodingError
@@ -62,7 +61,7 @@ public class AuthorizationRequest: Codable {
   // MARK: Lifecycle
 
   init(
-    dcqlQuery: KMP.DcqlQuery,
+    dcqlQuery: DcqlQuery?,
     state: String? = nil,
     nonce: String,
     responseUri: URL?,
@@ -72,8 +71,8 @@ public class AuthorizationRequest: Codable {
     responseMode: ResponseMode,
     scope: String?,
     identityTrustStatement: IdentityTrustStatement? = nil,
-    verificationQueryPublicStatement: VerificationQueryPublicStatement? = nil,
-    protectedVerificationAuthorizationTrustStatement: ProtectedVerificationAuthorizationTrustStatement? = nil,
+    verificationQueryPublicStatements: [VerificationQueryPublicStatement] = [],
+    protectedVerificationAuthorizationTrustStatements: [ProtectedVerificationAuthorizationTrustStatement] = [],
     transactionData: [String]?,
     expectedOrigins: [String]? = nil) throws
   {
@@ -87,8 +86,8 @@ public class AuthorizationRequest: Codable {
     self.responseMode = responseMode
     self.scope = scope
     self.identityTrustStatement = identityTrustStatement
-    self.verificationQueryPublicStatement = verificationQueryPublicStatement
-    self.protectedVerificationAuthorizationTrustStatement = protectedVerificationAuthorizationTrustStatement
+    self.verificationQueryPublicStatements = verificationQueryPublicStatements
+    self.protectedVerificationAuthorizationTrustStatements = protectedVerificationAuthorizationTrustStatements
     self.transactionData = transactionData
     self.expectedOrigins = expectedOrigins
   }
@@ -104,11 +103,14 @@ public class AuthorizationRequest: Codable {
     clientIdentifier = try container.decode(ClientIdentifier.self, forKey: .clientId)
     responseMode = try container.decode(ResponseMode.self, forKey: .responseMode)
     scope = try container.decodeIfPresent(String.self, forKey: .scope)
-    identityTrustStatement = try container.decodeTrustStatement(IdentityTrustStatementJWT.self)
-    protectedVerificationAuthorizationTrustStatement = try container.decodeTrustStatement(ProtectedVerificationAuthorizationTrustStatementJWT.self)
-    let (dcqlQuery, vqPS) = try container.getVerifiedQuery(for: scope)
-    self.dcqlQuery = dcqlQuery
-    verificationQueryPublicStatement = vqPS
+    dcqlQuery = try container.decodeIfPresent(DcqlQuery.self, forKey: .dcqlQuery)
+    if scope == nil, dcqlQuery == nil { throw AuthorizationRequestDecodingError.missingDcqlQuery }
+    if scope != nil, dcqlQuery != nil { throw AuthorizationRequestDecodingError.verifiedAndNotVerifiedQueryPresent }
+
+    let statements = try Self.decodeTrustStatements(from: container, scope: scope)
+    identityTrustStatement = statements.identity
+    protectedVerificationAuthorizationTrustStatements = statements.pvaTrustStatements
+    verificationQueryPublicStatements = statements.vqPublicStatements
     transactionData = try container.decodeIfPresent([String].self, forKey: .transactionData)
     expectedOrigins = try container.decodeIfPresent([String].self, forKey: .expectedOrigins)
   }
@@ -121,12 +123,12 @@ public class AuthorizationRequest: Codable {
   public let clientMetadata: ClientMetadata?
   public let clientIdentifier: ClientIdentifier
   public let responseType: String
-  public let dcqlQuery: KMP.DcqlQuery
+  public let dcqlQuery: DcqlQuery?
   public let responseMode: ResponseMode
   public let scope: String?
   public let identityTrustStatement: IdentityTrustStatement?
-  public let verificationQueryPublicStatement: VerificationQueryPublicStatement?
-  public let protectedVerificationAuthorizationTrustStatement: ProtectedVerificationAuthorizationTrustStatement?
+  public let verificationQueryPublicStatements: [VerificationQueryPublicStatement]
+  public let protectedVerificationAuthorizationTrustStatements: [ProtectedVerificationAuthorizationTrustStatement]
   public let transactionData: [String]?
   public let expectedOrigins: [String]?
   public var raw: Data?
@@ -158,8 +160,8 @@ public class AuthorizationRequest: Codable {
       dcqlQuery == other.dcqlQuery &&
       scope == other.scope &&
       identityTrustStatement == other.identityTrustStatement &&
-      verificationQueryPublicStatement == other.verificationQueryPublicStatement &&
-      protectedVerificationAuthorizationTrustStatement == other.protectedVerificationAuthorizationTrustStatement &&
+      verificationQueryPublicStatements == other.verificationQueryPublicStatements &&
+      protectedVerificationAuthorizationTrustStatements == other.protectedVerificationAuthorizationTrustStatements &&
       transactionData == other.transactionData &&
       expectedOrigins == other.expectedOrigins
   }
@@ -179,39 +181,35 @@ public class AuthorizationRequest: Codable {
     case dcqlQuery = "dcql_query"
     case expectedOrigins = "expected_origins"
   }
-}
 
-extension KeyedDecodingContainer<AuthorizationRequest.CodingKeys> {
-  fileprivate func decodeTrustStatement<T: Decodable, U: JWS<T>>(_ type: T.Type) throws -> U? {
-    guard var container = try? nestedUnkeyedContainer(forKey: AuthorizationRequest.CodingKeys.verifierInfo) else {
-      return nil
-    }
+  // MARK: Private
 
-    let decoder = JWSDecoder()
-    while !container.isAtEnd {
-      let info = try container.decode(AuthorizationRequest.VerifierInfo.self)
-      let data = Data(info.data.utf8)
-      guard let decoded = try? decoder.decode(T.self, from: data) else { continue }
-      return decoded as? U
-    }
-    return nil
+  private struct TrustStatements {
+    let identity: IdentityTrustStatement?
+    let pvaTrustStatements: [ProtectedVerificationAuthorizationTrustStatement]
+    let vqPublicStatements: [VerificationQueryPublicStatement]
   }
 
-  fileprivate func getVerifiedQuery(for scope: String?) throws -> (KMP.DcqlQuery, VerificationQueryPublicStatement?) {
-    let dcqlQuery = try decodeIfPresent(DcqlQuery.self, forKey: .dcqlQuery)?.query
+  private static func decodeTrustStatements(from container: KeyedDecodingContainer<CodingKeys>, scope: String?) throws -> TrustStatements {
+    let verifierInfo = try container.decodeIfPresent([TrustStatementElement<VerifierInfo>].self, forKey: .verifierInfo) ?? []
+    let statements = Dictionary(grouping: verifierInfo.compactMap(\.value), by: \.statementType)
+    let rawIdTrustStatements = statements[TrustStatementType.identity, default: []]
+    let rawPvaTrustStatements = statements[TrustStatementType.protectedVerificationAuthorization, default: []]
+    let rawVqPublicStatements = statements[TrustStatementType.verificationQueryPublic, default: []]
+    let vqPublicStatements = rawVqPublicStatements.compactMap { $0.decode(VerificationQueryPublicStatementJWT.self) }
     if let scope {
-      guard dcqlQuery == nil else { throw AuthorizationRequestDecodingError.verifiedAndNotVerifiedQueryPresent }
-      guard let trustStatement = try decodeTrustStatement(VerificationQueryPublicStatementJWT.self) else { throw AuthorizationRequestDecodingError.missingVQPS }
-      let vqPS = trustStatement.payload
-      guard vqPS.request.scope == scope else { throw AuthorizationRequestDecodingError.noQueryFoundOnVQPS }
-      return (vqPS.request.dcqlQuery.query, trustStatement)
+      guard !vqPublicStatements.isEmpty else { throw AuthorizationRequestDecodingError.missingVQPS }
+      guard vqPublicStatements.contains(where: { $0.payload.request.scope == scope }) else { throw AuthorizationRequestDecodingError.noQueryFoundOnVQPS }
     }
-    guard let dcqlQuery else { throw AuthorizationRequestDecodingError.missingDcqlQuery }
-    return (dcqlQuery, nil)
+
+    return TrustStatements(
+      identity: rawIdTrustStatements.count == 1 ? rawIdTrustStatements.first?.decode(IdentityTrustStatementJWT.self) : nil,
+      pvaTrustStatements: rawPvaTrustStatements.compactMap { $0.decode(ProtectedVerificationAuthorizationTrustStatementJWT.self) },
+      vqPublicStatements: vqPublicStatements)
   }
 }
 
-// MARK: - AuthorizationRequest.ResponseMode
+// MARK: AuthorizationRequest.ResponseMode
 
 extension AuthorizationRequest {
   public enum ResponseMode: String, Codable, Sendable {
@@ -230,7 +228,7 @@ extension AuthorizationRequest {
 extension AuthorizationRequest.ResponseMode {
   /// Whether this mode belongs to the Digital Credentials API family (`dc_api` / `dc_api.jwt`),
   /// as opposed to `direct_post.jwt`.
-  var isDigitalCredentialsApi: Bool {
+  public var isDigitalCredentialsApi: Bool {
     self == .dcApi || self == .dcApiJWT
   }
 }
@@ -239,17 +237,37 @@ extension AuthorizationRequest.ResponseMode {
 
 extension AuthorizationRequest {
   public struct VerifierInfo: Codable, Equatable {
+
+    // MARK: Lifecycle
+
     public init(format: Format, data: String) {
       self.format = format
       self.data = data
     }
 
-    public let format: Format
-    public let data: String
+    // MARK: Public
 
     public enum Format: String, Codable, Equatable {
       case jwt
     }
+
+    public let format: Format
+    public let data: String
+
+    // MARK: Fileprivate
+
+    fileprivate var statementType: String? {
+      guard
+        let header = data.split(separator: ".", maxSplits: 1).first,
+        let bytes = Data(base64URLEncoded: String(header)),
+        let fields = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any] else { return nil }
+      return fields["typ"] as? String
+    }
+
+    fileprivate func decode<T: TrustStatementJWT>(_ type: T.Type) -> JWS<T>? {
+      try? JWSDecoder().decode(type, from: Data(data.utf8))
+    }
+
   }
 }
 

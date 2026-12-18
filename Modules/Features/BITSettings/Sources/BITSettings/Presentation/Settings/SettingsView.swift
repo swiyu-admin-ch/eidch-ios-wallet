@@ -42,7 +42,12 @@ struct SettingsView: View {
         SettingsItem(
           image: Assets.feedback.swiftUIImage,
           title: L10n.settingsGeneralFeedbackLinkText,
-          type: .link(L10n.settingsGeneralFeedbackLinkValue),
+          type: .link(L10n.settingsGeneralFeedbackLinkValue))
+
+        SettingsItem(
+          image: Image(systemName: "iphone.gen2"),
+          title: L10n.settingsTechnicalInfoTitle,
+          type: .navigation { navigator.navigate(to: SettingsDestinations.technicalInfo) },
           hasDivider: false)
       }
 
@@ -64,24 +69,13 @@ struct SettingsView: View {
           hasDivider: false)
       }
 
-      if viewModel.isOTPDebugToggleVisible || viewModel.isLottieViewerEnabled {
+      if viewModel.isOTPDebugToggleVisible {
         SettingsSection(title: "Debug") {
-
-          if viewModel.isOTPDebugToggleVisible {
-            SettingsItem(
-              icon: .none,
-              title: "Enable OTP flow",
-              type: .toggle(isOn: $viewModel.isOTPEnabled) { viewModel.toggleOTPEnabled() },
-              hasDivider: false)
-          }
-
-          if viewModel.isLottieViewerEnabled {
-            SettingsItem(
-              image: Assets.diagnostic.swiftUIImage,
-              title: "Lottie animation",
-              type: .navigation { navigator.navigate(to: SettingsDestinations.lottie) },
-              hasDivider: false)
-          }
+          SettingsItem(
+            icon: .none,
+            title: "Enable OTP flow",
+            type: .toggle(isOn: $viewModel.isOTPEnabled) { viewModel.toggleOTPEnabled() },
+            hasDivider: false)
         }
       }
     }
